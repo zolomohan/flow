@@ -277,7 +277,7 @@ export function Overview({
             neither is counted here. */}
         <Card className="wallet-card">
           <CardHead
-            title="Liquid assets"
+            title="Liquid Assets"
             hint="Bank, cash and wallets"
             action={
               <Button tone="quiet" size="sm" trailingIcon="arrow-right" onClick={onGoAccounts}>
