@@ -325,7 +325,12 @@ function Shell() {
   /* The screen rides right off the panel, rounding the edge it leaves by;
      the page inside follows a back swipe off the right edge. */
   const screenX = useTransform(drawerProgress, [0, 1], [0, DRAWER_WIDTH]);
-  const screenRadius = useTransform(drawerProgress, [0, 1], [0, DRAWER_RADIUS]);
+  /* The corners round the moment the screen starts to move and square again
+     once it is home, rather than growing with the drag: a radius, and the
+     custom property the page inside reads it from, changed on every frame
+     restyled and repainted the whole screen to follow the thumb. Only the
+     transform moves now, which the compositor does alone. */
+  const screenRadius = drawerMoving ? DRAWER_RADIUS : 0;
   const pageX = useTransform(backProgress, (v) => v * (mainRef.current?.clientWidth || window.innerWidth));
   /* The phone's +: a chat panel rather than the form (see `AddChat`). The
      tab bar steps away while it is up, half or full. */
@@ -891,7 +896,7 @@ function Shell() {
                 x: screenX,
                 borderTopLeftRadius: screenRadius,
                 borderBottomLeftRadius: screenRadius,
-                '--screen-radius': screenRadius,
+                '--screen-radius': `${screenRadius}px`,
               } as never)
             : undefined
         }

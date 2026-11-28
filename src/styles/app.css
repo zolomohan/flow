@@ -1528,6 +1528,17 @@ kbd {
   padding: 11px 22px 11px var(--ledger-pad, 22px);
   text-align: left;
   transition: background var(--fast) var(--ease);
+  /* Rises in as it mounts, staggered by `--enter-delay` from the row. A
+     keyframe on transform and opacity, which the compositor runs without
+     JavaScript; `backwards` holds the first frame through the delay and
+     then lets go, so the press's scale is the row's own again after. */
+  animation: tx-row-in 380ms cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) backwards;
+}
+@keyframes tx-row-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tx-row { animation: none; }
 }
 .tx-row::after {
   content: '';
