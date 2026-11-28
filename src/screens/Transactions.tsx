@@ -713,6 +713,10 @@ export function Transactions({
 
   const phoneLedger = phone && !picking;
   const selectable = !(picking && !pickMany) && (!phoneLedger || selecting || pickedSet.size > 0);
+  /* Whether the boxes have stood at all on this visit: only then is their
+     going a slide (`.was-selectable` in mobile.css), not the ledger opening. */
+  const everSelectable = useRef(selectable);
+  if (selectable) everSelectable.current = true;
   // The kind strip lives in the sheet on a phone, so it counts as a filter.
   const phoneFilterCount = activeFilters + (kind === 'all' ? 0 : 1);
   /* Sideways on the period bar steps the month: the rows keep their own
@@ -1256,7 +1260,7 @@ export function Transactions({
           <motion.div
             // Rows that can be ticked get a column for their boxes, which the
             // day heads and the split strips line up with.
-            className={`ledger-days ${selectable ? 'is-selectable' : ''}`}
+            className={`ledger-days ${selectable ? 'is-selectable' : everSelectable.current ? 'was-selectable' : ''}`}
             variants={listing}
             initial="initial"
             animate="animate"

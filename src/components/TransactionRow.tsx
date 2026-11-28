@@ -162,10 +162,14 @@ export function TransactionRow({
           <Icon name="check" size={12} strokeWidth={3} />
         </button>
       )}
+      {/* The rise in is a CSS animation (`.tx-row` in app.css), not a
+          motion spring: a ledger mounts a hundred of these at once, and a
+          spring each was a hundred animations stepped from JavaScript on
+          the frame the page was also being drawn. The compositor runs the
+          keyframes on its own. Only the press stays with motion. */}
       <motion.button
         type="button"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0, transition: { ...spring, delay: enterDelay } }}
+        style={enterDelay ? ({ '--enter-delay': `${enterDelay}s` } as never) : undefined}
         className="tx-row"
         onClick={onClick}
         whileTap={{ scale: 0.995 }}

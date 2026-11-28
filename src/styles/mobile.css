@@ -2150,8 +2150,20 @@
 
   /* The tick boxes slide in from the edge as the rows make room for them,
      and back out the same way: the box is always there on the phone's
-     ledger, only folded away. */
-  .ledger-days { transition: --ledger-pad 280ms var(--ease), --ledger-indent 280ms var(--ease); }
+     ledger, only folded away.
+
+     The room is made at once — the insets change in one layout, not one a
+     frame (transitioning them re-laid every row of the month on every
+     frame). What slides is the picture: the avatar, the words and the day's
+     name start where they were, 24px back, and glide to their new place on
+     the compositor. 24px is the step between the two `--ledger-pad`s.
+     `was-selectable` keeps the way back from playing as the ledger opens. */
+  .ledger-days.is-selectable :is(.tx-row > .tx-avatar, .tx-row > .tx-main, .day-head > :first-child) {
+    animation: ledger-make-room 280ms var(--ease) backwards;
+  }
+  .ledger-days.was-selectable:not(.is-selectable) :is(.tx-row > .tx-avatar, .tx-row > .tx-main, .day-head > :first-child) {
+    animation: ledger-give-back 280ms var(--ease) backwards;
+  }
   .ledger-days .tx-check {
     transition: opacity 220ms var(--ease), transform 280ms var(--ease),
       background var(--fast) var(--ease), border-color var(--fast) var(--ease);
@@ -2162,6 +2174,8 @@
     pointer-events: none;
   }
 }
+@keyframes ledger-make-room { from { transform: translateX(-24px); } }
+@keyframes ledger-give-back { from { transform: translateX(24px); } }
 @media (max-width: 760px) {
   /* The boxes only stand while choosing now, so they stand at full strength. */
   .ledger-days.is-selectable .tx-check { opacity: 1; }
