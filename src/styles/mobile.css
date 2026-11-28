@@ -1570,7 +1570,7 @@
   overflow: hidden;
 }
 .add-chat-room { flex-shrink: 0; }
-.add-chat-head { flex-shrink: 0; padding: 8px 12px 10px 16px; cursor: grab; touch-action: none; }
+.add-chat-head { flex-shrink: 0; padding: 8px 12px 12px; cursor: grab; touch-action: none; }
 .add-chat-grip {
   display: block;
   width: 38px;
@@ -1579,40 +1579,38 @@
   border-radius: 99px;
   background: var(--line-strong);
 }
-.add-chat-bar { display: flex; align-items: center; gap: 10px; }
-.add-chat-mark {
+/* The head of every sheet: a round close at the left, the title in the
+   middle, the one action at the right — here the way out to the form. */
+.add-chat-bar {
   display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  background: var(--violet-soft);
-  color: var(--violet);
-  flex-shrink: 0;
-}
-.add-chat-title { display: flex; flex-direction: column; flex: 1; min-width: 0; font-size: 16px; font-weight: 650; color: var(--ink); }
-.add-chat-title small { font-size: 12px; font-weight: 500; color: var(--ink-3); }
-.add-chat-manual {
-  display: inline-flex;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 13px;
-  border-radius: 99px;
-  background: var(--surface-inset);
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
+  gap: 10px;
 }
+.add-chat-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.add-chat-manual,
 .add-chat-close {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border-radius: 99px;
   background: var(--surface-inset);
   color: var(--ink-2);
 }
+.add-chat-manual { justify-self: end; color: var(--ink); }
+.add-chat-manual.is-spacer { background: none; }
+.add-chat-close:active,
+.add-chat-manual:active { transform: scale(0.92); }
 /* A plain block rather than a flex column: as `-room` grows and shrinks
    under a drag this box changes height, and a block's children, whose width
    has not changed, are left as they were instead of being flexed again. */
@@ -2293,4 +2291,11 @@
 @media (max-width: 760px) {
   /* The investments card's tiles, under its figure and line. */
   .wealth-card .wallet-grid { margin-top: 12px; }
+}
+
+/* ───────────────── Asking about picked rows on the phone is one tap: the
+   sparkle opens the same chat panel the + does. The menu of other ways in
+   hangs off a hover the phone does not have. */
+@media (max-width: 760px) {
+  .bulk-ask-menu { display: none !important; }
 }

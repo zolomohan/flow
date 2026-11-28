@@ -298,7 +298,7 @@ const SPLASH_MS = 1850;
 const SPLASH_EXIT_MS = 420;
 
 function Shell() {
-  const { ready, fatal, accounts } = useStore();
+  const { ready, fatal, accounts, toast } = useStore();
   const {
     route, stop, marks, move, navigate: setRoute, back, swipedBack, forward, canBack, canForward,
   } = useHistory('overview');
@@ -348,11 +348,17 @@ function Shell() {
   /* The phone's +: a chat panel rather than the form (see `AddChat`). The
      tab bar steps away while it is up, half or full. */
   const [addChat, setAddChat] = useState(false);
+  /* The ledger's picked rows, when the panel was opened to ask about them
+     rather than by the +: the same panel, about these. */
+  const [chatAbout, setChatAbout] = useState<{ ids: string[]; known: Transaction[] } | null>(null);
   // Whether it is on its way out, which gives the tab bar back at once.
   const [addChatLeaving, setAddChatLeaving] = useState(false);
   const addChatUp = addChat && !addChatLeaving;
   useEffect(() => {
-    if (!addChat) setAddChatLeaving(false);
+    if (!addChat) {
+      setAddChatLeaving(false);
+      setChatAbout(null);
+    }
   }, [addChat]);
   /* A long press on + is the manual form. A ref, because the listener is set
      up once and `newTransaction` is declared further down. */
@@ -790,6 +796,10 @@ function Shell() {
         labelFocus={labelFocus}
         onFocusUsed={forgetFocus}
         onAskAbout={() => setRoute('ask')}
+        onQuickAsk={phone ? (ids, known) => {
+          setChatAbout({ ids, known });
+          setAddChat(true);
+        } : undefined}
       />
     ) : route === 'planned' ? (
       <Planned
@@ -1015,6 +1025,8 @@ function Shell() {
           />}
           {addChat && (
             <AddChat
+              about={chatAbout}
+              onDone={(what) => toast(what || 'Done')}
               onClose={() => setAddChat(false)}
               onLeaving={() => setAddChatLeaving(true)}
               onManual={() => {

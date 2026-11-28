@@ -13,6 +13,7 @@ import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { Icon } from './Icon';
 import { Answer, PendingCard } from './ChatParts';
 import { createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
+import type { Transaction } from '../lib/types';
 
 const SETTLE = { type: 'spring', stiffness: 380, damping: 38, mass: 0.8 } as const;
 
@@ -20,8 +21,14 @@ const SETTLE = { type: 'spring', stiffness: 380, damping: 38, mass: 0.8 } as con
 const COMPACT = 0.52;
 
 export function AddChat({
-  onClose, onManual, onLeaving,
+  onClose, onManual, onLeaving, about, onDone,
 }: {
+  /** Rows picked in the ledger, when it was opened to ask about them: the
+   *  same panel as the +, about these, and with no form to fall back to. */
+  about?: { ids: string[]; known: Transaction[] } | null;
+  /** Called with what was changed, once a change about `about` has been
+   *  applied and nothing more is asked: the panel then closes itself. */
+  onDone?: (what: string) => void;
   /** Told the moment it starts to go, before the slide out has finished, so
    *  the tab bar can come back with it rather than after it. */
   onLeaving: () => void;
@@ -30,7 +37,10 @@ export function AddChat({
   onManual: () => void;
 }) {
   const session = useRef<ChatSession | null>(null);
-  if (!session.current) session.current = createChat(false);
+  if (!session.current) {
+    session.current = createChat(false);
+    if (about) session.current.select(about.ids, about.known);
+  }
   const chat = session.current;
   const state = chat.use();
   const auto = useAutoMode();
@@ -108,6 +118,23 @@ export function AddChat({
     if (el) el.scrollTop = el.scrollHeight;
   }, [state.live, state.messages, state.pending, state.asking]);
 
+  // About picked rows, it is an errand: once the last exchange applied
+  // something and nothing more is asked, it says so and goes.
+  const last = history[history.length - 1];
+  const applied = last?.answer.filter((x) => x.kind === 'change' && x.status === 'applied') ?? [];
+  const finished = !!about && !busy && !waiting && !state.error && applied.length > 0;
+  useEffect(() => {
+    if (!finished) return;
+    const what = applied.map((x) => (x.kind === 'change' ? x.title : '')).join(' · ');
+    const t = window.setTimeout(() => {
+      onDone?.(what);
+      settle('close');
+    }, 1400);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
+  const count = about?.ids.length ?? 0;
+
   const settle = (to: 'compact' | 'full' | 'close') => {
     if (to === 'close') {
       onLeaving();
@@ -162,7 +189,7 @@ export function AddChat({
   };
 
   const submit = () => {
-    if (!draft.trim() || busy || waiting) return;
+    if ((!draft.trim() && !state.selection) || busy || waiting) return;
     const q = draft;
     setDraft('');
     void chat.ask(q);
@@ -206,28 +233,29 @@ export function AddChat({
             onDoubleClick={() => settle(full ? 'compact' : 'full')}
           >
             <span className="add-chat-grip" aria-hidden />
+            {/* A sheet's head: the round close at the left, the title in the
+                middle, the way out to the form at the right. */}
             <div className="add-chat-bar">
-              <span className="add-chat-mark">
-                <Icon name="sparkles" size={14} />
-              </span>
-              <span className="add-chat-title">
-                {full ? 'Chat' : 'Log it or ask'}
-                <small>Not saved once you close it</small>
-              </span>
-              {!full && (
-                <button type="button" className="add-chat-manual" onClick={onManual}>
-                  <Icon name="pencil" size={13} />
-                  Manual
-                </button>
-              )}
               <button
                 type="button"
                 className="add-chat-close"
                 onClick={() => (full ? settle('compact') : settle('close'))}
                 aria-label={full ? 'Shrink' : 'Close'}
               >
-                <Icon name={full ? 'chevron-down' : 'x'} size={16} />
+                <Icon name={full ? 'chevron-down' : 'x'} size={17} />
               </button>
+              <span className="add-chat-title">
+                {about
+                  ? `${count.toLocaleString('en-IN')} ${count === 1 ? 'transaction' : 'transactions'}`
+                  : 'Quick chat'}
+              </span>
+              {!about && !full ? (
+                <button type="button" className="add-chat-manual" onClick={onManual} aria-label="Manual entry">
+                  <Icon name="pencil" size={16} />
+                </button>
+              ) : (
+                <span className="add-chat-manual is-spacer" aria-hidden />
+              )}
             </div>
           </div>
 
@@ -262,6 +290,12 @@ export function AddChat({
                 ))}
               </div>
             )}
+            {finished && (
+              <div className="quick-chat-done">
+                <Icon name="check" size={14} strokeWidth={2.6} />
+                Done
+              </div>
+            )}
             {state.error && (
               <div className="ask-error">
                 <Icon name="alert-circle" size={16} />
@@ -285,7 +319,15 @@ export function AddChat({
               ref={input}
               rows={1}
               value={draft}
-              placeholder={waiting ? 'Apply or decline the change above first' : started ? 'Anything else?' : 'Log a spend, or ask anything'}
+              placeholder={
+                waiting
+                  ? 'Apply or decline the change above first'
+                  : started
+                    ? 'Anything else?'
+                    : about
+                      ? 'Change these, or ask about them'
+                      : 'Log a spend, or ask anything'
+              }
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKey}
               disabled={waiting && !busy}
@@ -299,7 +341,7 @@ export function AddChat({
                 type="button"
                 className="ask-send"
                 onClick={submit}
-                disabled={!draft.trim() || waiting}
+                disabled={(!draft.trim() && !state.selection) || waiting}
                 aria-label="Send"
               >
                 <Icon name="arrow-up" size={16} strokeWidth={2.4} />
