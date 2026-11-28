@@ -94,7 +94,7 @@ const PLAIN_LIST = { initial: {}, animate: { transition: { staggerChildren: 0 } 
 export function Transactions({
   onOpenTransaction, onSplitTransaction, onOweTransaction, onRefundTransaction,
   onAddTransaction, accountFocus, categoryFocus, labelFocus, onFocusUsed,
-  picking, pickMany, initialSearch, onAskAbout,
+  picking, pickMany, initialSearch, onAskAbout, onQuickAsk,
 }: {
   onOpenTransaction: (tx: Transaction) => void;
   /** Opens a row straight into its split editor. Absent while picking. */
@@ -137,6 +137,9 @@ export function Transactions({
   initialSearch?: string;
   /** Goes to Ask, once picked rows have been brought into a chat there. */
   onAskAbout?: () => void;
+  /** The phone's way to ask about picked rows: the same chat panel the +
+   *  opens, about these, rather than a box of its own over the ledger. */
+  onQuickAsk?: (ids: string[], known: Transaction[]) => void;
 }) {
   const {
     accounts, categories, labels, folders, addToFolder, removeFromFolder, labelTransactions,
@@ -477,6 +480,10 @@ export function Transactions({
   }, [someonePicked, onAskAbout]);
   const [quick, setQuick] = useState<{ ids: string[]; known: Transaction[] } | null>(null);
   const openQuick = () => {
+    if (chosen.length && onQuickAsk) {
+      onQuickAsk(chosen.map((r) => r.id), chosen);
+      return;
+    }
     if (chosen.length) setQuick({ ids: chosen.map((r) => r.id), known: chosen });
   };
   // "/" asks about what is picked, right here.
