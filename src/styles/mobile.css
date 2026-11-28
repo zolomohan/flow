@@ -412,12 +412,30 @@
     transition: padding-bottom 120ms var(--ease);
   }
   .scrim.is-stacked { padding: 0 0 var(--kb, 0px); }
+  /* No blur behind a phone's sheet: the scrim fades in, and a full-screen
+     backdrop blur under a changing opacity is blurred afresh every frame of
+     the fade, on the same frames the sheet is sliding up. A slightly deeper
+     tint reads the same once the sheet is over it. */
+  .scrim {
+    background: color-mix(in srgb, var(--ink) 40%, transparent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
   .scrim-top {
     align-items: start;
     justify-items: center;
     padding: calc(var(--safe-t) + 10px) 12px 0;
   }
 
+  /* What a bottom sheet slides up in (`Sheet` in ui.tsx): the scrim's
+     grid item in the sheet's place, and nothing of its own to see. */
+  .sheet-slide {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+    min-height: 0;
+  }
   .sheet {
     max-width: none;
     max-height: min(92dvh, calc(100dvh - var(--kb, 0px) - var(--safe-t) - 8px));
@@ -1511,9 +1529,11 @@
 }
 
 /* ───────────────────────── The + panel: a chat that drags up to full screen.
-   `--p` runs 0 (half) to 1 (the whole screen); the tab bar is put away for
-   both. The height and the corners are read from it, so a drag moves one
-   number. The keyboard, when it is up, lifts the panel over it. */
+   The panel is always the screen's height (less the keyboard, which `--kb`
+   lifts it over) and is slid down to stand half open, so a drag is a
+   transform and nothing is laid out again for it (`AddChat`). Its body starts
+   below the status bar; the strip above fills in (`-cap`) as it reaches the
+   top, behind the body's rounded corners, which square off against it. */
 .add-chat-shade {
   position: fixed;
   inset: 0;
@@ -1521,26 +1541,35 @@
   background: rgba(10, 14, 30, 0.32);
 }
 .add-chat {
-  --compact: 52dvh;
   --lift: var(--kb, 0px);
   position: fixed;
   left: 0;
   right: 0;
   bottom: var(--lift);
   z-index: 57;
-  display: flex;
-  flex-direction: column;
-  height: min(
-    calc(var(--compact) + (100dvh - var(--compact)) * var(--p)),
-    calc(100dvh - var(--lift))
-  );
-  padding-top: calc(var(--safe-t, 0px) * var(--p));
-  background: var(--surface);
-  border-radius: calc(26px * (1 - var(--p))) calc(26px * (1 - var(--p))) 0 0;
-  box-shadow: 0 -12px 40px -12px rgba(16, 24, 48, 0.3);
-  overflow: hidden;
+  height: calc(100dvh - var(--lift));
   touch-action: none;
 }
+.add-chat-cap {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: calc(var(--safe-t, 0px) + 28px);
+  background: var(--surface);
+}
+.add-chat-body,
+.add-chat-cast {
+  position: absolute;
+  inset: var(--safe-t, 0px) 0 0 0;
+  border-radius: 26px 26px 0 0;
+}
+.add-chat-cast { box-shadow: 0 -12px 40px -12px rgba(16, 24, 48, 0.3); }
+.add-chat-body {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  overflow: hidden;
+}
+.add-chat-room { flex-shrink: 0; }
 .add-chat-head { flex-shrink: 0; padding: 8px 12px 10px 16px; cursor: grab; touch-action: none; }
 .add-chat-grip {
   display: block;
@@ -1584,19 +1613,21 @@
   background: var(--surface-inset);
   color: var(--ink-2);
 }
+/* A plain block rather than a flex column: as `-room` grows and shrinks
+   under a drag this box changes height, and a block's children, whose width
+   has not changed, are left as they were instead of being flexed again. */
 .add-chat-log {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: block;
   padding: 6px 16px 14px;
   border-top: 1px solid var(--line-soft);
   font-size: 15px;
 }
+.add-chat-log > * + * { margin-top: 14px; }
 .add-chat-log .ask-q-bubble { font-size: 15px; }
 .add-chat-log .ask-q-bubble,
 .add-chat-log .chat-md { -webkit-user-select: text; user-select: text; }
@@ -1776,14 +1807,27 @@
 @media (max-width: 760px) {
   .phone-stack { position: relative; height: 100%; overflow: hidden; }
   .tab-layer { position: absolute; inset: 0; }
-  .tab-pane { position: absolute; inset: 0; display: none; }
-  .tab-pane.is-active { display: block; animation: tab-in 160ms ease-out; }
-  .tab-shade {
+  /* The tabs not on show stay laid out, only unpainted: `display: none`
+     threw a tab's layout away, so every switch built the whole screen again
+     in the middle of its own fade, and forgot how far down it was. */
+  .tab-pane { position: absolute; inset: 0; content-visibility: hidden; pointer-events: none; }
+  .tab-pane.is-active { content-visibility: visible; pointer-events: auto; animation: tab-in 160ms ease-out; }
+  @supports not (content-visibility: hidden) {
+    .tab-pane { display: none; }
+    .tab-pane.is-active { display: block; }
+  }
+  /* Only the page on show names the grain's timeline: two scrollers both
+     called --page leave the grain with none. */
+  .app.is-phone .tab-pane:not(.is-active) .main-scroll,
+  .app.is-phone .phone-stack:has(> .stack-card) .tab-pane .main-scroll { scroll-timeline: none; }
+  .tab-follow { position: absolute; inset: 0; }
+  .tab-shade,
+  .tab-shade-fill {
     position: absolute;
     inset: 0;
-    background: rgba(10, 14, 30, 0.16);
     pointer-events: none;
   }
+  .tab-shade-fill { background: rgba(10, 14, 30, 0.16); }
   .stack-card { position: absolute; inset: 0; }
   .stack-card-inner {
     height: 100%;
