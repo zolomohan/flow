@@ -138,6 +138,14 @@ export function Overview({
     [live],
   );
 
+  // The cards, apart: what is on them is owed, not held.
+  const creditAccounts = useMemo(
+    () => live
+      .filter((a) => a.kind === 'credit')
+      .sort((a, b) => accountWorth(a) - accountWorth(b)),
+    [live],
+  );
+
   const ledger = useMemo(() => {
     const open = debts.filter((d) => !d.settled);
     const lent = open.filter((d) => d.direction === 'lent');
@@ -312,6 +320,46 @@ export function Overview({
             ))}
           </motion.div>
         </Card>
+
+        {creditAccounts.length > 0 && (
+          <Card className="wallet-card">
+            <CardHead
+              title="Liabilities"
+              hint="What is on the cards"
+              action={
+                <Button tone="quiet" size="sm" trailingIcon="arrow-right" onClick={onGoAccounts}>
+                  Accounts
+                </Button>
+              }
+            />
+            <motion.div
+              className="wallet-grid"
+              variants={listVariants}
+              initial="initial"
+              animate="animate"
+            >
+              {creditAccounts.map((account) => (
+                <motion.button
+                  key={account.id}
+                  className="wallet-tile"
+                  onClick={() => onOpenAccount(account.id)}
+                  title={`See ${account.name} transactions`}
+                  variants={itemVariants}
+                >
+                  <span className="wallet-glyph" style={{ background: account.color }}>
+                    <Icon name={account.icon} size={15} />
+                  </span>
+                  <span className="wallet-text">
+                    <strong>{account.name}</strong>
+                    <span className={accountWorth(account) < 0 ? 'is-owed' : undefined}>
+                      {money(accountWorth(account))}
+                    </span>
+                  </span>
+                </motion.button>
+              ))}
+            </motion.div>
+          </Card>
+        )}
 
         {/* The two things a balance sheet is made of beyond the cash: what is
             invested, and what is still owed either way. A book with neither
