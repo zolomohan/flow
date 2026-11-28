@@ -1,3 +1,4 @@
+import { useOpensAtTop } from '../lib/detailScroll';
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../components/Icon';
@@ -39,6 +40,7 @@ export function DebtDetail({
   onEditAddition: (addition: DebtAddition) => void;
   onOpenTransaction: (tx: Transaction) => void;
 }) {
+  const topRef = useOpensAtTop<HTMLDivElement>(debt.id);
   const { revision, deleteDebt, saveDebt } = useStore();
   const [entries, setEntries] = useState<Transaction[] | null>(null);
   // Getting rid of the debt belongs where the debt is, beside the way in to
@@ -162,7 +164,7 @@ export function DebtDetail({
   };
 
   return (
-    <div className="screen" style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}>
+    <div ref={topRef} className="screen" style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}>
       <Confirm
         open={confirming}
         title="Delete this debt?"

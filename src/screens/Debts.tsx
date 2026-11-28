@@ -160,14 +160,20 @@ export function Debts({
             <Segmented options={tabs} value={tab} onChange={setTab} name="debt-tab-m" size="sm" />
           </div>
         )}
-        <div className="head-actions debt-adds">
-          <Button icon="arrow-down-left" onClick={() => onNewDebt('borrowed')}>
-            I borrowed
-          </Button>
-          <Button tone="primary" icon="arrow-up-right" onClick={() => onNewDebt('lent')}>
-            I lent
-          </Button>
-        </div>
+        {/* On the phone, one + like every other page, for the side the
+            switch is on: the sheet then asks nothing about which way. */}
+        {phone ? (
+          <Button tone="primary" icon="plus" onClick={() => onNewDebt(tab)} aria-label={tab === 'lent' ? 'Money lent' : 'Money borrowed'} />
+        ) : (
+          <div className="head-actions debt-adds">
+            <Button icon="arrow-down-left" onClick={() => onNewDebt('borrowed')}>
+              I borrowed
+            </Button>
+            <Button tone="primary" icon="arrow-up-right" onClick={() => onNewDebt('lent')}>
+              I lent
+            </Button>
+          </div>
+        )}
       </header>
 
       {debts.length === 0 ? (

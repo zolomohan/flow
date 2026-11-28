@@ -1,3 +1,4 @@
+import { useOpensAtTop } from '../lib/detailScroll';
 import { motion } from 'motion/react';
 import { Icon } from '../components/Icon';
 import { BigMoney } from '../components/Money';
@@ -29,6 +30,7 @@ export function PersonDebtDetail({
   /** More handed over, on top of the newest debt still open. */
   onAddMore: () => void;
 }) {
+  const topRef = useOpensAtTop<HTMLDivElement>(person.counterparty);
   const lent = person.direction === 'lent';
   const open = person.debts.filter((d) => !d.settled);
   const settled = person.debts.filter((d) => d.settled);
@@ -76,7 +78,7 @@ export function PersonDebtDetail({
   );
 
   return (
-    <div className="screen" style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}>
+    <div ref={topRef} className="screen" style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}>
       <header className="screen-head detail-head">
         <div className="detail-id">
           <button className="detail-back" data-label="Debts" onClick={onBack} aria-label="Back to debts">

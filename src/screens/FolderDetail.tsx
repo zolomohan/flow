@@ -1,19 +1,32 @@
+import { useOpensAtTop } from '../lib/detailScroll';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../components/Icon';
 import { BigMoney } from '../components/Money';
 import { RecordPicker } from '../components/RecordPicker';
+import { SwipeRow } from '../components/SwipeRow';
 import { TransactionRow } from '../components/TransactionRow';
 import { Donut, SplitBar } from '../components/charts';
 import { Button, Card, CardHead, Confirm, Empty } from '../components/ui';
 import { useStore } from '../lib/store';
+import { usePhone } from '../lib/media';
 import {
   countedAmount,
   isCashbackCredit,
-  compactMoney, dateRangeLabel, dayKey, dayLabel, daySpan, money,
+  compactMoney, dateRangeLabel, effectiveAmount, dayKey, dayLabel, daySpan, money,
 } from '../lib/format';
 import { itemVariants, listVariants } from '../lib/motion';
 import type { Folder, Paise, Transaction } from '../lib/types';
+
+/** A day's in less its out, read the way the ledger's day bands read it. */
+const dayNet = (items: Transaction[]) =>
+  items.reduce(
+    (sum, tx) =>
+      isCashbackCredit(tx)
+        ? sum
+        : sum + (tx.kind === 'income' ? tx.amount : tx.kind === 'expense' ? -effectiveAmount(tx) : 0),
+    0,
+  );
 
 /** One slice of what a folder was spent on. */
 interface Slice {
@@ -43,10 +56,12 @@ export function FolderDetail({
   onOweTransaction: (tx: Transaction) => void;
   onRefundTransaction: (tx: Transaction) => void;
 }) {
+  const topRef = useOpensAtTop<HTMLDivElement>(folder.id);
   const { listTransactions, revision, deleteFolder, addToFolder, removeFromFolder } = useStore();
   const [rows, setRows] = useState<Transaction[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const phone = usePhone();
 
   // Everything in it, in one read. A folder is a hand-gathered run rather
   // than a whole ledger, so it is asked for entire — the figures below are
@@ -143,7 +158,7 @@ export function FolderDetail({
       : 'nothing in it yet';
 
   return (
-    <div className="screen folder-screen">
+    <div ref={topRef} className="screen folder-screen">
       <header className="screen-head detail-head">
         <div className="detail-id">
           <button className="detail-back" data-label="Folders" onClick={onBack} aria-label="Back to folders">
@@ -170,7 +185,76 @@ export function FolderDetail({
         </div>
       </header>
 
-      {folder.count > 0 && (
+      {/* On the phone the summary is cards the way the Dashboard draws them:
+          a heading ruled off, one headline figure, then rows with the amount
+          on the right. The Mac keeps its grid of tiles and the donut. */}
+      {phone && folder.count > 0 && (
+        <>
+          <Card className="fd-card">
+            <CardHead title={outward ? 'Spent' : 'Received'} />
+            <div className="fd-figure">
+              <strong>{money(total)}</strong>
+              <span>
+                {folder.income > 0 && folder.expense > 0
+                  ? `${money(Math.abs(net))} ${net >= 0 ? 'ahead' : 'out of pocket'}`
+                  : span}
+              </span>
+            </div>
+            {folder.income > 0 && folder.expense > 0 && (
+              <div className="fd-split">
+                <SplitBar income={folder.income} expense={folder.expense} />
+                <div className="folder-split-legend">
+                  <span><i className="is-in" />In {money(folder.income)}</span>
+                  <span><i className="is-out" />Out {money(folder.expense)}</span>
+                </div>
+              </div>
+            )}
+            <ul className="fd-rows">
+              <li>
+                <span>Entries</span>
+                <strong>{folder.count}</strong>
+              </li>
+              {stats.forOthers > 0 && (
+                <li>
+                  <span>For others</span>
+                  <strong>{money(stats.forOthers)}</strong>
+                </li>
+              )}
+              {stats.forOthers > 0 && (
+                <li>
+                  <span>Repaid</span>
+                  <strong>{money(stats.repaid)}</strong>
+                </li>
+              )}
+              <li>
+                <span>{perMonth ? 'A month' : 'Span'}</span>
+                <strong>{perMonth ? money(perMonth) : days ? `${days} ${days === 1 ? 'day' : 'days'}` : '—'}</strong>
+              </li>
+            </ul>
+          </Card>
+          {stats.slices.length > 0 && (
+            <Card className="fd-card">
+              <CardHead title="Where it went" />
+              <ul className="fd-rows fd-slices">
+                {stats.slices.slice(0, 6).map((slice) => (
+                  <li key={slice.id}>
+                    <span className="fd-slice-name">
+                      <i style={{ background: slice.color }} />
+                      <span>
+                        {slice.label}
+                        <small>{total ? Math.round((slice.value / total) * 100) : 0}%</small>
+                      </span>
+                    </span>
+                    <strong>{money(slice.value)}</strong>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </>
+      )}
+
+      {!phone && folder.count > 0 && (
         <Card className="folder-summary" padded={false}>
           <div className="folder-hero">
             <div>
@@ -269,24 +353,26 @@ export function FolderDetail({
         </Card>
       )}
 
-      <Card padded={false}>
-        <div className="card-pad card-head-only">
-          <CardHead
-            title="What is in it"
-            hint={
-              rows === null
-                ? 'Reading the ledger'
-                : `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`
-            }
-            action={
-              rows && rows.length > 0 ? (
-                <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
-                  Add entries
-                </Button>
-              ) : undefined
-            }
-          />
-        </div>
+      <Card padded={false} className={phone ? 'ledger fd-ledger' : ''}>
+        {!phone && (
+          <div className="card-pad card-head-only">
+            <CardHead
+              title="What is in it"
+              hint={
+                rows === null
+                  ? 'Reading the ledger'
+                  : `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`
+              }
+              action={
+                rows && rows.length > 0 ? (
+                  <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
+                    Add entries
+                  </Button>
+                ) : undefined
+              }
+            />
+          </div>
+        )}
 
         {rows === null ? (
           <div className="plan-history-loading" />
@@ -310,12 +396,15 @@ export function FolderDetail({
               <motion.section key={day.key} className="day-group" variants={itemVariants}>
                 <header className="day-head">
                   <span>{dayLabel(day.key)}</span>
+                  {phone && <span className="day-net">{money(dayNet(day.items), { sign: true })}</span>}
                 </header>
                 <div className="tx-list">
-                  {day.items.map((tx) => (
+                  {day.items.map((tx) => {
+                    const row = (
                     <TransactionRow
                       key={tx.id}
                       tx={tx}
+                      hideFolder={folder.id}
                       onClick={() => onOpenTransaction(tx)}
                       onSplit={() => onSplitTransaction(tx)}
                       onDebt={() => onOweTransaction(tx)}
@@ -329,7 +418,31 @@ export function FolderDetail({
                         },
                       ]}
                     />
-                  ))}
+                    );
+                    // On the phone a row's actions are swiped to, as in the
+                    // ledger, rather than kept behind a glyph on every row.
+                    return phone ? (
+                      <SwipeRow
+                        key={tx.id}
+                        trailing={[
+                          ...(tx.kind !== 'transfer'
+                            ? [{ icon: 'split', label: 'Split', tone: 'orange' as const, onClick: () => onSplitTransaction(tx) }]
+                            : []),
+                          { icon: 'user-round', label: 'Owed', tone: 'gray' as const, onClick: () => onOweTransaction(tx) },
+                          {
+                            icon: 'folder-minus',
+                            label: 'Remove',
+                            tone: 'red' as const,
+                            onClick: () => void removeFromFolder(folder.id, [tx.id]),
+                          },
+                        ]}
+                      >
+                        {row}
+                      </SwipeRow>
+                    ) : (
+                      row
+                    );
+                  })}
                 </div>
               </motion.section>
             ))}

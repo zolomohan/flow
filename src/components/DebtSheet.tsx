@@ -193,7 +193,7 @@ export function DebtSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={editing ? 'Edit debt' : 'New debt'}
+      title={editing ? 'Edit debt' : seedDirection ? (seedDirection === 'lent' ? 'Money lent' : 'Money borrowed') : 'New debt'}
       subtitle={
         direction === 'lent'
           ? 'Money you are owed'
@@ -213,13 +213,17 @@ export function DebtSheet({
       }
     >
       <div className="account-form" style={{ ['--accent' as any]: accent }}>
-        <Segmented
-          options={DIRECTIONS}
-          value={direction}
-          onChange={setDirection}
-          name="debt-direction"
-          size="lg"
-        />
+        {/* Opened from "I lent" or "I borrowed", which way is already said;
+            the choice is only offered where nothing chose it. */}
+        {(editing || !seedDirection) && (
+          <Segmented
+            options={DIRECTIONS}
+            value={direction}
+            onChange={setDirection}
+            name="debt-direction"
+            size="lg"
+          />
+        )}
 
         <div className="tx-meta">
           <Field label={direction === 'lent' ? 'Lent to' : 'Borrowed from'} error={error}>

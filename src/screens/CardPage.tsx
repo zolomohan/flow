@@ -1,3 +1,4 @@
+import { useOpensAtTop } from '../lib/detailScroll';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { ordinalDay } from '../components/DateField';
@@ -290,6 +291,7 @@ export function CardPage({
   onOpenCategory: (categoryId: string, span: number) => void;
   onOpenTransaction: (tx: Transaction) => void;
 }) {
+  const topRef = useOpensAtTop<HTMLDivElement>(fromTab.id);
   const { listTransactions, transactionSummary, month, revision } = useStore();
   const [rows, setRows] = useState<Transaction[]>([]);
   const [summary, setSummary] = useState<TransactionSummary | null>(null);
@@ -487,7 +489,7 @@ export function CardPage({
     : 0;
 
   return (
-    <div className="screen cards-screen">
+    <div ref={topRef} className="screen cards-screen">
       <header className="screen-head detail-head">
         <div className="detail-id">
           <button className="detail-back" data-label="Cards" onClick={onBack} aria-label="Back to cards">

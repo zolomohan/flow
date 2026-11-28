@@ -1330,7 +1330,6 @@
   .detail-head .detail-back svg { width: 22px; height: 22px; stroke-width: 2.4; }
   .detail-head .detail-back::after { content: attr(data-label); }
   .detail-head .detail-back:active { opacity: 0.5; }
-  .detail-head .head-actions { flex-wrap: wrap; }
 }
 
 /* ==================================================================
@@ -1390,21 +1389,24 @@
   .screen-head .btn:has(svg) svg,
   .card-head .btn-primary:has(svg) svg,
   .cat-head-actions .btn:has(svg) svg { width: 19px; height: 19px; }
-  /* Glyphs in the bar, not buttons on the page: no fill, iOS blue. The
-     primary one keeps a soft disc so the page's main action reads first. */
-  .screen-head .btn:has(svg):not(.btn-primary) {
+  /* Glyphs in the bar, not buttons on the page: no fill, in the app's ink,
+     the way the ledger's Filters and Select are drawn. The primary one is a
+     filled ink disc, like the tab bar's +, so the page's main action reads
+     first. */
+  .screen-head .btn:has(svg):not(.btn-primary),
+  .screen-head .icon-btn {
     background: none;
     border-color: transparent;
     box-shadow: none;
-    color: var(--blue);
+    color: var(--solid);
   }
   .screen-head .btn-primary:has(svg),
   .card-head .btn-primary:has(svg),
   .cat-head-actions .btn-primary:has(svg) {
-    background: color-mix(in srgb, var(--blue) 14%, transparent);
+    background: var(--solid);
     border-color: transparent;
     box-shadow: none;
-    color: var(--blue);
+    color: var(--on-solid);
   }
 
   /* Debts keeps its two words: an arrow alone does not say lent from
@@ -2298,4 +2300,77 @@
    hangs off a hover the phone does not have. */
 @media (max-width: 760px) {
   .bulk-ask-menu { display: none !important; }
+}
+
+/* ───────────────── Pages one level in, one head for all of them: the back
+   button top left, the page's actions as ink glyphs top right on the same
+   line, the large title under them and nothing under the title. The
+   actions used to wrap into a row of their own between title and page,
+   blue, and a line of description sat under every title. */
+@media (max-width: 760px) {
+  .detail-head .head-actions:not(.card-range-bar),
+  .detail-head .card-range-bar > .btn {
+    position: absolute;
+    top: -4px;
+    right: -6px;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 2px;
+    margin: 0;
+  }
+  .detail-head .head-actions .btn:has(svg) { width: 36px; height: 36px; }
+  .detail-head .detail-id { min-width: 0; }
+  .detail-head .detail-id h1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .detail-head p,
+  .detail-head .detail-sub { display: none; }
+}
+
+/* ───────────────── A folder on the phone, drawn like the rest of the app:
+   Dashboard cards for what it came to and where it went (a heading ruled
+   off, one 22pt figure, then 15pt rows with the amount on the right), and
+   the ledger's own edge-to-edge list with its day bands for what is in it. */
+@media (max-width: 760px) {
+  .folder-screen .fd-card .card-head {
+    align-items: center;
+    margin: -3px -16px 14px;
+    padding: 0 12px 11px 16px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .fd-figure { display: flex; flex-direction: column; gap: 3px; }
+  .fd-figure strong {
+    font-size: 22px;
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .fd-figure span { font-size: 13px; color: var(--ink-3); }
+  .fd-split { margin-top: 12px; }
+  .fd-split .folder-split-legend { margin-top: 6px; }
+  .fd-rows { margin: 12px 0 -4px; padding: 0; list-style: none; }
+  .fd-card .card-head + .fd-rows { margin-top: 0; }
+  .fd-rows li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 10px;
+    border-top: 1px solid var(--line-soft);
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .fd-card .card-head + .fd-rows > li:first-child { border-top: 0; padding-top: 0; }
+  .fd-rows strong { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fd-slice-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .fd-slice-name > i { width: 10px; height: 10px; border-radius: 99px; flex-shrink: 0; }
+  .fd-slice-name > span { display: flex; flex-direction: column; min-width: 0; }
+  .fd-slice-name small { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
+  .fd-ledger { margin-top: 4px; }
 }

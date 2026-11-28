@@ -46,9 +46,12 @@ function byCategory(splits: TransactionSplit[]) {
 
 export function TransactionRow({
   tx, onClick, onSplit, onDebt, onRefund, showDate, selected, onSelect, enterDelay = 0,
-  extraActions,
+  extraActions, hideFolder,
 }: {
   tx: Transaction;
+  /** The folder the row is being shown inside, whose chip would only repeat
+   *  the page's own title. */
+  hideFolder?: string;
   onClick?: () => void;
   /**
    * How long this row waits before appearing, which is what gives a freshly
@@ -254,7 +257,7 @@ export function TransactionRow({
             {/* A folder is a collection rather than a pin, so it is squared
                 off where a label is rounded — the shapes say which is which
                 before the words are read. */}
-            {tx.folders.map((folder) => (
+            {tx.folders.filter((folder) => folder.id !== hideFolder).map((folder) => (
               <span
                 key={folder.id}
                 className="tx-folder"

@@ -1,3 +1,4 @@
+import { useOpensAtTop } from '../lib/detailScroll';
 import { Fragment } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../components/Icon';
@@ -60,6 +61,7 @@ export function HoldingDetail({
   onAddLot: () => void;
   onEditLot: (lot: InvestmentLot) => void;
 }) {
+  const topRef = useOpensAtTop<HTMLDivElement>(holding.id);
   const unit = unitOf(holding);
   const { title, detail } = splitName(holding);
   const priced = holding.priceE4 !== null;
@@ -119,7 +121,7 @@ export function HoldingDetail({
   const deltaPct = (Math.abs(holding.marketValue - cost) / span) * 100;
 
   return (
-    <div className="screen">
+    <div ref={topRef} className="screen">
       <header className="screen-head detail-head">
         <div className="detail-id">
           <button className="detail-back" data-label="Investments" onClick={onBack} aria-label="Back to investments">

@@ -1,3 +1,4 @@
+import { useOpensAtTop } from '../lib/detailScroll';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../components/Icon';
@@ -57,6 +58,7 @@ export function PlanDetail({
   onPay: () => void;
   onOpenTransaction: (transactionId: string) => void;
 }) {
+  const topRef = useOpensAtTop<HTMLDivElement>(plan.id);
   const { revision, skipPlan, setPlanArchived, unlinkPlanPosting } = useStore();
   const [timeline, setTimeline] = useState<PlanOccurrence[] | null>(null);
   const today = new Date().toISOString().slice(0, 10);
@@ -112,7 +114,7 @@ export function PlanDetail({
   const tint = plan.categoryColor ?? (plan.kind === 'income' ? 'var(--green)' : 'var(--ink-3)');
 
   return (
-    <div className="screen">
+    <div ref={topRef} className="screen">
       <header className="screen-head detail-head">
         <div className="detail-id">
           <button className="detail-back" data-label="Planned" onClick={onBack} aria-label="Back to planned payments">
