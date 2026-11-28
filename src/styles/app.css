@@ -9808,3 +9808,4 @@ kbd {
 .band-head > span { text-transform: none; letter-spacing: 0; font-weight: 500; }
 /* A split's line can be its note alone, with nothing before it to part from. */
 .tx-sub.is-bare .tx-note::before { display: none; }
+.tx-sub.is-bare:empty { display: none; }

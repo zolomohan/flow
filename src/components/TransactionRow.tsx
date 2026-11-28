@@ -137,7 +137,7 @@ export function TransactionRow({
       // twice, a line apart.
       // Nor the account: the line is the bill's note, and the parts under it.
       : tx.splits.length
-        ? (tx.note ? '' : 'Split')
+        ? ''
         : [filedAs, tx.accountName].filter(Boolean).join(' · ');
 
 
