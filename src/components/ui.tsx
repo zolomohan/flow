@@ -650,8 +650,8 @@ export function Sheet({
             drawn again up here and the stylesheet keeps only that
             button of it (`.sheet-head-action` in mobile.css). Saving
             is then never a scroll away or under the keyboard. */}
-        {phone && footer && !onBack && (
-          <button type="button" className="sheet-head-cancel" onClick={onClose} aria-label="Cancel">
+        {phone && !onBack && (
+          <button type="button" className="sheet-head-cancel" onClick={onClose} aria-label={footer ? 'Cancel' : 'Close'}>
             <Icon name="x" size={18} strokeWidth={2.4} />
           </button>
         )}
@@ -671,8 +671,12 @@ export function Sheet({
           </motion.div>
         </AnimatePresence>
         {!(phone && footer) && aside}
+        {/* With nothing to confirm, the right of the head is left empty so
+            the close and the title sit where they do on every other sheet. */}
         {phone && footer ? (
           <div className="sheet-head-action">{footer}</div>
+        ) : phone ? (
+          <span className="sheet-head-action" aria-hidden />
         ) : (
           <IconButton icon="x" label="Close" onClick={onClose} />
         )}

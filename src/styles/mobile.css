@@ -623,7 +623,9 @@
     scrollbar-width: none;
   }
   .bulk-fields::-webkit-scrollbar { display: none; }
-  .bulk-fields > * { flex: 0 0 auto; width: 156px; max-width: none; }
+  /* Short names on the phone (Category, Account, Folder, Label), each as
+     wide as its word, so the whole row is usually on screen at once. */
+  .bulk-fields > * { flex: 0 0 auto; width: auto; min-width: 0; max-width: none; }
   .bulk-fields .select-trigger { white-space: nowrap; }
   /* No keyboard to press `/` on; without the key the bar's own buttons
      fit on the first row beside it. */
@@ -2434,8 +2436,8 @@
   /* Every add and edit sheet opens to the same height, whichever page it
      came from: a short form no longer rises a third of the way and a long
      one nearly to the top. Pickers and confirmations keep their own size. */
-  .sheet:has(.sheet-head-action) {
+  .sheet:has(div.sheet-head-action) {
     min-height: min(92dvh, calc(100dvh - var(--kb, 0px) - var(--safe-t) - 8px));
   }
-  .sheet:has(.sheet-head-action) .sheet-body { flex: 1; }
+  .sheet:has(div.sheet-head-action) .sheet-body { flex: 1; }
 }

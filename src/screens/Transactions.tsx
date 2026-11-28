@@ -612,10 +612,13 @@ export function Transactions({
      sets are the sheet's own copy, so a tick shows at once. */
   const [tagging, setTagging] = useState<{
     tx: Transaction; labels: Set<string>; folders: Set<string>;
+    /** Which swipe opened it: Label shows the labels, Folder the folders. */
+    showing: 'labels' | 'folders';
   } | null>(null);
-  const openTags = (tx: Transaction) =>
+  const openTags = (tx: Transaction, showing: 'labels' | 'folders') =>
     setTagging({
       tx,
+      showing,
       labels: new Set(tx.labels.map((l) => l.id)),
       folders: new Set(tx.folders.map((f) => f.id)),
     });
@@ -636,8 +639,8 @@ export function Transactions({
   };
   const swipeActions = (tx: Transaction): { leading: SwipeAction[]; trailing: SwipeAction[] } => ({
     leading: [
-      { icon: 'bookmark', label: 'Label', tone: 'purple', onClick: () => openTags(tx) },
-      { icon: 'folder', label: 'Folder', tone: 'blue', onClick: () => openTags(tx) },
+      { icon: 'bookmark', label: 'Label', tone: 'purple', onClick: () => openTags(tx, 'labels') },
+      { icon: 'folder', label: 'Folder', tone: 'blue', onClick: () => openTags(tx, 'folders') },
     ],
     trailing: [
       ...(onSplitTransaction && tx.kind !== 'transfer'
@@ -1419,9 +1422,11 @@ export function Transactions({
                   )
                 }
                 placeholder={
-                  categorisable === pickedSet.size
-                    ? 'Change category'
-                    : `Change category · ${categorisable} of ${pickedSet.size}`
+                  phoneLedger
+                    ? 'Category'
+                    : categorisable === pickedSet.size
+                      ? 'Change category'
+                      : `Change category · ${categorisable} of ${pickedSet.size}`
                 }
                 searchable
                 searchPlaceholder="Find a category"
@@ -1437,7 +1442,7 @@ export function Transactions({
                     `Moved to ${accounts.find((a) => a.id === id)?.name ?? 'account'}`,
                   )
                 }
-                placeholder="Change account"
+                placeholder={phoneLedger ? 'Account' : 'Change account'}
                 searchable
                 searchPlaceholder="Find an account"
                 disabled={working}
@@ -1446,7 +1451,7 @@ export function Transactions({
                 options={bulkFolders}
                 value={null}
                 onChange={(id) => id && void fileInFolder(id)}
-                placeholder={folders.length ? 'Into a folder' : 'No folders yet'}
+                placeholder={phoneLedger ? 'Folder' : folders.length ? 'Into a folder' : 'No folders yet'}
                 menuWidth={440}
                 searchable
                 searchPlaceholder="Find a folder"
@@ -1457,7 +1462,7 @@ export function Transactions({
                   options={bulkLabels}
                   value={null}
                   onChange={(id) => id && void pinLabel(id, true)}
-                  placeholder="Pin a label"
+                  placeholder={phoneLedger ? 'Label' : 'Pin a label'}
                   searchable
                   searchPlaceholder="Find a label"
                   disabled={working}
@@ -1468,7 +1473,7 @@ export function Transactions({
                   options={wornByChosen}
                   value={null}
                   onChange={(id) => id && void pinLabel(id, false)}
-                  placeholder="Take a label off"
+                  placeholder={phoneLedger ? 'Unlabel' : 'Take a label off'}
                   searchable
                   searchPlaceholder="Find a label"
                   disabled={working}
@@ -1577,13 +1582,12 @@ export function Transactions({
         <Sheet
           open={!!tagging}
           onClose={() => setTagging(null)}
-          title={tagging?.tx.merchant || 'Labels and folders'}
-          subtitle="Labels and folders"
+          title={tagging?.showing === 'folders' ? 'Folders' : 'Labels'}
         >
           {tagging && (
             <div className="filter-sheet">
+              {tagging.showing === 'labels' && (
               <div className="filter-group">
-                <span>Labels</span>
                 {labels.filter((l) => l.name !== 'Triage').length === 0 ? (
                   <p className="filter-note">No labels yet. Make one under Labels.</p>
                 ) : (
@@ -1601,8 +1605,9 @@ export function Transactions({
                   </div>
                 )}
               </div>
+              )}
+              {tagging.showing === 'folders' && (
               <div className="filter-group">
-                <span>Folders</span>
                 {folders.length === 0 ? (
                   <p className="filter-note">No folders yet. Make one under Folders.</p>
                 ) : (
@@ -1621,6 +1626,7 @@ export function Transactions({
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
         </Sheet>
