@@ -135,8 +135,9 @@ export function TransactionRow({
       // the filing to the strip under it — which names every part rather than
       // counting them. Saying "3 parts" here as well was the same fact told
       // twice, a line apart.
+      // Nor the account: the line is the bill's note, and the parts under it.
       : tx.splits.length
-        ? tx.accountName
+        ? (tx.note ? '' : 'Split')
         : [filedAs, tx.accountName].filter(Boolean).join(' · ');
 
 
@@ -208,7 +209,7 @@ export function TransactionRow({
               </span>
             )}
           </span>
-          <span className="tx-sub">
+          <span className={`tx-sub ${subtitle ? '' : 'is-bare'}`}>
             {subtitle}
             {earnedBack && (
               <span
