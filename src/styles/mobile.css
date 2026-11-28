@@ -2172,3 +2172,42 @@
      the page. Clip does the corners without that. */
   .card.ledger { overflow: clip; }
 }
+
+/* A split's strip and its parts, sized for a thumb: the strip was an 11px
+   line with no room above it, hard to land on. */
+@media (max-width: 760px) {
+  .tx-bill:has(.tx-bill-strip) .tx-row { padding-bottom: 2px; }
+  .tx-bill-strip {
+    min-height: 44px;
+    gap: 10px;
+    padding-top: 8px;
+    padding-bottom: 12px;
+    font-size: 13px;
+  }
+  .tx-bill-strip > span:first-of-type {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    border-radius: 99px;
+    background: var(--surface-inset);
+  }
+  .tx-bill-strip:active { background: var(--surface-inset); }
+  .tx-bill-parts { gap: 14px; }
+  .tx-bill-part i { width: 7px; height: 7px; }
+  .tx-parts-inner { gap: 0; padding-top: 4px; padding-bottom: 10px; }
+  .tx-part { gap: 12px; padding: 10px 0; min-height: 44px; }
+  .tx-part + .tx-part { border-top: 1px solid var(--line-soft); }
+  .tx-part-dot, .tx-part-mark { width: 26px; height: 26px; }
+  .tx-part-name, .tx-part-amount { font-size: 14px; }
+  .tx-part-note { font-size: 13px; }
+}
+@media (max-width: 760px) {
+  /* The strip continues the row, so no rule between them (the swipe rows'
+     own rule-restoring selector outranked the base one). */
+  .swipe-row .tx-bill:has(.tx-bill-strip) .tx-row::after { display: none; }
+  /* Names whole, wrapping if they must; the amounts wait inside. */
+  .tx-bill-strip { flex-wrap: wrap; row-gap: 6px; }
+  .tx-bill-parts { flex-wrap: wrap; row-gap: 4px; overflow: visible; }
+  .tx-bill-part { overflow: visible; }
+  .tx-bill-part em, .tx-bill-owed em { display: none; }
+}
