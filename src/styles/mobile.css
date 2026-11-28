@@ -2225,3 +2225,24 @@
   .tx-bill-part { overflow: visible; }
   .tx-bill-part em, .tx-bill-owed em { display: none; }
 }
+
+/* The ledger on the phone: no times (the day head says when), the figure
+   alone on the right, and every row's payee set against the top of its
+   icon, whatever is or isn't under it. A split's strip and people sit
+   close under their row as one group. */
+@media (max-width: 760px) {
+  .ledger-days .tx-time { display: none; }
+  .ledger-days .tx-row { align-items: start; }
+  .ledger-days .tx-row > .tx-avatar { align-self: start; margin-top: 0; }
+  .ledger-days .tx-row > .tx-main { align-self: start; margin-top: -2px; }
+  .ledger-days .tx-row > .tx-right { align-self: start; }
+  .ledger-days .tx-bill:has(.tx-bill-strip) .tx-row { padding-bottom: 0; }
+  .ledger-days .tx-bill-strip {
+    min-height: 0;
+    row-gap: 2px;
+    padding-top: 6px;
+    padding-bottom: 10px;
+  }
+  .ledger-days .tx-bill-strip > span:first-of-type { width: 20px; height: 20px; }
+  .ledger-days .tx-bill-owed { font-size: 12.5px; }
+}
