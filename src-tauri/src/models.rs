@@ -576,6 +576,8 @@ pub struct Overview {
     /// first day's movement is a fall from somewhere rather than the place
     /// the line happens to start.
     pub balance_series: Vec<Paise>,
+    /// The same, for the spendable accounts alone: no cards, no investments.
+    pub liquid_series: Vec<Paise>,
     pub daily_flow: Vec<FlowPoint>,
     pub monthly_flow: Vec<FlowPoint>,
     pub top_categories: Vec<CategorySlice>,

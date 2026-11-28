@@ -598,6 +598,8 @@ export interface Overview {
   prevIncome: Paise;
   prevExpense: Paise;
   balanceSeries: Paise[];
+  /** The same, for the spendable accounts alone: no cards, no investments. */
+  liquidSeries: Paise[];
   dailyFlow: FlowPoint[];
   monthlyFlow: FlowPoint[];
   topCategories: CategorySlice[];

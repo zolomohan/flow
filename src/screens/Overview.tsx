@@ -22,17 +22,6 @@ import type {
   MerchantSlice, Transaction,
 } from '../lib/types';
 
-/** One face on the wealth card: an account, or the holdings kept outside one. */
-interface Tile {
-  key: string;
-  name: string;
-  value: Paise;
-  icon: string;
-  color: string;
-  hint: string;
-  open: () => void;
-}
-
 /** One line on the investments card: a whole tab's worth, gathered. */
 interface Sleeve {
   tab: InvestmentTab;
@@ -42,13 +31,6 @@ interface Sleeve {
   value: Paise;
   count: number;
 }
-
-/** Holdings that sit in no account of their own are gathered under one tile
- *  each. Only gold and funds can: a deposit's money always sits somewhere. */
-const LOOSE: Partial<Record<HoldingKind, { name: string; icon: string; color: string }>> = {
-  gold: { name: 'Gold', icon: 'coins', color: 'var(--amber)' },
-  fund: { name: 'Mutual funds', icon: 'trending-up', color: 'var(--violet)' },
-};
 
 /** The three shapes an investment takes, in the order the tabs carry them. */
 const SLEEVES: { tab: InvestmentTab; name: string; icon: string; color: string }[] = [
@@ -118,49 +100,6 @@ export function Overview({
   // then the holdings that answer to no account — gold is kept in a locker
   // rather than an account, so nothing in the ledger would otherwise carry it
   // onto this card. Both lead to where the thing itself lives.
-  const tiles = useMemo<Tile[]>(() => {
-    const held = live.map<Tile>((account) => {
-      const investment = account.kind === 'investment';
-      // Which tab this account's holdings live under, so the card lands
-      // where what it holds actually is.
-      const held = holdings.find((h) => h.accountId === account.id)?.kind ?? 'fund';
-      const kind = sleeveOf(held);
-      return {
-        key: account.id,
-        name: account.name,
-        value: accountWorth(account),
-        icon: account.icon,
-        color: account.color,
-        hint: investment ? `See ${account.name} in investments` : `See ${account.name} transactions`,
-        open: () => (investment ? onGoInvestments(kind) : onOpenAccount(account.id)),
-      };
-    });
-
-    const loose = new Map<HoldingKind, Paise>();
-    for (const holding of holdings) {
-      if (holding.closed || holding.accountId || !holding.marketValue) continue;
-      loose.set(holding.kind, (loose.get(holding.kind) ?? 0) + holding.marketValue);
-    }
-
-    return [
-      ...held,
-      ...[...loose].flatMap<Tile>(([kind, value]) => {
-        // Only the priced kinds can sit outside an account, so anything else
-        // has no tile of its own to stand under.
-        const what = LOOSE[kind];
-        if (!what) return [];
-        return [{
-          key: `holdings-${kind}`,
-          name: what.name,
-          value,
-          icon: what.icon,
-          color: what.color,
-          hint: `See ${what.name.toLowerCase()} in investments`,
-          open: () => onGoInvestments(kind === 'gold' ? 'gold' : 'fund'),
-        }];
-      }),
-    ];
-  }, [live, holdings, onOpenAccount, onGoInvestments]);
 
   // The portfolio as the Investments screen reads it: what is open, gathered
   // by the tab it lives under, with the cost and the gain that go with it.
@@ -191,6 +130,19 @@ export function Overview({
 
   // What is still moving between you and other people, each side kept apart:
   // being owed ₹5,000 and owing ₹5,000 is not the same as owing nothing.
+  // The spendable accounts, largest first, and how far their line moved.
+  const liquidAccounts = useMemo(
+    () => live
+      .filter((a) => a.kind !== 'credit' && a.kind !== 'investment')
+      .sort((a, b) => accountWorth(b) - accountWorth(a)),
+    [live],
+  );
+  const liquidPeak = Math.max(1, ...liquidAccounts.map((a) => accountWorth(a)));
+  const liquidSeriesNow = overview?.liquidSeries ?? [];
+  const liquidMoved = liquidSeriesNow.length > 1
+    ? liquidSeriesNow[liquidSeriesNow.length - 1] - liquidSeriesNow[0]
+    : null;
+
   const ledger = useMemo(() => {
     const open = debts.filter((d) => !d.settled);
     const lent = open.filter((d) => d.direction === 'lent');
@@ -325,45 +277,61 @@ export function Overview({
 
         </motion.section>
 
-        {/* Where the money actually sits, given a card of its own: the hero
-            is one figure and the shape of it, and a dozen tiles crowding in
-            underneath made it neither. */}
-        <Card className="wallet-card">
+        {/* The money that can be spent: the bank, cash and wallets, with
+            how it has moved over the window. Investments have their card
+            below and cards their tab, so neither is counted here. */}
+        <Card className="wealth-card liquid-card">
           <CardHead
-            title="Where it sits"
-            hint="Every account and holding"
+            title="Liquid assets"
+            hint="Bank, cash and wallets"
             action={
               <Button tone="quiet" size="sm" trailingIcon="arrow-right" onClick={onGoAccounts}>
                 Accounts
               </Button>
             }
           />
-          <motion.div
-            className="wallet-grid"
-            variants={listVariants}
-            initial="initial"
-            animate="animate"
-          >
-            {tiles.map((tile) => (
-              <motion.button
-                key={tile.key}
-                className="wallet-tile"
-                onClick={tile.open}
-                title={tile.hint}
-                variants={itemVariants}
-              >
-                <span className="wallet-glyph" style={{ background: tile.color }}>
-                  <Icon name={tile.icon} size={15} />
-                </span>
-                <span className="wallet-text">
-                  <strong>{tile.name}</strong>
-                  <span className={tile.value < 0 ? 'is-owed' : undefined}>
-                    {money(tile.value)}
+          <div className="wealth-figure">
+            <CountMoney value={overview.liquid} className="figure-value" />
+            {liquidMoved !== null && (
+              <span className={`delta ${liquidMoved >= 0 ? 'is-good' : 'is-bad'}`}>
+                <Icon name={liquidMoved >= 0 ? 'trending-up' : 'trending-down'} size={12} />
+                {money(liquidMoved, { sign: true })} over {label}
+              </span>
+            )}
+          </div>
+          {overview.liquidSeries.length > 1 && (
+            <div className="wealth-chart">
+              <Sparkline
+                values={overview.liquidSeries}
+                height={72}
+                stroke={(liquidMoved ?? 0) >= 0 ? 'var(--green)' : 'var(--red)'}
+                morph
+              />
+            </div>
+          )}
+          <ul className="sleeve-list">
+            {liquidAccounts.map((account) => (
+              <li key={account.id}>
+                <button
+                  type="button"
+                  className="cat-row"
+                  onClick={() => onOpenAccount(account.id)}
+                  title={`See ${account.name} transactions`}
+                >
+                  <span className="cat-name">
+                    <span className="cat-swatch" style={{ background: account.color }}>
+                      <Icon name={account.icon} size={11} strokeWidth={2.4} />
+                    </span>
+                    {account.name}
                   </span>
-                </span>
-              </motion.button>
+                  <span className={`cat-amount ${accountWorth(account) < 0 ? 'is-owed' : ''}`}>
+                    {money(accountWorth(account))}
+                  </span>
+                  <Meter value={Math.max(0, accountWorth(account)) / liquidPeak} color={account.color} />
+                </button>
+              </li>
             ))}
-          </motion.div>
+          </ul>
         </Card>
 
         {/* The two things a balance sheet is made of beyond the cash: what is
@@ -442,7 +410,7 @@ export function Overview({
             {ledger.any && (
               <Card className="wealth-card">
                 <CardHead
-                  title="Between you and others"
+                  title="Debts"
                   hint="What is still open, either way"
                   action={
                     <Button tone="quiet" size="sm" trailingIcon="arrow-right" onClick={onGoDebts}>
@@ -450,23 +418,30 @@ export function Overview({
                     </Button>
                   }
                 />
-                <div className="flow-figures">
-                  <div>
-                    <span className="figure-label">
-                      <i className="dot dot-in" /> Owed to you
-                    </span>
-                    <CountMoney value={ledger.lent} className="figure-value" />
-                    <span className="delta delta-flat">
-                      {ledger.lentCount} {ledger.lentCount === 1 ? 'person' : 'people'}
-                    </span>
+                {/* One figure, where you stand once both sides are netted,
+                    then the two sides as one bar split between them. */}
+                <div className="wealth-figure">
+                  <CountMoney
+                    value={Math.abs(ledger.lent - ledger.borrowed)}
+                    className={`figure-value ${ledger.lent >= ledger.borrowed ? '' : 'is-owed'}`}
+                  />
+                  <span className="delta delta-flat">
+                    {ledger.lent >= ledger.borrowed ? 'owed to you, net' : 'you owe, net'}
+                  </span>
+                </div>
+                <div className="debt-split">
+                  <div className="debt-split-bar" aria-hidden>
+                    {ledger.lent > 0 && <i className="is-lent" style={{ flexGrow: ledger.lent }} />}
+                    {ledger.borrowed > 0 && <i className="is-borrowed" style={{ flexGrow: ledger.borrowed }} />}
                   </div>
-                  <div>
-                    <span className="figure-label">
-                      <i className="dot dot-out" /> You owe
+                  <div className="debt-split-keys">
+                    <span>
+                      <i className="is-lent" /> Owed to you <strong>{money(ledger.lent)}</strong>
+                      <small>{ledger.lentCount} {ledger.lentCount === 1 ? 'person' : 'people'}</small>
                     </span>
-                    <CountMoney value={ledger.borrowed} className="figure-value" />
-                    <span className="delta delta-flat">
-                      {ledger.borrowedCount} {ledger.borrowedCount === 1 ? 'person' : 'people'}
+                    <span>
+                      <i className="is-borrowed" /> You owe <strong>{money(ledger.borrowed)}</strong>
+                      <small>{ledger.borrowedCount} {ledger.borrowedCount === 1 ? 'person' : 'people'}</small>
                     </span>
                   </div>
                 </div>

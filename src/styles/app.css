@@ -9809,3 +9809,31 @@ kbd {
 /* A split's line can be its note alone, with nothing before it to part from. */
 .tx-sub.is-bare .tx-note::before { display: none; }
 .tx-sub.is-bare:empty { display: none; }
+
+/* Debts on the dashboard: where you stand netted, then the two sides as one
+   bar split between them, each keyed underneath. */
+.figure-value.is-owed { color: var(--amber); }
+.debt-split { display: grid; gap: 10px; margin: 14px 0 6px; }
+.debt-split-bar { display: flex; gap: 3px; height: 10px; border-radius: 99px; overflow: hidden; }
+.debt-split-bar i { flex-basis: 0; min-width: 4px; }
+.debt-split i.is-lent { background: var(--green); }
+.debt-split i.is-borrowed { background: var(--amber); }
+.debt-split-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.debt-split-keys > span {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.debt-split-keys i { width: 8px; height: 8px; border-radius: 99px; }
+.debt-split-keys strong {
+  grid-column: 2;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.debt-split-keys small { grid-column: 2; font-size: 12px; font-weight: 500; color: var(--ink-4); }

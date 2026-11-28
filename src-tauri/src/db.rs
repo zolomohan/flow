@@ -6722,6 +6722,24 @@ pub fn overview(conn: &Connection, month: &str, span: u32) -> Result<Overview> {
             .sum::<Paise>();
     let live_per_day = live_flow(conn, &live_ids, Some(&start_s), &end_s)?;
 
+    // The same line for the spendable accounts alone — the cash the
+    // dashboard's liquid card is about, without cards or investments.
+    let liquid_ids: Vec<String> = live
+        .iter()
+        .filter(|a| a.kind != "credit" && a.kind != "investment")
+        .map(|a| a.id.clone())
+        .collect();
+    let mut liquid_running: Paise = live
+        .iter()
+        .filter(|a| a.kind != "credit" && a.kind != "investment")
+        .map(|a| a.opening_balance)
+        .sum::<Paise>()
+        + live_flow(conn, &liquid_ids, None, &start_s)?
+            .values()
+            .sum::<Paise>();
+    let liquid_per_day = live_flow(conn, &liquid_ids, Some(&start_s), &end_s)?;
+    let mut liquid_series = vec![liquid_running];
+
     let mut daily_flow = Vec::new();
     // Where the window opens, before anything in it has happened. Without
     // this the first day's spending is already inside the first point, and a
@@ -6733,6 +6751,8 @@ pub fn overview(conn: &Connection, month: &str, span: u32) -> Result<Overview> {
         let (_, _, net_inc, net_exp) = per_day.get(&key).copied().unwrap_or((0, 0, 0, 0));
         running += live_per_day.get(&key).copied().unwrap_or(0);
         balance_series.push(running);
+        liquid_running += liquid_per_day.get(&key).copied().unwrap_or(0);
+        liquid_series.push(liquid_running);
         daily_flow.push(FlowPoint {
             bucket: key,
             income: net_inc,
@@ -6801,6 +6821,7 @@ pub fn overview(conn: &Connection, month: &str, span: u32) -> Result<Overview> {
         prev_income,
         prev_expense,
         balance_series,
+        liquid_series,
         daily_flow,
         monthly_flow,
         top_categories,

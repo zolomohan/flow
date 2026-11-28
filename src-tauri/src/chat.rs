@@ -396,6 +396,7 @@ fn run_tool(book: &Path, name: &str, input: &Value) -> Result<Value> {
             // Per-day series are for drawing, not reading.
             if let Some(o) = v.as_object_mut() {
                 o.remove("balanceSeries");
+                o.remove("liquidSeries");
                 o.remove("dailyFlow");
             }
             Ok(v)
