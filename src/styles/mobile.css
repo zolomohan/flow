@@ -2373,6 +2373,8 @@
   .fd-slice-name > span { display: flex; flex-direction: column; min-width: 0; }
   .fd-slice-name small { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
   .fd-ledger { margin-top: 4px; }
+}
+
 /* Spending on the phone: what was spent and where it went as one card, the
    pace on top and the categories under a rule; saved and runway as two
    small cards side by side below it. */
