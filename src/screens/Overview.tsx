@@ -11,7 +11,7 @@ import { PHONE, useMediaQuery } from '../lib/media';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import {
-  accountWorth, compactMoney, dayLabel, debtProgress, initials, money,
+  accountWorth, compactMoney, dayLabel, initials, money,
   monthKey, monthLabel, percent, percentDelta, shortMonthLabel,
 } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
@@ -157,6 +157,9 @@ export function Overview({
       borrowed: sum(borrowed),
       lentCount: lent.length,
       borrowedCount: borrowed.length,
+      // Who is on each side, once each, the biggest first.
+      lentPeople: [...new Set([...lent].sort((a, b) => b.outstanding - a.outstanding).map((d) => d.counterparty))],
+      borrowedPeople: [...new Set([...borrowed].sort((a, b) => b.outstanding - a.outstanding).map((d) => d.counterparty))],
       // The biggest first, since that is the one worth chasing or clearing.
       top: [...open].sort((a, b) => b.outstanding - a.outstanding).slice(0, 4),
     };
@@ -447,54 +450,30 @@ export function Overview({
                     </Button>
                   }
                 />
-                {/* One figure, where you stand once both sides are netted,
-                    then the two sides as one bar split between them. */}
-                <div className="wealth-figure">
-                  <CountMoney
-                    value={Math.abs(ledger.lent - ledger.borrowed)}
-                    className={`figure-value ${ledger.lent >= ledger.borrowed ? '' : 'is-owed'}`}
-                  />
-                  <span className="delta delta-flat">
-                    {ledger.lent >= ledger.borrowed ? 'owed to you, net' : 'you owe, net'}
-                  </span>
+                {/* The two sides, each a figure and the faces behind it, over
+                    one bar split between them. The people are on the page. */}
+                <div className="debt-glance">
+                  {([
+                    ['lent', 'Owed to you', ledger.lent, ledger.lentPeople],
+                    ['borrowed', 'You owe', ledger.borrowed, ledger.borrowedPeople],
+                  ] as const).map(([side, title, amount, people]) => (
+                    <div key={side} className={`debt-side is-${side}`}>
+                      <span className="debt-side-label">{title}</span>
+                      <strong>{money(amount)}</strong>
+                      <span className="debt-faces">
+                        {people.slice(0, 4).map((name) => (
+                          <i key={name} title={name}>{initials(name)}</i>
+                        ))}
+                        {people.length > 4 && <i className="is-more">+{people.length - 4}</i>}
+                        {people.length === 0 && <em>No one</em>}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-                <div className="debt-split">
-                  <div className="debt-split-bar" aria-hidden>
-                    {ledger.lent > 0 && <i className="is-lent" style={{ flexGrow: ledger.lent }} />}
-                    {ledger.borrowed > 0 && <i className="is-borrowed" style={{ flexGrow: ledger.borrowed }} />}
-                  </div>
-                  <div className="debt-split-keys">
-                    <span>
-                      <i className="is-lent" /> Owed to you <strong>{money(ledger.lent)}</strong>
-                      <small>{ledger.lentCount} {ledger.lentCount === 1 ? 'person' : 'people'}</small>
-                    </span>
-                    <span>
-                      <i className="is-borrowed" /> You owe <strong>{money(ledger.borrowed)}</strong>
-                      <small>{ledger.borrowedCount} {ledger.borrowedCount === 1 ? 'person' : 'people'}</small>
-                    </span>
-                  </div>
+                <div className="debt-split-bar" aria-hidden>
+                  {ledger.lent > 0 && <i className="is-lent" style={{ flexGrow: ledger.lent }} />}
+                  {ledger.borrowed > 0 && <i className="is-borrowed" style={{ flexGrow: ledger.borrowed }} />}
                 </div>
-                <ul className="owing-list">
-                  {ledger.top.map((debt) => {
-                    const lent = debt.direction === 'lent';
-                    return (
-                      <li key={debt.id}>
-                        <button type="button" className="owing-row" onClick={onGoDebts}>
-                          <span className="owing-face">{initials(debt.counterparty)}</span>
-                          <span className="owing-name">
-                            {debt.counterparty}
-                            <small>{lent ? 'owes you' : 'you owe'}</small>
-                          </span>
-                          <span className="owing-amount">{money(debt.outstanding)}</span>
-                          <Meter
-                            value={debtProgress(debt).repaid / 100}
-                            color={lent ? 'var(--green)' : 'var(--amber)'}
-                          />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
               </Card>
             )}
           </div>
