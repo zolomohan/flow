@@ -19,7 +19,7 @@ import { cadenceLabel, dueLabel, isLive, monthlyTotal } from '../lib/plans';
 import { isDeposit } from '../lib/types';
 import type {
   CategorySlice, Debt, FlowPoint, HoldingKind, InvestmentTab, Paise, Plan,
-  MerchantSlice, Transaction,
+  Transaction,
 } from '../lib/types';
 
 /** One line on the investments card: a whole tab's worth, gathered. */
@@ -492,21 +492,6 @@ export function Overview({
         />
       )}
 
-      {/* The phone opens Spending on one question — how is this going? —
-          rather than four tiles of trivia. */}
-      {phone && (
-        <SpendPace
-          expense={overview.expense}
-          income={overview.income}
-          prevExpense={overview.prevExpense}
-          avgSpend={stats.avgSpend}
-          savingsRate={stats.savingsRate}
-          liquid={overview.liquid}
-          topMerchant={[...overview.topMerchants].filter((m) => m.count > 1).sort((a, b) => b.count - a.count)[0]}
-          month={month}
-          span={span}
-        />
-      )}
 
       {/* What the window is worth knowing against: the months around it. A
           figure alone says what happened, not whether it was a good one. */}
@@ -597,11 +582,23 @@ export function Overview({
           {!phone && cashFlow}
 
           {/* ----------------------------------------------------- category */}
-          <Card className="donut-card">
-            <CardHead
-              title="Where it went"
-              hint={`${overview.topCategories.length} categories · ${label}`}
-            />
+          <Card className={`donut-card ${phone ? 'has-pace' : ''}`}>
+            {/* On the phone the card opens on what was spent, against a
+                usual month, and goes on to where it went. */}
+            {phone ? (
+              <SpendPace
+                expense={overview.expense}
+                prevExpense={overview.prevExpense}
+                avgSpend={stats.avgSpend}
+                month={month}
+                span={span}
+              />
+            ) : (
+              <CardHead
+                title="Where it went"
+                hint={`${overview.topCategories.length} categories · ${label}`}
+              />
+            )}
             {categories.length ? (
               <div className="donut-layout">
                 {/* The phone's read of the same split: one bar, each
@@ -655,6 +652,15 @@ export function Overview({
               />
             )}
           </Card>
+          {phone && (
+            <SpendStats
+              savingsRate={stats.savingsRate}
+              income={overview.income}
+              expense={overview.expense}
+              liquid={overview.liquid}
+              avgSpend={stats.avgSpend}
+            />
+          )}
         </div>
 
         <div className="ov-col">
@@ -1047,15 +1053,11 @@ function PlannedCard({ plans, onOpen }: { plans: Plan[]; onOpen: () => void }) {
  * and how much of the month was spoken for before it began.
  */
 function SpendPace({
-  expense, income, prevExpense, avgSpend, savingsRate, liquid, topMerchant, month, span,
+  expense, prevExpense, avgSpend, month, span,
 }: {
   expense: number;
-  income: number;
   prevExpense: number;
   avgSpend: number;
-  savingsRate: number | null;
-  liquid: number;
-  topMerchant: MerchantSlice | undefined;
   month: string;
   span: number;
 }) {
@@ -1072,8 +1074,6 @@ function SpendPace({
   // marker for "usual" always lands on it.
   const scale = Math.max(projected ?? expense, usual, 1);
   const over = (projected ?? expense) > usual;
-  // How many usual months the cash in hand would carry, were nothing to come in.
-  const runway = avgSpend > 0 ? liquid / avgSpend : null;
 
   return (
     <section className="pace">
@@ -1101,27 +1101,42 @@ function SpendPace({
             ? <>{compactMoney(Math.abs(expense - usual))} {expense > usual ? 'above' : 'below'} a usual {span > 1 ? 'stretch' : 'month'} of {compactMoney(usual)}</>
             : <>Not enough months to compare against yet</>}
       </p>
-      <div className="pace-stats">
-        <div>
-          <span>Saved</span>
-          <strong className={savingsRate === null ? '' : savingsRate >= 20 ? 'is-good' : savingsRate < 0 ? 'is-bad' : ''}>
-            {savingsRate === null ? '—' : `${Math.round(savingsRate)}%`}
-          </strong>
-          <small>{savingsRate === null ? 'little came in' : `${compactMoney(Math.abs(income - expense))} ${income >= expense ? 'kept' : 'short'}`}</small>
-        </div>
-        <div>
-          <span>Runway</span>
-          <strong className={runway !== null && runway < 3 ? 'is-bad' : ''}>
-            {runway === null ? '—' : runway >= 24 ? '2y+' : `${runway < 10 ? runway.toFixed(1) : Math.round(runway)} mo`}
-          </strong>
-          <small>if income stopped</small>
-        </div>
-        <div>
-          <span>Most often</span>
-          <strong className="pace-name">{topMerchant ? topMerchant.merchant : '—'}</strong>
-          <small>{topMerchant ? `${topMerchant.count} times · ${compactMoney(topMerchant.total)}` : 'no merchants yet'}</small>
-        </div>
-      </div>
     </section>
+  );
+}
+
+/** Two small cards under the spending: how much of what came in was kept,
+ *  and how long the cash in hand would last at a usual month's spending. */
+function SpendStats({
+  savingsRate, income, expense, liquid, avgSpend,
+}: {
+  savingsRate: number | null;
+  income: number;
+  expense: number;
+  liquid: number;
+  avgSpend: number;
+}) {
+  const runway = avgSpend > 0 ? liquid / avgSpend : null;
+  return (
+    <div className="pace-cards">
+      <Card className="pace-card">
+        <span className="pace-card-label"><Icon name="piggy-bank" size={13} /> Saved</span>
+        <strong className={savingsRate === null ? '' : savingsRate >= 20 ? 'is-good' : savingsRate < 0 ? 'is-bad' : ''}>
+          {savingsRate === null ? '—' : `${Math.round(savingsRate)}%`}
+        </strong>
+        <small>
+          {savingsRate === null
+            ? 'little came in'
+            : `${compactMoney(Math.abs(income - expense))} ${income >= expense ? 'kept' : 'short'}`}
+        </small>
+      </Card>
+      <Card className="pace-card">
+        <span className="pace-card-label"><Icon name="hourglass" size={13} /> Runway</span>
+        <strong className={runway !== null && runway < 3 ? 'is-bad' : ''}>
+          {runway === null ? '—' : runway >= 24 ? '2y+' : `${runway < 10 ? runway.toFixed(1) : Math.round(runway)} mo`}
+        </strong>
+        <small>if income stopped</small>
+      </Card>
+    </div>
   );
 }
