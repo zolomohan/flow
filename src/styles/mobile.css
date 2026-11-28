@@ -2166,3 +2166,9 @@
   /* The boxes only stand while choosing now, so they stand at full strength. */
   .ledger-days.is-selectable .tx-check { opacity: 1; }
 }
+@media (max-width: 760px) {
+  /* The ledger's card clipped its corners with overflow: hidden, which made
+     it a scroll box of its own and pinned the day heads to it rather than to
+     the page. Clip does the corners without that. */
+  .card.ledger { overflow: clip; }
+}
