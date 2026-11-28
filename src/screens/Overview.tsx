@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../components/Icon';
 import { MonthNav, periodLabel } from '../components/MonthNav';
 import { BigMoney, CountMoney } from '../components/Money';
-import { Donut, FlowBars, Sparkline, SplitBar } from '../components/charts';
+import { Donut, FlowDiverge, Sparkline, SplitBar } from '../components/charts';
 import { TransactionRow } from '../components/TransactionRow';
 import { MerchantLogo } from '../components/MerchantLogo';
 import { Button, Card, CardHead, Empty, Meter, Segmented, type SegmentOption } from '../components/ui';
@@ -11,7 +11,7 @@ import { PHONE, useMediaQuery } from '../lib/media';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import {
-  accountWorth, compactMoney, dayLabel, debtProgress, initials, money,
+  accountWorth, compactMoney, dayLabel, initials, money,
   monthKey, monthLabel, percent, percentDelta, shortMonthLabel,
 } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
@@ -19,7 +19,7 @@ import { cadenceLabel, dueLabel, isLive, monthlyTotal } from '../lib/plans';
 import { isDeposit } from '../lib/types';
 import type {
   CategorySlice, Debt, FlowPoint, HoldingKind, InvestmentTab, Paise, Plan,
-  MerchantSlice, Transaction,
+  Transaction,
 } from '../lib/types';
 
 /** One line on the investments card: a whole tab's worth, gathered. */
@@ -157,6 +157,9 @@ export function Overview({
       borrowed: sum(borrowed),
       lentCount: lent.length,
       borrowedCount: borrowed.length,
+      // Who is on each side, once each, the biggest first.
+      lentPeople: [...new Set([...lent].sort((a, b) => b.outstanding - a.outstanding).map((d) => d.counterparty))],
+      borrowedPeople: [...new Set([...borrowed].sort((a, b) => b.outstanding - a.outstanding).map((d) => d.counterparty))],
       // The biggest first, since that is the one worth chasing or clearing.
       top: [...open].sort((a, b) => b.outstanding - a.outstanding).slice(0, 4),
     };
@@ -210,14 +213,8 @@ export function Overview({
       <CardHead
         title="Cash flow"
         hint="Income against spending, month by month"
-        action={
-          <div className="legend">
-            <span><i style={{ background: 'var(--green)' }} /> In</span>
-            <span><i style={{ background: 'var(--ink-3)' }} /> Out</span>
-          </div>
-        }
       />
-      <FlowBars points={overview.monthlyFlow} labelOf={shortMonthLabel} height={210} />
+      <FlowDiverge points={overview.monthlyFlow} labelOf={shortMonthLabel} height={200} />
     </Card>
   );
   // The heat-map is a calendar, so it shows the last month of the window
@@ -447,54 +444,30 @@ export function Overview({
                     </Button>
                   }
                 />
-                {/* One figure, where you stand once both sides are netted,
-                    then the two sides as one bar split between them. */}
-                <div className="wealth-figure">
-                  <CountMoney
-                    value={Math.abs(ledger.lent - ledger.borrowed)}
-                    className={`figure-value ${ledger.lent >= ledger.borrowed ? '' : 'is-owed'}`}
-                  />
-                  <span className="delta delta-flat">
-                    {ledger.lent >= ledger.borrowed ? 'owed to you, net' : 'you owe, net'}
-                  </span>
+                {/* The two sides, each a figure and the faces behind it, over
+                    one bar split between them. The people are on the page. */}
+                <div className="debt-glance">
+                  {([
+                    ['lent', 'Owed to you', ledger.lent, ledger.lentPeople],
+                    ['borrowed', 'You owe', ledger.borrowed, ledger.borrowedPeople],
+                  ] as const).map(([side, title, amount, people]) => (
+                    <div key={side} className={`debt-side is-${side}`}>
+                      <span className="debt-side-label">{title}</span>
+                      <strong>{money(amount)}</strong>
+                      <span className="debt-faces">
+                        {people.slice(0, 4).map((name) => (
+                          <i key={name} title={name}>{initials(name)}</i>
+                        ))}
+                        {people.length > 4 && <i className="is-more">+{people.length - 4}</i>}
+                        {people.length === 0 && <em>No one</em>}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-                <div className="debt-split">
-                  <div className="debt-split-bar" aria-hidden>
-                    {ledger.lent > 0 && <i className="is-lent" style={{ flexGrow: ledger.lent }} />}
-                    {ledger.borrowed > 0 && <i className="is-borrowed" style={{ flexGrow: ledger.borrowed }} />}
-                  </div>
-                  <div className="debt-split-keys">
-                    <span>
-                      <i className="is-lent" /> Owed to you <strong>{money(ledger.lent)}</strong>
-                      <small>{ledger.lentCount} {ledger.lentCount === 1 ? 'person' : 'people'}</small>
-                    </span>
-                    <span>
-                      <i className="is-borrowed" /> You owe <strong>{money(ledger.borrowed)}</strong>
-                      <small>{ledger.borrowedCount} {ledger.borrowedCount === 1 ? 'person' : 'people'}</small>
-                    </span>
-                  </div>
+                <div className="debt-split-bar" aria-hidden>
+                  {ledger.lent > 0 && <i className="is-lent" style={{ flexGrow: ledger.lent }} />}
+                  {ledger.borrowed > 0 && <i className="is-borrowed" style={{ flexGrow: ledger.borrowed }} />}
                 </div>
-                <ul className="owing-list">
-                  {ledger.top.map((debt) => {
-                    const lent = debt.direction === 'lent';
-                    return (
-                      <li key={debt.id}>
-                        <button type="button" className="owing-row" onClick={onGoDebts}>
-                          <span className="owing-face">{initials(debt.counterparty)}</span>
-                          <span className="owing-name">
-                            {debt.counterparty}
-                            <small>{lent ? 'owes you' : 'you owe'}</small>
-                          </span>
-                          <span className="owing-amount">{money(debt.outstanding)}</span>
-                          <Meter
-                            value={debtProgress(debt).repaid / 100}
-                            color={lent ? 'var(--green)' : 'var(--amber)'}
-                          />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
               </Card>
             )}
           </div>
@@ -519,21 +492,6 @@ export function Overview({
         />
       )}
 
-      {/* The phone opens Spending on one question — how is this going? —
-          rather than four tiles of trivia. */}
-      {phone && (
-        <SpendPace
-          expense={overview.expense}
-          income={overview.income}
-          prevExpense={overview.prevExpense}
-          avgSpend={stats.avgSpend}
-          savingsRate={stats.savingsRate}
-          liquid={overview.liquid}
-          topMerchant={[...overview.topMerchants].filter((m) => m.count > 1).sort((a, b) => b.count - a.count)[0]}
-          month={month}
-          span={span}
-        />
-      )}
 
       {/* What the window is worth knowing against: the months around it. A
           figure alone says what happened, not whether it was a good one. */}
@@ -624,11 +582,23 @@ export function Overview({
           {!phone && cashFlow}
 
           {/* ----------------------------------------------------- category */}
-          <Card className="donut-card">
-            <CardHead
-              title="Where it went"
-              hint={`${overview.topCategories.length} categories · ${label}`}
-            />
+          <Card className={`donut-card ${phone ? 'has-pace' : ''}`}>
+            {/* On the phone the card opens on what was spent, against a
+                usual month, and goes on to where it went. */}
+            {phone ? (
+              <SpendPace
+                expense={overview.expense}
+                prevExpense={overview.prevExpense}
+                avgSpend={stats.avgSpend}
+                month={month}
+                span={span}
+              />
+            ) : (
+              <CardHead
+                title="Where it went"
+                hint={`${overview.topCategories.length} categories · ${label}`}
+              />
+            )}
             {categories.length ? (
               <div className="donut-layout">
                 {/* The phone's read of the same split: one bar, each
@@ -682,6 +652,15 @@ export function Overview({
               />
             )}
           </Card>
+          {phone && (
+            <SpendStats
+              savingsRate={stats.savingsRate}
+              income={overview.income}
+              expense={overview.expense}
+              liquid={overview.liquid}
+              avgSpend={stats.avgSpend}
+            />
+          )}
         </div>
 
         <div className="ov-col">
@@ -1074,15 +1053,11 @@ function PlannedCard({ plans, onOpen }: { plans: Plan[]; onOpen: () => void }) {
  * and how much of the month was spoken for before it began.
  */
 function SpendPace({
-  expense, income, prevExpense, avgSpend, savingsRate, liquid, topMerchant, month, span,
+  expense, prevExpense, avgSpend, month, span,
 }: {
   expense: number;
-  income: number;
   prevExpense: number;
   avgSpend: number;
-  savingsRate: number | null;
-  liquid: number;
-  topMerchant: MerchantSlice | undefined;
   month: string;
   span: number;
 }) {
@@ -1099,8 +1074,6 @@ function SpendPace({
   // marker for "usual" always lands on it.
   const scale = Math.max(projected ?? expense, usual, 1);
   const over = (projected ?? expense) > usual;
-  // How many usual months the cash in hand would carry, were nothing to come in.
-  const runway = avgSpend > 0 ? liquid / avgSpend : null;
 
   return (
     <section className="pace">
@@ -1128,27 +1101,42 @@ function SpendPace({
             ? <>{compactMoney(Math.abs(expense - usual))} {expense > usual ? 'above' : 'below'} a usual {span > 1 ? 'stretch' : 'month'} of {compactMoney(usual)}</>
             : <>Not enough months to compare against yet</>}
       </p>
-      <div className="pace-stats">
-        <div>
-          <span>Saved</span>
-          <strong className={savingsRate === null ? '' : savingsRate >= 20 ? 'is-good' : savingsRate < 0 ? 'is-bad' : ''}>
-            {savingsRate === null ? '—' : `${Math.round(savingsRate)}%`}
-          </strong>
-          <small>{savingsRate === null ? 'little came in' : `${compactMoney(Math.abs(income - expense))} ${income >= expense ? 'kept' : 'short'}`}</small>
-        </div>
-        <div>
-          <span>Runway</span>
-          <strong className={runway !== null && runway < 3 ? 'is-bad' : ''}>
-            {runway === null ? '—' : runway >= 24 ? '2y+' : `${runway < 10 ? runway.toFixed(1) : Math.round(runway)} mo`}
-          </strong>
-          <small>if income stopped</small>
-        </div>
-        <div>
-          <span>Most often</span>
-          <strong className="pace-name">{topMerchant ? topMerchant.merchant : '—'}</strong>
-          <small>{topMerchant ? `${topMerchant.count} times · ${compactMoney(topMerchant.total)}` : 'no merchants yet'}</small>
-        </div>
-      </div>
     </section>
+  );
+}
+
+/** Two small cards under the spending: how much of what came in was kept,
+ *  and how long the cash in hand would last at a usual month's spending. */
+function SpendStats({
+  savingsRate, income, expense, liquid, avgSpend,
+}: {
+  savingsRate: number | null;
+  income: number;
+  expense: number;
+  liquid: number;
+  avgSpend: number;
+}) {
+  const runway = avgSpend > 0 ? liquid / avgSpend : null;
+  return (
+    <div className="pace-cards">
+      <Card className="pace-card">
+        <span className="pace-card-label"><Icon name="piggy-bank" size={13} /> Saved</span>
+        <strong className={savingsRate === null ? '' : savingsRate >= 20 ? 'is-good' : savingsRate < 0 ? 'is-bad' : ''}>
+          {savingsRate === null ? '—' : `${Math.round(savingsRate)}%`}
+        </strong>
+        <small>
+          {savingsRate === null
+            ? 'little came in'
+            : `${compactMoney(Math.abs(income - expense))} ${income >= expense ? 'kept' : 'short'}`}
+        </small>
+      </Card>
+      <Card className="pace-card">
+        <span className="pace-card-label"><Icon name="hourglass" size={13} /> Runway</span>
+        <strong className={runway !== null && runway < 3 ? 'is-bad' : ''}>
+          {runway === null ? '—' : runway >= 24 ? '2y+' : `${runway < 10 ? runway.toFixed(1) : Math.round(runway)} mo`}
+        </strong>
+        <small>if income stopped</small>
+      </Card>
+    </div>
   );
 }

@@ -9837,3 +9837,96 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 .debt-split-keys small { grid-column: 2; font-size: 12px; font-weight: 500; color: var(--ink-4); }
+
+/* Debts at a glance: each side a figure with the faces behind it, then one
+   bar split between the two. */
+.debt-glance { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.debt-side { display: grid; gap: 4px; min-width: 0; }
+.debt-side + .debt-side { padding-left: 16px; border-left: 1px solid var(--line-soft); }
+.debt-side-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.debt-side-label::before { content: ''; width: 7px; height: 7px; border-radius: 99px; background: var(--tone); }
+.debt-side.is-lent { --tone: var(--green); }
+.debt-side.is-borrowed { --tone: var(--amber); }
+.debt-side strong {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.debt-faces { display: flex; align-items: center; height: 24px; margin-top: 2px; }
+.debt-faces i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -6px;
+  border-radius: 99px;
+  border: 2px solid var(--surface);
+  background: color-mix(in srgb, var(--tone) 16%, var(--surface));
+  color: var(--tone);
+  font-size: 9px;
+  font-weight: 700;
+  font-style: normal;
+}
+.debt-faces i:first-child { margin-left: 0; }
+.debt-faces i.is-more { background: var(--surface-inset); color: var(--ink-3); }
+.debt-faces em { font-size: 12px; font-style: normal; color: var(--ink-4); }
+.debt-glance + .debt-split-bar { display: flex; gap: 3px; height: 6px; margin-top: 16px; border-radius: 99px; overflow: hidden; background: var(--surface-inset); }
+.debt-glance + .debt-split-bar i { flex-basis: 0; min-width: 4px; }
+.debt-glance + .debt-split-bar i.is-lent { background: var(--green); }
+.debt-glance + .debt-split-bar i.is-borrowed { background: var(--amber); }
+
+/* Cash flow, diverging: in above the line, out below it. */
+.diverge { display: grid; gap: 12px; }
+.diverge-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.diverge-month { font-size: 15px; font-weight: 700; color: var(--ink); margin-right: auto; }
+.diverge-fig {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.diverge-fig small { font-size: 11px; font-weight: 600; letter-spacing: var(--wide); text-transform: uppercase; color: var(--ink-4); }
+.diverge-fig.is-in { color: var(--green); }
+.diverge-fig.is-out { color: var(--red); }
+.diverge-fig.is-net.is-up { color: var(--ink); }
+.diverge-fig.is-net.is-down { color: var(--red); }
+.diverge-plot { position: relative; display: flex; gap: 6px; }
+.diverge-axis { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); pointer-events: none; }
+.diverge-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.diverge-up, .diverge-down { display: flex; justify-content: center; }
+.diverge-up { align-items: flex-end; padding-bottom: 1px; }
+.diverge-down { align-items: flex-start; padding-top: 1px; }
+.diverge-bar {
+  display: block;
+  width: min(100%, 18px);
+  min-height: 2px;
+  opacity: 0.35;
+  transition: opacity var(--fast) var(--ease);
+}
+.diverge-bar.is-in { background: var(--green); border-radius: 5px 5px 2px 2px; }
+.diverge-bar.is-out { background: var(--red); border-radius: 2px 2px 5px 5px; }
+.diverge-col.is-picked .diverge-bar { opacity: 1; }
+.diverge-labels { display: flex; gap: 6px; margin-top: -4px; }
+.diverge-labels span { flex: 1; text-align: center; font-size: 11px; font-weight: 600; color: var(--ink-4); }
+.diverge-labels span.is-picked { color: var(--ink); }
