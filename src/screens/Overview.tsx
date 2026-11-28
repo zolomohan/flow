@@ -130,18 +130,13 @@ export function Overview({
 
   // What is still moving between you and other people, each side kept apart:
   // being owed ₹5,000 and owing ₹5,000 is not the same as owing nothing.
-  // The spendable accounts, largest first, and how far their line moved.
+  // The spendable accounts, largest first.
   const liquidAccounts = useMemo(
     () => live
       .filter((a) => a.kind !== 'credit' && a.kind !== 'investment')
       .sort((a, b) => accountWorth(b) - accountWorth(a)),
     [live],
   );
-  const liquidPeak = Math.max(1, ...liquidAccounts.map((a) => accountWorth(a)));
-  const liquidSeriesNow = overview?.liquidSeries ?? [];
-  const liquidMoved = liquidSeriesNow.length > 1
-    ? liquidSeriesNow[liquidSeriesNow.length - 1] - liquidSeriesNow[0]
-    : null;
 
   const ledger = useMemo(() => {
     const open = debts.filter((d) => !d.settled);
@@ -277,10 +272,10 @@ export function Overview({
 
         </motion.section>
 
-        {/* The money that can be spent: the bank, cash and wallets, with
-            how it has moved over the window. Investments have their card
-            below and cards their tab, so neither is counted here. */}
-        <Card className="wealth-card liquid-card">
+        {/* The money that can be spent: the bank, cash and wallets.
+            Investments have their card below and cards their tab, so
+            neither is counted here. */}
+        <Card className="wallet-card">
           <CardHead
             title="Liquid assets"
             hint="Bank, cash and wallets"
@@ -290,48 +285,32 @@ export function Overview({
               </Button>
             }
           />
-          <div className="wealth-figure">
-            <CountMoney value={overview.liquid} className="figure-value" />
-            {liquidMoved !== null && (
-              <span className={`delta ${liquidMoved >= 0 ? 'is-good' : 'is-bad'}`}>
-                <Icon name={liquidMoved >= 0 ? 'trending-up' : 'trending-down'} size={12} />
-                {money(liquidMoved, { sign: true })} over {label}
-              </span>
-            )}
-          </div>
-          {overview.liquidSeries.length > 1 && (
-            <div className="wealth-chart">
-              <Sparkline
-                values={overview.liquidSeries}
-                height={72}
-                stroke={(liquidMoved ?? 0) >= 0 ? 'var(--green)' : 'var(--red)'}
-                morph
-              />
-            </div>
-          )}
-          <ul className="sleeve-list">
+          <motion.div
+            className="wallet-grid"
+            variants={listVariants}
+            initial="initial"
+            animate="animate"
+          >
             {liquidAccounts.map((account) => (
-              <li key={account.id}>
-                <button
-                  type="button"
-                  className="cat-row"
-                  onClick={() => onOpenAccount(account.id)}
-                  title={`See ${account.name} transactions`}
-                >
-                  <span className="cat-name">
-                    <span className="cat-swatch" style={{ background: account.color }}>
-                      <Icon name={account.icon} size={11} strokeWidth={2.4} />
-                    </span>
-                    {account.name}
-                  </span>
-                  <span className={`cat-amount ${accountWorth(account) < 0 ? 'is-owed' : ''}`}>
+              <motion.button
+                key={account.id}
+                className="wallet-tile"
+                onClick={() => onOpenAccount(account.id)}
+                title={`See ${account.name} transactions`}
+                variants={itemVariants}
+              >
+                <span className="wallet-glyph" style={{ background: account.color }}>
+                  <Icon name={account.icon} size={15} />
+                </span>
+                <span className="wallet-text">
+                  <strong>{account.name}</strong>
+                  <span className={accountWorth(account) < 0 ? 'is-owed' : undefined}>
                     {money(accountWorth(account))}
                   </span>
-                  <Meter value={Math.max(0, accountWorth(account)) / liquidPeak} color={account.color} />
-                </button>
-              </li>
+                </span>
+              </motion.button>
             ))}
-          </ul>
+          </motion.div>
         </Card>
 
         {/* The two things a balance sheet is made of beyond the cash: what is
@@ -382,28 +361,30 @@ export function Overview({
                     />
                   </div>
                 )}
-                <ul className="sleeve-list">
+                <motion.div
+                  className="wallet-grid"
+                  variants={listVariants}
+                  initial="initial"
+                  animate="animate"
+                >
                   {portfolio.sleeves.map((sleeve) => (
-                    <li key={sleeve.tab}>
-                      <button
-                        type="button"
-                        className="cat-row"
-                        onClick={() => onGoInvestments(sleeve.tab)}
-                        title={`See ${sleeve.name.toLowerCase()}`}
-                      >
-                        <span className="cat-name">
-                          <span className="cat-swatch" style={{ background: sleeve.color }}>
-                            <Icon name={sleeve.icon} size={11} strokeWidth={2.4} />
-                          </span>
-                          {sleeve.name}
-                          <small className="cat-count">{sleeve.count}</small>
-                        </span>
-                        <span className="cat-amount">{money(sleeve.value)}</span>
-                        <Meter value={sleeve.value / portfolio.peak} color={sleeve.color} />
-                      </button>
-                    </li>
+                    <motion.button
+                      key={sleeve.tab}
+                      className="wallet-tile"
+                      onClick={() => onGoInvestments(sleeve.tab)}
+                      title={`See ${sleeve.name.toLowerCase()}`}
+                      variants={itemVariants}
+                    >
+                      <span className="wallet-glyph" style={{ background: sleeve.color }}>
+                        <Icon name={sleeve.icon} size={15} />
+                      </span>
+                      <span className="wallet-text">
+                        <strong>{sleeve.name}</strong>
+                        <span>{money(sleeve.value)}</span>
+                      </span>
+                    </motion.button>
                   ))}
-                </ul>
+                </motion.div>
               </Card>
             )}
 

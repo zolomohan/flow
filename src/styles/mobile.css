@@ -2290,3 +2290,7 @@
   .ledger-days .tx-bill-strip > span:first-of-type { width: 20px; height: 20px; }
   .ledger-days .tx-bill-owed { font-size: 12.5px; }
 }
+@media (max-width: 760px) {
+  /* The investments card's tiles, under its figure and line. */
+  .wealth-card .wallet-grid { margin-top: 12px; }
+}
