@@ -4,7 +4,7 @@ import {
 } from 'react';
 import type { CSSProperties } from 'react';
 import {
-  AnimatePresence, animate, motion, useMotionValue, useTransform,
+  AnimatePresence, motion, useTransform,
   type MotionValue, type Transition, type Variants,
 } from 'motion/react';
 import { INVESTMENT_TABS, Sidebar, isInvestmentRoute, type Route } from './components/Sidebar';
@@ -184,6 +184,19 @@ const RESTORE_FRAMES = 60;
 /** How far the grain moves for each pixel the page does. */
 const GROUND_DRIFT = 0.35;
 
+/** The phone's page on show: the top card if one is pushed, else the tab's. */
+function currentPage(shell: HTMLElement): HTMLElement | null {
+  const cards = shell.querySelectorAll<HTMLElement>('.phone-stack .stack-card .main-scroll');
+  return cards[cards.length - 1] ?? shell.querySelector<HTMLElement>('.phone-stack .tab-pane.is-active .main-scroll');
+}
+
+/** Tells the grain how far the page on show can scroll (`--ground-max`). */
+function measureGround(shell: HTMLElement) {
+  const node = currentPage(shell);
+  if (!node || !node.clientHeight) return;
+  shell.style.setProperty('--ground-max', `${Math.max(0, node.scrollHeight - node.clientHeight)}px`);
+}
+
 function ScrollPane({
   stop, marks, children, still,
 }: {
@@ -234,10 +247,10 @@ function ScrollPane({
     const node = pane.current;
     const shell = node?.closest<HTMLElement>('.app');
     if (!node || !shell || !phone) return;
+    // Only the page on top speaks for the grain: the tabs underneath stay
+    // laid out (see `.tab-pane` in mobile.css) and would otherwise talk over it.
     const measure = () => {
-      // A tab that is not on show has no size, and is not the page.
-      if (!node.clientHeight) return;
-      shell.style.setProperty('--ground-max', `${Math.max(0, node.scrollHeight - node.clientHeight)}px`);
+      if (node === currentPage(shell)) measureGround(shell);
     };
     const watch = new ResizeObserver(measure);
     watch.observe(node);
@@ -1044,23 +1057,38 @@ export default function App() {
 const PHONE_TABS: Route[] = ['overview', 'transactions', 'investments', 'cards'];
 
 /** How far the page underneath slides left while one is pushed over it. */
-const UNDER = '-28%';
+const UNDER = 'translateX(-28%)';
 const UNDER_SHARE = -0.28;
+const HOME = 'translateX(0%)';
 const PUSH: Transition = { type: 'spring', stiffness: 340, damping: 38, mass: 0.9 };
 const NONE: Transition = { duration: 0 };
 
 /* A pushed page's way in and out, by how the move was made. The page going
-   back is the one on top, so it is lifted over the one it uncovers. */
+   back is the one on top, so it is lifted over the one it uncovers.
+
+   Whole `transform`s rather than `x`: motion gives a transform to the
+   browser to run (WAAPI, the spring baked into its easing), off the main
+   thread, where `x` is stepped from JavaScript a frame at a time — and a
+   push is exactly when the main thread is busy, drawing the page arriving. */
 const cardVariants: Variants = {
   initial: (move: Move) =>
-    move === 'push' ? { x: '100%', zIndex: 2 } : move === 'back' ? { x: UNDER, zIndex: 1 } : { x: 0, zIndex: 1 },
-  animate: (move: Move) => ({ x: 0, zIndex: 2, transition: move === 'swipe' ? NONE : PUSH }),
+    move === 'push'
+      ? { transform: 'translateX(100%)', zIndex: 2 }
+      : move === 'back'
+        ? { transform: UNDER, zIndex: 1 }
+        : { transform: HOME, zIndex: 1 },
+  /* Settled, the transform comes off altogether: a page with any transform
+     at all, even a zero one, would be what the fixed things on it (the
+     floating +, a sheet) are placed against, rather than the screen. */
+  animate: (move: Move) => ({
+    transform: HOME, zIndex: 2, transition: move === 'swipe' ? NONE : PUSH, transitionEnd: { transform: 'none' },
+  }),
   exit: (move: Move) =>
     move === 'back'
-      ? { x: '100%', zIndex: 3, transition: PUSH }
+      ? { transform: 'translateX(100%)', zIndex: 3, transition: PUSH }
       : move === 'swipe'
-        ? { x: 0, opacity: 0, transition: NONE }
-        : { x: UNDER, zIndex: 1, transition: PUSH },
+        ? { transform: HOME, opacity: 0, transition: NONE }
+        : { transform: UNDER, zIndex: 1, transition: PUSH },
 };
 
 /**
@@ -1087,29 +1115,55 @@ function PhoneStack({
   const tab = lastTab.current;
   const stacked = !root;
 
-  /* Where the tabs sit: eased a little left while a page is over them, and
-     drawn back along with the back swipe — `pageX` is how far the top page
-     has been dragged, and the tabs travel the same distance scaled to theirs. */
-  const under = useMotionValue(0);
+  /* Where the tabs sit: eased a little left while a page is over them (the
+     layer's own transform, run by the browser like the cards'), and drawn
+     back with the back swipe by the layer inside it — `pageX` is how far the
+     top page has been dragged, and the tabs travel the same distance scaled
+     to theirs. The shade over them works the same way: faded in and out
+     with the push, and thinned by the swipe, the two opacities multiplying. */
+  const swipeX = useTransform(pageX, (p) => -UNDER_SHARE * p);
+  const swipeShade = useTransform(pageX, (p) => 1 - p / (window.innerWidth || 1));
+  const shift = move === 'swipe' ? NONE : PUSH;
+  /* A tab coming back to the front, or a card going, changes which page the
+     grain follows without either changing size, so nothing else would ask.
+     Again once the push has settled and the card leaving is gone. */
+  const track = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const to = stacked ? UNDER_SHARE * window.innerWidth : 0;
-    if (move === 'swipe') under.set(to);
-    else animate(under, to, PUSH);
-  }, [stacked, move, under]);
-  const tabsX = useTransform([under, pageX], ([u, p]: number[]) => u - UNDER_SHARE * p);
-  const shade = useTransform(tabsX, (x) => Math.min(1, Math.max(0, x / (UNDER_SHARE * window.innerWidth))));
+    const shell = track.current?.closest<HTMLElement>('.app');
+    if (!shell) return;
+    measureGround(shell);
+    const later = window.setTimeout(() => measureGround(shell), 450);
+    return () => window.clearTimeout(later);
+  }, [tab, stop, stacked]);
 
   return (
-    <motion.div className="page-track phone-stack" style={{ opacity: backFade }}>
-      <motion.div className="tab-layer" style={{ x: tabsX }}>
-        {PHONE_TABS.map((t) => (
-          <div key={t} className={`tab-pane ${t === tab ? 'is-active' : ''}`} aria-hidden={t !== tab}>
-            <ScrollPane stop={-1 - PHONE_TABS.indexOf(t)} marks={marks} still>
-              {pageFor(t)}
-            </ScrollPane>
-          </div>
-        ))}
-        <motion.div className="tab-shade" style={{ opacity: shade }} />
+    <motion.div ref={track} className="page-track phone-stack" style={{ opacity: backFade }}>
+      <motion.div
+        className="tab-layer"
+        initial={false}
+        animate={{
+          transform: stacked ? UNDER : HOME,
+          transition: shift,
+          // Home, no transform at all (see `cardVariants`).
+          transitionEnd: stacked ? undefined : { transform: 'none' },
+        }}
+      >
+        <motion.div className="tab-follow" style={{ x: swipeX }}>
+          {PHONE_TABS.map((t) => (
+            <div key={t} className={`tab-pane ${t === tab ? 'is-active' : ''}`} aria-hidden={t !== tab}>
+              <ScrollPane stop={-1 - PHONE_TABS.indexOf(t)} marks={marks} still>
+                {pageFor(t)}
+              </ScrollPane>
+            </div>
+          ))}
+          <motion.div
+            className="tab-shade"
+            initial={false}
+            animate={{ opacity: stacked ? 1 : 0, transition: shift }}
+          >
+            <motion.div className="tab-shade-fill" style={{ opacity: swipeShade }} />
+          </motion.div>
+        </motion.div>
       </motion.div>
       <AnimatePresence initial={false} custom={move}>
         {stacked && (

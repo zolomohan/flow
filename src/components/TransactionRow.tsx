@@ -142,11 +142,13 @@ export function TransactionRow({
 
 
   return (
-    <motion.div
+    /* A plain box, not a motion one with `layout`: that made every row of
+       the ledger measure itself on every render of the list — a search
+       keystroke, a tick in select mode — to glide if it had moved. */
+    <div
       className={`tx-bill ${open ? 'is-open' : ''} ${selected ? 'is-picked' : ''} ${
         givenBack === 'all' || isRefund || isCashbackCredit ? 'is-undone' : ''
       }`}
-      layout="position"
     >
       {/* The box sits in the gutter, tucked under the avatar's left edge. It
           used to stand in the avatar's place, which took away the logo just
@@ -394,6 +396,6 @@ export function TransactionRow({
           </AnimatePresence>
         </>
       )}
-    </motion.div>
+    </div>
   );
 }

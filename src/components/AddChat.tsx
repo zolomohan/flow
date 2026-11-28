@@ -38,14 +38,45 @@ export function AddChat({
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
 
-  /* `p` is how far toward the whole screen the panel is: 0 half, 1 full. The
-     CSS reads it for the height, the corners and how far above the tab bar it
-     sits, so a drag is one value moving. `drop` is how far below half it has
-     been pulled on its way out. */
+  /* `p` is how far toward the whole screen the panel is: 0 half, 1 full.
+     `drop` is how far below half it has been pulled on its way out.
+
+     The panel is always the whole screen tall, and half open is the same
+     panel slid down — `span` further, the distance between the two — so a
+     drag moves it with a transform the compositor applies, rather than
+     resizing it and laying the whole chat out again on every frame. What
+     does change size is `room`, an empty strip under the composer as tall as
+     the part slid off the bottom: it keeps the composer, and the end of the
+     conversation, on screen at half. Only the box above it is laid out
+     again, at its same width, which leaves the messages in it alone. */
   const p = useMotionValue(0);
   const drop = useMotionValue(window.innerHeight * COMPACT + 40);
+  const span = useMotionValue(0);
   const [full, setFull] = useState(false);
   const shade = useTransform(drop, [0, window.innerHeight * COMPACT], [1, 0]);
+  const room = useTransform([p, span], ([p, s]: number[]) => (1 - p) * s);
+  const panelY = useTransform([room, drop], ([r, d]: number[]) => r + d);
+  // Above the panel's rounded top, the strip under the status bar fills in
+  // as it arrives at full; the shadow it casts on the page goes as it does.
+  const cast = useTransform(p, (v) => 1 - v);
+  const panel = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+
+  /* The distance from full to half: the panel's height (the screen, less the
+     keyboard when it is up), less half the screen, less the status bar strip
+     the body starts below. Measured again whenever the keyboard moves it. */
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const measure = () => {
+      const top = body.current?.offsetTop ?? 0;
+      span.set(Math.max(0, el.clientHeight - window.innerHeight * COMPACT - top));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [span]);
 
   useEffect(() => {
     // In from below, the way it goes out.
@@ -96,7 +127,7 @@ export function AddChat({
 
   // Dragged by the head: the log scrolls on its own and keeps its touches.
   const drag = useRef<{ id: number; y: number; from: number; lastY: number; lastT: number; v: number } | null>(null);
-  const range = () => window.innerHeight * (1 - COMPACT);
+  const range = () => span.get() || window.innerHeight * (1 - COMPACT);
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -157,119 +188,125 @@ export function AddChat({
         onClick={() => settle('close')}
       />
       <motion.section
+        ref={panel}
         className={`add-chat ${full ? 'is-full' : ''}`}
         role="dialog"
         aria-label="Quick chat"
-        style={{ '--p': p, y: drop } as never}
+        style={{ y: panelY }}
       >
-        <div
-          className="add-chat-head"
-          onPointerDown={onDown}
-          onPointerMove={onMove}
-          onPointerUp={onUp}
-          onPointerCancel={onUp}
-          onDoubleClick={() => settle(full ? 'compact' : 'full')}
-        >
-          <span className="add-chat-grip" aria-hidden />
-          <div className="add-chat-bar">
-            <span className="add-chat-mark">
-              <Icon name="sparkles" size={14} />
-            </span>
-            <span className="add-chat-title">
-              {full ? 'Chat' : 'Log it or ask'}
-              <small>Not saved once you close it</small>
-            </span>
-            {!full && (
-              <button type="button" className="add-chat-manual" onClick={onManual}>
-                <Icon name="pencil" size={13} />
-                Manual
+        <motion.div className="add-chat-cap" style={{ opacity: p }} aria-hidden />
+        <motion.div className="add-chat-cast" style={{ opacity: cast }} aria-hidden />
+        <div className="add-chat-body" ref={body}>
+          <div
+            className="add-chat-head"
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            onDoubleClick={() => settle(full ? 'compact' : 'full')}
+          >
+            <span className="add-chat-grip" aria-hidden />
+            <div className="add-chat-bar">
+              <span className="add-chat-mark">
+                <Icon name="sparkles" size={14} />
+              </span>
+              <span className="add-chat-title">
+                {full ? 'Chat' : 'Log it or ask'}
+                <small>Not saved once you close it</small>
+              </span>
+              {!full && (
+                <button type="button" className="add-chat-manual" onClick={onManual}>
+                  <Icon name="pencil" size={13} />
+                  Manual
+                </button>
+              )}
+              <button
+                type="button"
+                className="add-chat-close"
+                onClick={() => (full ? settle('compact') : settle('close'))}
+                aria-label={full ? 'Shrink' : 'Close'}
+              >
+                <Icon name={full ? 'chevron-down' : 'x'} size={16} />
+              </button>
+            </div>
+          </div>
+
+          <div className="add-chat-log" ref={log}>
+            {history.map((turn, i) => (
+              <div key={i} className="ask-turn">
+                {turn.question && (
+                  <div className="ask-q">
+                    <div className="ask-q-bubble">{turn.question}</div>
+                  </div>
+                )}
+                <Answer parts={turn.answer} />
+              </div>
+            ))}
+            {state.asking && (
+              <div className="ask-q">
+                <div className="ask-q-bubble">{state.asking}</div>
+              </div>
+            )}
+            {state.live && <Answer parts={state.live} live />}
+            {waiting && !busy && (
+              <div className="quick-chat-pending">
+                {state.pending.map((pc, i) => (
+                  <PendingCard
+                    key={pc.id}
+                    change={pc}
+                    decision={state.decisions[pc.id]}
+                    index={i}
+                    count={state.pending.length}
+                    onDecide={chat.decide}
+                  />
+                ))}
+              </div>
+            )}
+            {state.error && (
+              <div className="ask-error">
+                <Icon name="alert-circle" size={16} />
+                <span>{state.error}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="add-chat-compose">
+            <button
+              type="button"
+              className={`ask-auto ${auto ? 'is-on' : ''}`}
+              onClick={toggleAutoMode}
+              aria-pressed={auto}
+              title={auto ? 'Auto mode is on: changes apply without asking' : 'Auto mode: apply changes without asking'}
+            >
+              <Icon name="zap" size={13} strokeWidth={2.4} />
+              {auto && <span>Auto</span>}
+            </button>
+            <textarea
+              ref={input}
+              rows={1}
+              value={draft}
+              placeholder={waiting ? 'Apply or decline the change above first' : started ? 'Anything else?' : 'Log a spend, or ask anything'}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={onKey}
+              disabled={waiting && !busy}
+            />
+            {busy ? (
+              <button type="button" className="ask-send is-stop" onClick={chat.stop} aria-label="Stop">
+                <Icon name="square" size={12} strokeWidth={3} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ask-send"
+                onClick={submit}
+                disabled={!draft.trim() || waiting}
+                aria-label="Send"
+              >
+                <Icon name="arrow-up" size={16} strokeWidth={2.4} />
               </button>
             )}
-            <button
-              type="button"
-              className="add-chat-close"
-              onClick={() => (full ? settle('compact') : settle('close'))}
-              aria-label={full ? 'Shrink' : 'Close'}
-            >
-              <Icon name={full ? 'chevron-down' : 'x'} size={16} />
-            </button>
           </div>
-        </div>
-
-        <div className="add-chat-log" ref={log}>
-          {history.map((turn, i) => (
-            <div key={i} className="ask-turn">
-              {turn.question && (
-                <div className="ask-q">
-                  <div className="ask-q-bubble">{turn.question}</div>
-                </div>
-              )}
-              <Answer parts={turn.answer} />
-            </div>
-          ))}
-          {state.asking && (
-            <div className="ask-q">
-              <div className="ask-q-bubble">{state.asking}</div>
-            </div>
-          )}
-          {state.live && <Answer parts={state.live} live />}
-          {waiting && !busy && (
-            <div className="quick-chat-pending">
-              {state.pending.map((pc, i) => (
-                <PendingCard
-                  key={pc.id}
-                  change={pc}
-                  decision={state.decisions[pc.id]}
-                  index={i}
-                  count={state.pending.length}
-                  onDecide={chat.decide}
-                />
-              ))}
-            </div>
-          )}
-          {state.error && (
-            <div className="ask-error">
-              <Icon name="alert-circle" size={16} />
-              <span>{state.error}</span>
-            </div>
-          )}
-        </div>
-
-        <div className="add-chat-compose">
-          <button
-            type="button"
-            className={`ask-auto ${auto ? 'is-on' : ''}`}
-            onClick={toggleAutoMode}
-            aria-pressed={auto}
-            title={auto ? 'Auto mode is on: changes apply without asking' : 'Auto mode: apply changes without asking'}
-          >
-            <Icon name="zap" size={13} strokeWidth={2.4} />
-            {auto && <span>Auto</span>}
-          </button>
-          <textarea
-            ref={input}
-            rows={1}
-            value={draft}
-            placeholder={waiting ? 'Apply or decline the change above first' : started ? 'Anything else?' : 'Log a spend, or ask anything'}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={onKey}
-            disabled={waiting && !busy}
-          />
-          {busy ? (
-            <button type="button" className="ask-send is-stop" onClick={chat.stop} aria-label="Stop">
-              <Icon name="square" size={12} strokeWidth={3} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="ask-send"
-              onClick={submit}
-              disabled={!draft.trim() || waiting}
-              aria-label="Send"
-            >
-              <Icon name="arrow-up" size={16} strokeWidth={2.4} />
-            </button>
-          )}
+          <motion.div className="add-chat-room" style={{ height: room }} aria-hidden />
         </div>
       </motion.section>
     </>

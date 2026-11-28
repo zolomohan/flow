@@ -73,9 +73,15 @@ export const sheetPanel: Variants = {
  * up from, and scaling one only makes its corners crawl.
  */
 export const sheetPhone: Variants = {
-  initial: { y: '100%' },
-  animate: { y: 0, transition: springSoft },
-  exit: { y: '100%', transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } },
+  /* `transform` rather than `y`: motion hands a whole transform to the
+     browser to run (WAAPI, springs included), where `y` is stepped from
+     JavaScript every frame and stalls whenever the page is busy drawing —
+     which, as a sheet opens, it always is. */
+  initial: { transform: 'translateY(100%)' },
+  // Settled, no transform at all, so the fixed things inside the sheet (a
+  // menu, a date picker) are placed against the screen, not the sheet.
+  animate: { transform: 'translateY(0%)', transition: springSoft, transitionEnd: { transform: 'none' } },
+  exit: { transform: 'translateY(100%)', transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } },
 };
 
 /**

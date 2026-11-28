@@ -598,6 +598,93 @@ export function Sheet({
   // without a word.
   const phone = usePhone();
   const dragControls = useDragControls();
+  // A phone's bottom sheet: slid up from the edge and dragged back down.
+  const slide = phone && !full;
+
+  const panel = (
+    <motion.div
+      className={`sheet ${full ? 'is-full' : ''}`}
+      /* The width rides in as a custom property rather than as
+         `max-width` outright, so the phone's stylesheet can take the
+         whole window without having to shout `!important` at an
+         inline style. */
+      style={{ ['--sheet-w' as string]: `${width}px` }}
+      /* On a phone the slide is the carrier's (below); the sheet
+         itself only moves under the finger. */
+      variants={slide ? undefined : sheetPanel}
+      initial={slide ? false : 'initial'}
+      animate={slide ? undefined : 'animate'}
+      exit={slide ? undefined : 'exit'}
+      /* Downwards only, and only from the sheet's own chrome — a drag
+         that started on a list would fight the list's scroll. Past a
+         third of the way, or thrown hard enough, it goes. */
+      drag={slide ? 'y' : false}
+      dragDirectionLock
+      dragConstraints={{ top: 0, bottom: 0 }}
+      dragElastic={{ top: 0.02, bottom: 0.7 }}
+      dragListener={false}
+      dragControls={dragControls}
+      onDragEnd={(_, info) => {
+        if (info.offset.y > 130 || info.velocity.y > 700) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <header className="sheet-head">
+        {/* The grip is the drag handle and the drag handle is the
+            grip: it is the one part of a sheet that is not content,
+            so it is the one part safe to start a gesture on. */}
+        {slide && (
+          <motion.div
+            className="sheet-grip"
+            onPointerDown={(e) => dragControls.start(e)}
+            aria-hidden
+          />
+        )}
+        {onBack && (
+          <IconButton icon="chevron-left" label="Back" onClick={onBack} />
+        )}
+        {/* A phone's sheet has iOS's round close top left, and carries
+            its one primary button top right as a round tick — the footer is
+            drawn again up here and the stylesheet keeps only that
+            button of it (`.sheet-head-action` in mobile.css). Saving
+            is then never a scroll away or under the keyboard. */}
+        {phone && footer && !onBack && (
+          <button type="button" className="sheet-head-cancel" onClick={onClose} aria-label="Cancel">
+            <Icon name="x" size={18} strokeWidth={2.4} />
+          </button>
+        )}
+        {/* Keyed on the title, so moving between pages reads as a
+            change of place rather than text quietly swapping. */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={title}
+            className="sheet-heading"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.14 }}
+          >
+            <h2 className="sheet-title">{title}</h2>
+            {subtitle && <p className="sheet-sub">{subtitle}</p>}
+          </motion.div>
+        </AnimatePresence>
+        {!(phone && footer) && aside}
+        {phone && footer ? (
+          <div className="sheet-head-action">{footer}</div>
+        ) : (
+          <IconButton icon="x" label="Close" onClick={onClose} />
+        )}
+      </header>
+      <div className="sheet-body">
+        <SheetCanvas full={full || phone}>
+          {children}
+        </SheetCanvas>
+      </div>
+      {footer && <footer className={`sheet-foot ${phone ? 'is-phone' : ''}`}>{footer}</footer>}
+    </motion.div>
+  );
 
   return (
     <AnimatePresence>
@@ -611,86 +698,25 @@ export function Sheet({
             exit="exit"
             onMouseDown={(e) => e.target === e.currentTarget && onClose()}
           >
-            <motion.div
-              className={`sheet ${full ? 'is-full' : ''}`}
-              /* The width rides in as a custom property rather than as
-                 `max-width` outright, so the phone's stylesheet can take the
-                 whole window without having to shout `!important` at an
-                 inline style. */
-              style={{ ['--sheet-w' as string]: `${width}px` }}
-              variants={phone && !full ? sheetPhone : sheetPanel}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              /* Downwards only, and only from the sheet's own chrome — a drag
-                 that started on a list would fight the list's scroll. Past a
-                 third of the way, or thrown hard enough, it goes. */
-              drag={phone && !full ? 'y' : false}
-              dragDirectionLock
-              dragConstraints={{ top: 0, bottom: 0 }}
-              dragElastic={{ top: 0.02, bottom: 0.7 }}
-              dragListener={false}
-              dragControls={dragControls}
-              onDragEnd={(_, info) => {
-                if (info.offset.y > 130 || info.velocity.y > 700) onClose();
-              }}
-              role="dialog"
-              aria-modal="true"
-              aria-label={title}
-            >
-              <header className="sheet-head">
-                {/* The grip is the drag handle and the drag handle is the
-                    grip: it is the one part of a sheet that is not content,
-                    so it is the one part safe to start a gesture on. */}
-                {phone && !full && (
-                  <motion.div
-                    className="sheet-grip"
-                    onPointerDown={(e) => dragControls.start(e)}
-                    aria-hidden
-                  />
-                )}
-                {onBack && (
-                  <IconButton icon="chevron-left" label="Back" onClick={onBack} />
-                )}
-                {/* A phone's sheet has iOS's round close top left, and carries
-                    its one primary button top right as a round tick — the footer is
-                    drawn again up here and the stylesheet keeps only that
-                    button of it (`.sheet-head-action` in mobile.css). Saving
-                    is then never a scroll away or under the keyboard. */}
-                {phone && footer && !onBack && (
-                  <button type="button" className="sheet-head-cancel" onClick={onClose} aria-label="Cancel">
-                    <Icon name="x" size={18} strokeWidth={2.4} />
-                  </button>
-                )}
-                {/* Keyed on the title, so moving between pages reads as a
-                    change of place rather than text quietly swapping. */}
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={title}
-                    className="sheet-heading"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.14 }}
-                  >
-                    <h2 className="sheet-title">{title}</h2>
-                    {subtitle && <p className="sheet-sub">{subtitle}</p>}
-                  </motion.div>
-                </AnimatePresence>
-                {!(phone && footer) && aside}
-                {phone && footer ? (
-                  <div className="sheet-head-action">{footer}</div>
-                ) : (
-                  <IconButton icon="x" label="Close" onClick={onClose} />
-                )}
-              </header>
-              <div className="sheet-body">
-                <SheetCanvas full={full || phone}>
-                  {children}
-                </SheetCanvas>
-              </div>
-              {footer && <footer className={`sheet-foot ${phone ? 'is-phone' : ''}`}>{footer}</footer>}
-            </motion.div>
+            {/* On a phone the sheet rides up inside a carrier of its own.
+                The carrier's slide is a plain transform, which the browser
+                runs off the main thread — so it keeps moving while the form
+                inside is still being drawn — and the sheet inside keeps `y`
+                for the drag down, so one let go of mid-drag leaves from
+                where the finger left it rather than jumping back up first. */}
+            {slide ? (
+              <motion.div
+                className="sheet-slide"
+                variants={sheetPhone}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                {panel}
+              </motion.div>
+            ) : (
+              panel
+            )}
           </motion.div>
         </SheetCtx.Provider>
       )}
