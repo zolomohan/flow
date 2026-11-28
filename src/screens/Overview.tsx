@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../components/Icon';
 import { MonthNav, periodLabel } from '../components/MonthNav';
 import { BigMoney, CountMoney } from '../components/Money';
-import { Donut, FlowBars, Sparkline, SplitBar } from '../components/charts';
+import { Donut, FlowDiverge, Sparkline, SplitBar } from '../components/charts';
 import { TransactionRow } from '../components/TransactionRow';
 import { MerchantLogo } from '../components/MerchantLogo';
 import { Button, Card, CardHead, Empty, Meter, Segmented, type SegmentOption } from '../components/ui';
@@ -213,14 +213,8 @@ export function Overview({
       <CardHead
         title="Cash flow"
         hint="Income against spending, month by month"
-        action={
-          <div className="legend">
-            <span><i style={{ background: 'var(--green)' }} /> In</span>
-            <span><i style={{ background: 'var(--ink-3)' }} /> Out</span>
-          </div>
-        }
       />
-      <FlowBars points={overview.monthlyFlow} labelOf={shortMonthLabel} height={210} />
+      <FlowDiverge points={overview.monthlyFlow} labelOf={shortMonthLabel} height={200} />
     </Card>
   );
   // The heat-map is a calendar, so it shows the last month of the window

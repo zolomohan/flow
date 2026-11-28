@@ -9883,3 +9883,50 @@ kbd {
 .debt-glance + .debt-split-bar i { flex-basis: 0; min-width: 4px; }
 .debt-glance + .debt-split-bar i.is-lent { background: var(--green); }
 .debt-glance + .debt-split-bar i.is-borrowed { background: var(--amber); }
+
+/* Cash flow, diverging: in above the line, out below it. */
+.diverge { display: grid; gap: 12px; }
+.diverge-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.diverge-month { font-size: 15px; font-weight: 700; color: var(--ink); margin-right: auto; }
+.diverge-fig {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.diverge-fig small { font-size: 11px; font-weight: 600; letter-spacing: var(--wide); text-transform: uppercase; color: var(--ink-4); }
+.diverge-fig.is-in { color: var(--green); }
+.diverge-fig.is-out { color: var(--red); }
+.diverge-fig.is-net.is-up { color: var(--ink); }
+.diverge-fig.is-net.is-down { color: var(--red); }
+.diverge-plot { position: relative; display: flex; gap: 6px; }
+.diverge-axis { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); pointer-events: none; }
+.diverge-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.diverge-up, .diverge-down { display: flex; justify-content: center; }
+.diverge-up { align-items: flex-end; padding-bottom: 1px; }
+.diverge-down { align-items: flex-start; padding-top: 1px; }
+.diverge-bar {
+  display: block;
+  width: min(100%, 18px);
+  min-height: 2px;
+  opacity: 0.35;
+  transition: opacity var(--fast) var(--ease);
+}
+.diverge-bar.is-in { background: var(--green); border-radius: 5px 5px 2px 2px; }
+.diverge-bar.is-out { background: var(--red); border-radius: 2px 2px 5px 5px; }
+.diverge-col.is-picked .diverge-bar { opacity: 1; }
+.diverge-labels { display: flex; gap: 6px; margin-top: -4px; }
+.diverge-labels span { flex: 1; text-align: center; font-size: 11px; font-weight: 600; color: var(--ink-4); }
+.diverge-labels span.is-picked { color: var(--ink); }
