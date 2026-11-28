@@ -2406,3 +2406,36 @@
   .pace-card strong.is-bad { color: var(--red); }
   .pace-card small { font-size: 12.5px; color: var(--ink-3); }
 }
+
+/* ───────────────── Lists whose rows swipe (Labels, Templates, Categories):
+   the rows fill their card edge to edge, so the card clips them to its
+   corners. `clip`, not `hidden`, which would end the sticky bands inside. */
+@media (max-width: 760px) {
+  .card:has(> .label-list),
+  .card:has(> .tpl-list),
+  .cat-card { overflow: clip; }
+}
+
+/* ───────────────── The same few things drawn the same way everywhere. */
+@media (max-width: 760px) {
+  /* Investments' range: the same full-width switch, and the same five
+     windows, as every other price chart in the app. */
+  .portfolio-range { flex-direction: column; align-items: stretch; gap: 8px; }
+  .portfolio-range .segmented { width: 100%; }
+  .portfolio-range .segmented > * { flex: 1; }
+
+  /* Ask's title sits where every other page's does, not a bar lower. */
+  .screen.ask-screen { --ask-top: 14px; }
+
+  /* Settings is a list of places, named; the line under each name only
+     restated it. */
+  .settings-list-text small { display: none; }
+
+  /* Every add and edit sheet opens to the same height, whichever page it
+     came from: a short form no longer rises a third of the way and a long
+     one nearly to the top. Pickers and confirmations keep their own size. */
+  .sheet:has(.sheet-head-action) {
+    min-height: min(92dvh, calc(100dvh - var(--kb, 0px) - var(--safe-t) - 8px));
+  }
+  .sheet:has(.sheet-head-action) .sheet-body { flex: 1; }
+}

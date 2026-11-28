@@ -19,12 +19,14 @@ import { itemVariants, listVariants, spring } from '../lib/motion';
 import { isDeposit } from '../lib/types';
 import type { HoldingKind, InvestmentTab, ValuePoint } from '../lib/types';
 
-type Range = '30' | '90' | '366' | 'all';
+type Range = '31' | '183' | '366' | '1827' | 'all';
 const RANGES: SegmentOption<Range>[] = [
-  { value: '30', label: '1M' },
-  { value: '90', label: '3M' },
+  // The same windows every price chart in the app offers.
+  { value: '31', label: '1M' },
+  { value: '183', label: '6M' },
   { value: '366', label: '1Y' },
-  { value: 'all', label: 'All' },
+  { value: '1827', label: '5Y' },
+  { value: 'all', label: 'Max' },
 ];
 
 /** The cards' own lines are a year: what most people mean by "lately". */

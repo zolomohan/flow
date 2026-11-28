@@ -1,8 +1,9 @@
+import { SwipeRow } from '../components/SwipeRow';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react';
 import { CATEGORY_ICON_GROUPS, Icon } from '../components/Icon';
 import {
-  Button, Card, CardHead, Empty, Field, IconButton, MoreMenu, Segmented, Select, Sheet, TextInput,
+  Button, Card, CardHead, Empty, Field, IconButton, Segmented, Select, Sheet, TextInput,
   type SegmentOption, type SelectOption,
 } from '../components/ui';
 import { useStore } from '../lib/store';
@@ -48,6 +49,8 @@ export function Categories({ onOpenCategory }: {
   // through the closing animation.
   const [request, setRequest] = useState<SheetRequest | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [kind, setKind] = useState<CategoryKind>('expense');
+  const phone = usePhone();
 
   const open = (next: SheetRequest) => {
     setRequest(next);
@@ -61,9 +64,19 @@ export function Categories({ onOpenCategory }: {
           <h1>Categories</h1>
           <p>Rename, group, and remove the categories behind your transactions.</p>
         </div>
+        {/* On the phone the switch sits level with the title and the + floats,
+            as on every page off the tab bar; the card keeps neither. */}
+        {phone && (
+          <div className="head-actions">
+            <Segmented options={KINDS} value={kind} onChange={setKind} name="cat-kind-head" size="sm" />
+            <Button tone="primary" icon="plus" onClick={() => open({ category: null, kind, mode: 'form' })}>
+              New category
+            </Button>
+          </div>
+        )}
       </header>
 
-      <CategoriesPanel onOpen={open} onOpenCategory={onOpenCategory} />
+      <CategoriesPanel onOpen={open} onOpenCategory={onOpenCategory} kind={kind} setKind={setKind} />
 
       <CategorySheet
         open={sheetOpen}
@@ -77,12 +90,14 @@ export function Categories({ onOpenCategory }: {
 
 /* ------------------------------------------------------------- Categories */
 
-function CategoriesPanel({ onOpen, onOpenCategory }: {
+function CategoriesPanel({ onOpen, onOpenCategory, kind, setKind }: {
   onOpen: (request: SheetRequest) => void;
   onOpenCategory: (categoryId: string) => void;
+  kind: CategoryKind;
+  setKind: (kind: CategoryKind) => void;
 }) {
   const { categories, categoryUsage } = useStore();
-  const [kind, setKind] = useState<CategoryKind>('expense');
+  const phone = usePhone();
 
   const mine = useMemo(() => categories.filter((c) => c.kind === kind), [categories, kind]);
   const tops = mine.filter((c) => !c.parentId);
@@ -95,8 +110,8 @@ function CategoriesPanel({ onOpen, onOpenCategory }: {
   const newCategory = () => onOpen({ category: null, kind, mode: 'form' });
 
   return (
-    <Card>
-      <CardHead
+    <Card className="cat-card">
+      {!phone && <CardHead
         title={kind === 'expense' ? 'Expense categories' : 'Income categories'}
         hint={
           `${tops.length} ${tops.length === 1 ? 'group' : 'groups'} · ` +
@@ -118,7 +133,7 @@ function CategoriesPanel({ onOpen, onOpenCategory }: {
             </Button>
           </div>
         }
-      />
+      />}
 
       {tops.length === 0 ? (
         <Empty
@@ -201,7 +216,7 @@ function CategoryRow({
       ? plural(count)
       : 'nothing filed here yet';
 
-  return (
+  const row = (
     <div className={`cat-row ${sub ? 'is-sub' : ''}`} style={{ ['--cat' as any]: category.color }}>
       {/* The row itself goes to what is filed under it — the pencil beside it
           is the way to change the category, and always was. */}
@@ -221,23 +236,7 @@ function CategoryRow({
           <Icon name="chevron-right" size={15} />
         </span>
       </button>
-      {phone ? (
-        <div className="cat-row-actions">
-          <MoreMenu
-            label={`Change ${category.name}`}
-            items={[
-              ...(onAddSub
-                ? [{ icon: 'plus', label: 'Add a sub-category', onClick: onAddSub }]
-                : []),
-              { icon: 'pencil', label: 'Edit', onClick: go('form') },
-              ...(count + subTotal > 0
-                ? [{ icon: 'arrow-left-right', label: 'Move transactions out', onClick: go('move') }]
-                : []),
-              { icon: 'trash-2', label: 'Delete', onClick: go('delete') },
-            ]}
-          />
-        </div>
-      ) : (
+      {!phone && (
       <div className="cat-row-actions">
         {onAddSub && (
           <IconButton
@@ -265,6 +264,24 @@ function CategoryRow({
       </div>
       )}
     </div>
+  );
+  // On the phone a row's changes are swiped to, as in the ledger, and the
+  // row itself still opens what is filed under it.
+  return phone ? (
+    <SwipeRow
+      trailing={[
+        ...(onAddSub ? [{ icon: 'plus', label: 'Sub', tone: 'green' as const, onClick: onAddSub }] : []),
+        { icon: 'pencil', label: 'Edit', tone: 'blue' as const, onClick: go('form') },
+        ...(count + subTotal > 0
+          ? [{ icon: 'arrow-left-right', label: 'Move', tone: 'orange' as const, onClick: go('move') }]
+          : []),
+        { icon: 'trash-2', label: 'Delete', tone: 'red' as const, onClick: go('delete') },
+      ]}
+    >
+      {row}
+    </SwipeRow>
+  ) : (
+    row
   );
 }
 

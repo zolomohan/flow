@@ -1,3 +1,5 @@
+import { SwipeRow } from '../components/SwipeRow';
+import { usePhone } from '../lib/media';
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../components/Icon';
@@ -34,6 +36,7 @@ export function Templates({
   // The sheet edits the copy it was opened with, so it follows the book
   // rather than going stale behind a save.
   const open = editing ? (templates.find((t) => t.id === editing.id) ?? null) : null;
+  const phone = usePhone();
 
   return (
     <div className="screen">
@@ -45,6 +48,13 @@ export function Templates({
             the standing transfer. Everything but the date, kept under a name.
           </p>
         </div>
+        {/* A template is a transaction kept under a name, so a new one starts
+            as a transaction: the floating + on the phone, as everywhere. */}
+        {phone && templates.length > 0 && (
+          <Button tone="primary" icon="plus" onClick={onAddTransaction}>
+            New transaction
+          </Button>
+        )}
       </header>
 
       {templates.length === 0 ? (
@@ -77,7 +87,7 @@ export function Templates({
                   : template.kind === 'income'
                     ? 'arrow-down-left'
                     : 'circle-dashed');
-              return (
+              const row = (
                 <motion.div key={template.id} className="tpl-row" variants={itemVariants}>
                   <span className="tpl-glyph" style={{ ['--tint' as any]: tint }}>
                     <Icon name={glyph} size={16} strokeWidth={2.1} />
@@ -113,7 +123,7 @@ export function Templates({
                     {template.lastUsedAt && <em>{dayLabel(template.lastUsedAt)}</em>}
                   </span>
 
-                  <div className="tpl-actions">
+                  {!phone && <div className="tpl-actions">
                     <Button
                       size="sm"
                       tone="ghost"
@@ -138,8 +148,22 @@ export function Templates({
                     >
                       Delete
                     </Button>
-                  </div>
+                  </div>}
                 </motion.div>
+              );
+              // A tap uses it; edit and delete are swiped to, as in the ledger.
+              return phone ? (
+                <SwipeRow
+                  key={template.id}
+                  trailing={[
+                    { icon: 'pencil', label: 'Edit', tone: 'blue', onClick: () => setEditing(template) },
+                    { icon: 'trash-2', label: 'Delete', tone: 'red', onClick: () => setConfirming(template.id) },
+                  ]}
+                >
+                  {row}
+                </SwipeRow>
+              ) : (
+                row
               );
             })}
           </motion.div>

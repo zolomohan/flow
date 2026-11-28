@@ -1,8 +1,9 @@
+import { SwipeRow } from '../components/SwipeRow';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../components/Icon';
 import {
-  Button, Card, CardHead, Confirm, Empty, Field, MoreMenu, Sheet, Switch, TextInput,
+  Button, Card, CardHead, Confirm, Empty, Field, Sheet, Switch, TextInput,
 } from '../components/ui';
 import { useStore } from '../lib/store';
 import { usePhone } from '../lib/media';
@@ -59,10 +60,17 @@ export function Labels({
             one works the same way, but never shows on a row.
           </p>
         </div>
+        {/* The phone's +: a floating glass button, like every page off the
+            tab bar. The Mac keeps it on the card. */}
+        {phone && (
+          <Button tone="primary" icon="plus" onClick={() => open(null)}>
+            New label
+          </Button>
+        )}
       </header>
 
       <Card padded={false}>
-        <div className="card-pad card-head-only">
+        {!phone && <div className="card-pad card-head-only">
           <CardHead
             title={`${labels.length} ${labels.length === 1 ? 'label' : 'labels'}`}
             hint={silent > 0 ? `${silent} of them silent` : undefined}
@@ -72,7 +80,7 @@ export function Labels({
               </Button>
             }
           />
-        </div>
+        </div>}
         {labels.length === 0 ? (
           <div className="card-pad">
             <Empty
@@ -84,7 +92,8 @@ export function Labels({
           </div>
         ) : (
           <motion.div className="label-list" variants={listVariants} initial="initial" animate="animate">
-            {labels.map((label) => (
+            {labels.map((label) => {
+              const row = (
               <motion.div key={label.id} className="label-row" variants={itemVariants}>
                 <span className="label-dot" style={{ background: label.color }} />
                 <button
@@ -108,15 +117,7 @@ export function Labels({
                 </button>
                 <div className="label-actions">
                   {/* Two worded buttons took half of each row on a phone. */}
-                  {phone ? (
-                    <MoreMenu
-                      label={`Change ${label.name}`}
-                      items={[
-                        { icon: 'pencil', label: 'Edit', onClick: () => open(label) },
-                        { icon: 'trash-2', label: 'Delete', onClick: () => setConfirming(label.id) },
-                      ]}
-                    />
-                  ) : (
+                  {!phone && (
                   <>
                   <Button size="sm" tone="ghost" icon="pencil" onClick={() => open(label)}>
                     Edit
@@ -133,7 +134,22 @@ export function Labels({
                   )}
                 </div>
               </motion.div>
-            ))}
+            );
+              // Edit and delete are swiped to on the phone, as in the ledger.
+              return phone ? (
+                <SwipeRow
+                  key={label.id}
+                  trailing={[
+                    { icon: 'pencil', label: 'Edit', tone: 'blue', onClick: () => open(label) },
+                    { icon: 'trash-2', label: 'Delete', tone: 'red', onClick: () => setConfirming(label.id) },
+                  ]}
+                >
+                  {row}
+                </SwipeRow>
+              ) : (
+                row
+              );
+            })}
           </motion.div>
         )}
       </Card>
