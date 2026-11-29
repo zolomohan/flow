@@ -9,7 +9,7 @@ import {
 } from '../components/ui';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { api } from '../lib/api';
-import type { AiStatus, CompanionStatus } from '../lib/types';
+import type { AiStatus, BackupStatus, CompanionStatus } from '../lib/types';
 import {
   HIDE_AMOUNTS, OWNER_FALLBACK, OWNER_NAME, REQUIRE_NOTE, THEMES, useStore,
 } from '../lib/store';
@@ -317,6 +317,125 @@ function ShareCard() {
   );
 }
 
+/** "Today, 12:00 AM", "Yesterday, 12:03 AM" or "27 Nov, 9:41 PM". */
+function whenTaken(at: number) {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (day === today) return `Today, ${time}`;
+  if (day === today - 86_400_000) return `Yesterday, ${time}`;
+  return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${time}`;
+}
+
+function size(bytes: number) {
+  return bytes < 1_048_576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`;
+}
+
+/** The daily copies kept on this device, and a way back to any of them. */
+function BackupsCard() {
+  const { toast } = useStore();
+  const [status, setStatus] = useState<BackupStatus | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [restore, setRestore] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+
+  const refresh = () => api.backupStatus().then(setStatus).catch(() => setStatus(null));
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  const now = async () => {
+    setBusy('now');
+    try {
+      await api.backupNow();
+      toast('Backed up');
+      refresh();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const restoreIt = async (name: string) => {
+    setBusy(name);
+    try {
+      const kept = await api.restoreBackup(name);
+      toast(`Restored · the book that was here is kept as ${kept.split('/').pop()}`);
+      window.location.reload();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error');
+      setBusy(null);
+    }
+  };
+
+  const backups = status?.backups ?? [];
+  const last = backups[0];
+  const shown = all ? backups : backups.slice(0, 3);
+  const picked = backups.find((b) => b.name === restore);
+
+  return (
+    <Card>
+      <CardHead
+        title="Daily backups"
+        hint={status ? `The last ${status.keep} are kept on this device` : undefined}
+      />
+      <div className="data-actions">
+        <div className="data-row">
+          <div>
+            <strong>{last ? `Last backup: ${whenTaken(last.at)}` : 'No backup yet'}</strong>
+            <p>
+              Taken every day after midnight. If the app was closed then, it
+              is taken the next time you open it.
+            </p>
+          </div>
+          <Button icon="refresh-cw" onClick={now} disabled={busy !== null}>
+            {busy === 'now' ? 'Backing up…' : 'Back up now'}
+          </Button>
+        </div>
+        {shown.map((b) => (
+          <div className="data-row" key={b.name}>
+            <div>
+              <strong>{whenTaken(b.at)}</strong>
+              <p>{size(b.bytes)}</p>
+            </div>
+            <Button icon="corner-up-left" onClick={() => setRestore(b.name)} disabled={busy !== null}>
+              {busy === b.name ? 'Restoring…' : 'Restore'}
+            </Button>
+          </div>
+        ))}
+        {backups.length > 3 && (
+          <div className="data-row">
+            <div />
+            <Button tone="ghost" onClick={() => setAll(!all)}>
+              {all ? 'Show fewer' : `Show all ${backups.length}`}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <Confirm
+        open={restore !== null}
+        title="Restore this backup?"
+        confirmLabel="Restore"
+        onConfirm={() => {
+          const name = restore;
+          setRestore(null);
+          if (name) void restoreIt(name);
+        }}
+        onCancel={() => setRestore(null)}
+      >
+        Everything here is replaced with the backup taken
+        {picked ? ` ${whenTaken(picked.at).replace(/^(Today|Yesterday)/, (m) => m.toLowerCase())}` : ''}.
+        The book you have now is kept beside it, so this can be undone by
+        reading that one back in.
+      </Confirm>
+    </Card>
+  );
+}
+
 function NameCard() {
   const { settings, saveSetting } = useStore();
   const saved = settings[OWNER_NAME] ?? '';
@@ -616,6 +735,7 @@ function DataPanel() {
     <>
     <NameCard />
     <ShareCard />
+    <BackupsCard />
 
     <Card>
       <CardHead title="Your data" hint="Everything stays on this device" />

@@ -1,4 +1,5 @@
 mod ai;
+mod backup;
 mod capture;
 mod capture_ai;
 mod chat;
@@ -1023,12 +1024,17 @@ fn picked_path(picked: &str) -> std::path::PathBuf {
 /// somebody looking for what they just overwrote would think to look.
 #[tauri::command]
 fn import_book(db: State<Db>, from: String) -> R<String> {
-    let source = picked_path(&from);
+    read_in(&db, picked_path(&from))
+}
+
+/// Reads `source` over the book, keeping what was here beside it, and says
+/// where that copy went. What "Read one in" and restoring a daily copy share.
+fn read_in(db: &State<Db>, source: std::path::PathBuf) -> R<String> {
     let name = format!(
         "midas-replaced-{}.sqlite3",
         chrono::Local::now().format("%Y%m%d-%H%M%S")
     );
-    let backup = with_db(&db, |c| {
+    let backup = with_db(db, |c| {
         // The live connection knows where it was opened from; falling back on
         // the source's own directory keeps the old behaviour for the case
         // where it somehow does not.
@@ -1039,6 +1045,35 @@ fn import_book(db: State<Db>, from: String) -> R<String> {
         Ok(backup)
     })?;
     Ok(backup.to_string_lossy().into_owned())
+}
+
+/* ---------------------------------------------------------- daily backups */
+
+/// The daily copies on this device, newest first, and where they are kept.
+#[tauri::command]
+fn backup_status(dir: State<backup::BackupDir>) -> backup::Status {
+    backup::status(&dir.0)
+}
+
+/// Takes today's copy if it has not been taken yet. The page asks on coming
+/// back to the front, which is when a midnight slept through is noticed.
+#[tauri::command]
+fn backup_if_due(app: tauri::AppHandle) -> R<Option<backup::Backup>> {
+    backup::run_if_due(&app)
+}
+
+/// Takes a copy now, whatever the day already has.
+#[tauri::command]
+fn backup_now(db: State<Db>, dir: State<backup::BackupDir>) -> R<backup::Backup> {
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    backup::take(&conn, &dir.0)
+}
+
+/// Reads one of the daily copies back over the book, as "Read one in" does.
+#[tauri::command]
+fn restore_backup(db: State<Db>, dir: State<backup::BackupDir>, name: String) -> R<String> {
+    let source = backup::path_of(&dir.0, &name)?;
+    read_in(&db, source)
 }
 
 #[tauri::command]
@@ -1147,6 +1182,10 @@ pub fn run() {
 
             app.manage(Db(Mutex::new(conn)));
             app.manage(chat::BookPath(book));
+            // Daily copies: today's is taken now if it is missing, then
+            // checked for every minute the app stays open.
+            app.manage(backup::BackupDir(app.path().app_data_dir()?.join("backups")));
+            backup::start(app.handle().clone());
             #[cfg(target_os = "ios")]
             hide_edge_blur(app);
             Ok(())
@@ -1266,6 +1305,10 @@ pub fn run() {
             set_setting,
             export_book,
             import_book,
+            backup_status,
+            backup_if_due,
+            backup_now,
+            restore_backup,
             reset_all,
         ])
         .run(tauri::generate_context!())

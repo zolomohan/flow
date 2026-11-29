@@ -444,6 +444,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, [ready, syncCaptures]);
 
+  // Today's backup, if it hasn't been taken. The app takes it itself at
+  // launch and checks every minute while open, but iOS freezes that check
+  // while the app is in the background, so a midnight slept through is caught
+  // here the moment the app comes back to the front.
+  useEffect(() => {
+    const due = () => {
+      if (document.visibilityState === 'visible') {
+        api.backupIfDue().catch((err) => console.warn('backup', err));
+      }
+    };
+    window.addEventListener('focus', due);
+    document.addEventListener('visibilitychange', due);
+    return () => {
+      window.removeEventListener('focus', due);
+      document.removeEventListener('visibilitychange', due);
+    };
+  }, []);
+
   // Prices go stale overnight, so top them up once after the book loads. Doing
   // it here rather than inside the screen keeps the Overview's net worth right
   // even when the Investments screen is never opened.

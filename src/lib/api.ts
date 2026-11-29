@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  Backup, BackupStatus,
   Account,
   AiChatReply,
   AiPendingChange,
@@ -346,5 +347,13 @@ export const api = {
   exportBook: (to: string) => call<string>('export_book', { to }),
   /** Reads one back over this book. Resolves with where the old one was kept. */
   importBook: (from: string) => call<string>('import_book', { from }),
+  /** The daily copies on this device, newest first. */
+  backupStatus: () => call<BackupStatus>('backup_status'),
+  /** Takes today's copy if it hasn't been taken. Null when it already was. */
+  backupIfDue: () => call<Backup | null>('backup_if_due'),
+  /** Takes a copy now. */
+  backupNow: () => call<Backup>('backup_now'),
+  /** Reads a daily copy back over this book. Resolves with where the old one was kept. */
+  restoreBackup: (name: string) => call<string>('restore_backup', { name }),
   resetAll: () => call<void>('reset_all'),
 };

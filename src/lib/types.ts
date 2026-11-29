@@ -1267,6 +1267,22 @@ export interface TaxYear {
 export type CompanionRole = 'owner' | 'companion';
 
 /** Where the shared book stands, as this device sees it. */
+/** One daily copy of the book, kept on this device. */
+export interface Backup {
+  name: string;
+  /** When it was taken, in milliseconds since the epoch. */
+  at: number;
+  bytes: number;
+}
+
+export interface BackupStatus {
+  dir: string;
+  /** How many copies are kept before the oldest is removed. */
+  keep: number;
+  /** Newest first. */
+  backups: Backup[];
+}
+
 export interface CompanionStatus {
   role: CompanionRole;
   /** This device's name in the shared folder, once it has one. */
