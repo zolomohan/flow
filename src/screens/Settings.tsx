@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { getVersion } from '@tauri-apps/api/app';
 import { GlassBack, PageTitle } from '../components/GlassBack';
+import { StackOverlay } from '../components/StackOverlay';
 import { Icon } from '../components/Icon';
 import { useStackPage } from '../lib/stack';
 import {
@@ -105,7 +106,6 @@ export function Settings() {
      page stacked over it with a way back. On the Mac one is always open. */
   const [page, setPage] = useState<Section | null>(null);
   const [tab, setTabState] = useState<Section>(lastSection);
-  useStackPage(phone && page !== null, () => setPage(null));
 
   const setTab = (next: Section) => {
     setTabState(next);
@@ -117,40 +117,25 @@ export function Settings() {
   };
 
   if (phone) {
-    const here = page ? find(page) : null;
+    /* The list stays mounted under the section, which is a layer over it:
+       the back swipe drags that layer alone and shows the list beneath, as
+       iOS does, rather than dragging all of Settings off what is under it. */
     return (
-      <div className="screen settings-screen">
-        {here ? (
-          <header className="screen-head detail-head">
-            <div className="detail-id">
-              <GlassBack onBack={() => setPage(null)} label="Back to Settings" />
-              <div>
-                <h1>{here.label}</h1>
-                <p>{here.blurb}</p>
-              </div>
-            </div>
-          </header>
-        ) : (
+      <>
+        <div className="screen settings-screen">
           <header className="screen-head">
             <div>
               <PageTitle>Settings</PageTitle>
             </div>
           </header>
-        )}
-
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={page ?? 'list'}
-            className="settings-panel"
-            initial={{ opacity: 0, x: page ? 24 : -24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: page ? -24 : 24 }}
-            transition={{ duration: 0.18 }}
-          >
-            {page === null ? <SettingsList onOpen={setPage} /> : <SectionBody section={page} />}
-          </motion.div>
-        </AnimatePresence>
-      </div>
+          <div className="settings-panel">
+            <SettingsList onOpen={setPage} />
+          </div>
+        </div>
+        <StackOverlay open={page !== null}>
+          {page !== null && <SettingsPage section={page} onBack={() => setPage(null)} />}
+        </StackOverlay>
+      </>
     );
   }
 
@@ -208,6 +193,28 @@ export function Settings() {
             </motion.div>
           </AnimatePresence>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** One section on the phone: a page of its own over the list. */
+function SettingsPage({ section, onBack }: { section: Section; onBack: () => void }) {
+  useStackPage(true, onBack);
+  const here = find(section);
+  return (
+    <div className="screen settings-screen">
+      <header className="screen-head detail-head">
+        <div className="detail-id">
+          <GlassBack onBack={onBack} label="Back to Settings" />
+          <div>
+            <h1>{here.label}</h1>
+            <p>{here.blurb}</p>
+          </div>
+        </div>
+      </header>
+      <div className="settings-panel">
+        <SectionBody section={section} />
       </div>
     </div>
   );
