@@ -9,6 +9,7 @@ Everything the page needs to drive the native tab bar.
 - `allow-set-hidden`
 - `allow-set-badge`
 - `allow-set-tint`
+- `allow-set-ground`
 - `allow-place-button`
 - `allow-remove-button`
 - `allow-haptic`
@@ -176,6 +177,32 @@ Enables the set_badge command without any pre-configured scope.
 <td>
 
 Denies the set_badge command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-set-ground`
+
+</td>
+<td>
+
+Enables the set_ground command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-set-ground`
+
+</td>
+<td>
+
+Denies the set_ground command without any pre-configured scope.
 
 </td>
 </tr>

@@ -367,6 +367,18 @@
           "markdownDescription": "Denies the set_badge command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_ground command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-ground",
+          "markdownDescription": "Enables the set_ground command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_ground command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-ground",
+          "markdownDescription": "Denies the set_ground command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_hidden command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-hidden",
@@ -415,10 +427,10 @@
           "markdownDescription": "Denies the show command without any pre-configured scope."
         },
         {
-          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-haptic`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-haptic`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-haptic`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-haptic`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }
