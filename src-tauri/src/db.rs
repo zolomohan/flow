@@ -6908,28 +6908,49 @@ pub fn set_setting(conn: &Connection, key: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-/// Every table the book is made of, in an order that can be emptied and
-/// refilled with the foreign keys looking on.
-const TABLES: [&str; 18] = [
-    "settings",
-    "price_history",
-    "price_cache",
-    "folder_transactions",
-    "folders",
-    "template_labels",
-    "template_splits",
-    "transaction_templates",
-    "debt_entries",
-    "debt_additions",
-    "debt_payments",
-    "debts",
-    "investment_lots",
-    "holdings",
-    "transaction_splits",
-    "transactions",
-    "categories",
-    "accounts",
+/// Tables that belong to this device rather than to the book, and so are
+/// left alone when another book is read in over this one. A phone's record of
+/// which of its own changes the Mac turned down means nothing on another copy.
+const DEVICE_TABLES: [&str; 1] = ["companion_conflicts"];
+
+/// Settings that say where this device keeps things and what part it plays in
+/// syncing, not anything about the money. A book exported on the Mac carries
+/// the Mac's: read in on the phone, they would tell the phone it is the owner
+/// and point it at a folder that only exists on the Mac.
+const DEVICE_SETTINGS: [&str; 5] = [
+    "book_role",
+    "companion_dir",
+    "companion_device",
+    "companion_version",
+    "capture_inbox",
 ];
+const DEVICE_SETTING_PREFIXES: [&str; 1] = ["companion_applied:"];
+
+fn is_device_setting(key: &str) -> bool {
+    DEVICE_SETTINGS.contains(&key) || DEVICE_SETTING_PREFIXES.iter().any(|p| key.starts_with(p))
+}
+
+/// Every table the book is made of, read off the schema rather than listed
+/// by hand. A list kept by hand is one a new table forgets to join: plans,
+/// labels, captures and the rest were all written out by the export and then
+/// quietly dropped on the way back in.
+fn book_tables(conn: &Connection, schema: &str) -> Result<Vec<String>> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT name FROM {schema}.sqlite_master
+             WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+        ))
+        .map_err(oops)?;
+    let names = stmt
+        .query_map([], |r| r.get::<_, String>(0))
+        .map_err(oops)?
+        .collect::<rusqlite::Result<Vec<String>>>()
+        .map_err(oops)?;
+    Ok(names
+        .into_iter()
+        .filter(|n| !DEVICE_TABLES.contains(&n.as_str()))
+        .collect())
+}
 
 /// Writes the whole book to a file of its own.
 ///
@@ -6973,17 +6994,32 @@ pub fn import_book(conn: &Connection, from: &Path, backup: &Path) -> Result<()> 
         }
     }
     // Brought up to date on its own connection, so the columns line up.
-    drop(open(from)?);
+    {
+        let incoming = open(from)?;
+        crate::chat::ensure_table(&incoming)?;
+    }
+    crate::chat::ensure_table(conn)?;
 
     export_book(conn, backup)?;
+    // What this device keeps for itself, put back once the rest has landed.
+    let local: Vec<(String, String)> = settings(conn)?
+        .into_iter()
+        .filter(|(k, _)| is_device_setting(k))
+        .collect();
     conn.execute_batch("PRAGMA foreign_keys = OFF").map_err(oops)?;
     let result = (|| -> Result<()> {
         conn.execute("ATTACH DATABASE ?1 AS incoming", params![from.to_string_lossy()])
             .map_err(oops)?;
         let guard = conn.unchecked_transaction().map_err(oops)?;
-        for table in TABLES {
-            conn.execute(&format!("DELETE FROM main.{table}"), [])
+        let theirs_tables = book_tables(conn, "incoming")?;
+        for table in book_tables(conn, "main")? {
+            conn.execute(&format!("DELETE FROM main.\"{table}\""), [])
                 .map_err(oops)?;
+            // A book written before this table existed has nothing for it,
+            // and empty is what it was there.
+            if !theirs_tables.contains(&table) {
+                continue;
+            }
             // By name, not by position. A book that grew a column through an
             // ALTER keeps it at the end, where a book made fresh has it in the
             // middle, so `SELECT *` lines the columns up wrong: a created_at
@@ -7012,10 +7048,22 @@ pub fn import_book(conn: &Connection, from: &Path, backup: &Path) -> Result<()> 
             }
             let list = shared.join(", ");
             conn.execute(
-                &format!("INSERT INTO main.{table} ({list}) SELECT {list} FROM incoming.{table}"),
+                &format!(
+                    "INSERT INTO main.\"{table}\" ({list}) SELECT {list} FROM incoming.\"{table}\""
+                ),
                 [],
             )
             .map_err(oops)?;
+        }
+        // The other device's own settings came in with the rest; this one's
+        // go back in their place.
+        let theirs_settings: Vec<String> = settings(conn)?.into_keys().collect();
+        for key in theirs_settings.iter().filter(|k| is_device_setting(k)) {
+            conn.execute("DELETE FROM main.settings WHERE key = ?1", params![key])
+                .map_err(oops)?;
+        }
+        for (key, value) in &local {
+            set_setting(conn, key, value)?;
         }
         guard.commit().map_err(oops)?;
         Ok(())
@@ -9427,6 +9475,83 @@ mod tests {
         let fresh = book();
         import_book(&fresh, &copy, &dir.join("kept.sqlite3")).unwrap();
         assert_eq!(setting(&fresh, "owner_name").unwrap().as_deref(), Some("Raj"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Everything the export writes out comes back in: planned transactions,
+    /// labels, captures, chats and the rest, not only the tables an older
+    /// hand-kept list remembered. What belongs to the device doing the
+    /// reading stays as it was.
+    #[test]
+    fn every_table_survives_the_round_trip_and_the_device_keeps_its_own() {
+        let dir = std::env::temp_dir().join(format!("midas-test-{}", new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let copy = dir.join("copy.sqlite3");
+
+        let mac = book();
+        let bank = account(&mac, "Savings", "bank", 5_000_000);
+        let food = category(&mac, "Food", None);
+        let tx = bill(&mac, &bank, 100_000, Some(food.clone()));
+        let t = &tx.id;
+        mac.execute_batch(&format!(
+            "INSERT INTO plans (id, name, kind, amount, account_id, cadence, anchor_on, created_at)
+               VALUES ('p1', 'Rent', 'expense', 2500000, '{bank}', 'monthly', '2026-01-01', '2026-01-01');
+             INSERT INTO plan_entries (plan_id, transaction_id) VALUES ('p1', '{t}');
+             INSERT INTO labels (id, name, color, created_at) VALUES ('l1', 'Trip', 'blue', '2026-01-01');
+             INSERT INTO transaction_labels (transaction_id, label_id) VALUES ('{t}', 'l1');
+             INSERT INTO card_terms (id, account_id, effective_on, created_at)
+               VALUES ('c1', '{bank}', '2026-01-01', '2026-01-01');
+             INSERT INTO import_rules (id, match_key, kind, updated_at)
+               VALUES ('r1', 'swiggy', 'expense', '2026-01-01');
+             INSERT INTO tax_map (category_id, tag) VALUES ('{food}', 'salary');
+             INSERT INTO captures (id, digest, said, captured_at, ingested_at)
+               VALUES ('s1', 'd1', 'spent 200 on lunch', '2026-01-01', '2026-01-01');"
+        ))
+        .unwrap();
+        crate::chat::ensure_table(&mac).unwrap();
+        mac.execute_batch(
+            "INSERT INTO chats (id, title, messages, created_at, updated_at)
+               VALUES ('ch1', 'Budget', '[]', '2026-01-01', '2026-01-01');",
+        )
+        .unwrap();
+        set_setting(&mac, "book_role", "owner").unwrap();
+        set_setting(&mac, "companion_dir", "/Users/mac/Drop").unwrap();
+        set_setting(&mac, "owner_name", "Raj").unwrap();
+        export_book(&mac, &copy).unwrap();
+
+        let phone = book();
+        set_setting(&phone, "book_role", "companion").unwrap();
+        set_setting(&phone, "companion_device", "iphone").unwrap();
+        import_book(&phone, &copy, &dir.join("kept.sqlite3")).unwrap();
+
+        let count = |c: &Connection, table: &str| -> i64 {
+            c.query_row(&format!("SELECT COUNT(*) FROM \"{table}\""), [], |r| r.get(0))
+                .unwrap()
+        };
+        for table in book_tables(&mac, "main").unwrap() {
+            if table == "settings" {
+                continue;
+            }
+            assert_eq!(count(&phone, &table), count(&mac, &table), "{table} came across whole");
+        }
+        for table in ["plans", "plan_entries", "labels", "transaction_labels", "captures", "chats"] {
+            assert_eq!(count(&phone, table), 1, "{table} has its row");
+        }
+        assert_eq!(setting(&phone, "owner_name").unwrap().as_deref(), Some("Raj"));
+        assert_eq!(setting(&phone, "book_role").unwrap().as_deref(), Some("companion"));
+        assert_eq!(setting(&phone, "companion_device").unwrap().as_deref(), Some("iphone"));
+        assert_eq!(setting(&phone, "companion_dir").unwrap(), None, "the Mac's folder stays on the Mac");
+
+        // A book written before plans existed still reads, and leaves none behind.
+        Connection::open(&copy)
+            .unwrap()
+            .execute_batch("DROP TABLE plan_entries; DROP TABLE plans; DROP TABLE chats;")
+            .unwrap();
+        import_book(&phone, &copy, &dir.join("kept2.sqlite3")).unwrap();
+        assert_eq!(count(&phone, "transactions"), 1);
+        assert_eq!(count(&phone, "plans"), 0);
+        assert_eq!(count(&phone, "chats"), 0);
+
         std::fs::remove_dir_all(&dir).ok();
     }
 
