@@ -2,7 +2,11 @@ import { useOpensAtTop } from '../lib/detailScroll';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { ordinalDay } from '../components/DateField';
+import { GlassBack } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
+import { useStackPage } from '../lib/stack';
+import { PHONE, useMediaQuery } from '../lib/media';
+import { Sparkline } from '../components/charts';
 import { BigMoney } from '../components/Money';
 import { Donut, SpendBars } from '../components/charts';
 import { TransactionRow } from '../components/TransactionRow';
@@ -291,6 +295,8 @@ export function CardPage({
   onOpenCategory: (categoryId: string, span: number) => void;
   onOpenTransaction: (tx: Transaction) => void;
 }) {
+  useStackPage(true, onBack);
+  const phone = useMediaQuery(PHONE);
   const topRef = useOpensAtTop<HTMLDivElement>(fromTab.id);
   const { listTransactions, transactionSummary, month, revision } = useStore();
   const [rows, setRows] = useState<Transaction[]>([]);
@@ -492,9 +498,7 @@ export function CardPage({
     <div ref={topRef} className="screen cards-screen">
       <header className="screen-head detail-head">
         <div className="detail-id">
-          <button className="detail-back" data-label="Cards" onClick={onBack} aria-label="Back to cards">
-            <Icon name="chevron-left" size={17} />
-          </button>
+          <GlassBack onBack={onBack} label="Back to Cards" />
           {/* The card itself is drawn below, institution, cycle and all —
               a line of the same under the title said it twice. */}
           <h1>{card.name}</h1>
@@ -513,6 +517,21 @@ export function CardPage({
             />
             <span className="month-label is-static">
               <span>{range === 'all' ? 'All time' : rangeWords}</span>
+              {/* On the phone the switch of windows is gone from under the
+                  bar; the date opens the same choices as a native picker. */}
+              <span className="card-range-caret phone-only" aria-hidden>
+                <Icon name="chevron-down" size={14} />
+              </span>
+              <select
+                className="card-range-select phone-only"
+                aria-label="Window"
+                value={range}
+                onChange={(e) => setRange(e.target.value as typeof range)}
+              >
+                {rangeOptions.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
             </span>
             <IconButton
               icon="chevron-right"
@@ -529,7 +548,6 @@ export function CardPage({
             value={range}
             onChange={setRange}
           />
-          <Button icon="pencil" onClick={onEdit}>Edit card</Button>
         </div>
       </header>
 
@@ -553,6 +571,48 @@ export function CardPage({
       )}
 
       <Card className="card-detail" padded={false}>
+        {phone ? (
+          /* On the phone the card is drawn as it is on the Cards list: the
+             name and when it is due on its top line, what went on it over
+             the window large, the bill split under it, its cycles as a
+             line, the limit as a rule — and the cycle it is in under that. */
+          <div className="card-face cd-face" style={{ ['--tint' as any]: card.color }}>
+            <span className="card-face-top">
+              <Icon name={card.icon} size={15} />
+              <b>{card.name}</b>
+              {days !== null && card.billed > 0 && (
+                <em className={`card-face-due ${days < 0 ? 'is-late' : days <= 5 ? 'is-soon' : ''}`}>
+                  {dueShort(days)}
+                </em>
+              )}
+            </span>
+            <span className="card-face-owed">{money(card.spend)}</span>
+            <span className="card-face-sub">
+              {card.statementDay > 0
+                ? `spent · ${compactMoney(card.billed)} billed · ${compactMoney(card.unbilled)} unbilled`
+                : (cycleWords(card) ?? 'no billing cycle set')}
+            </span>
+            {points.length > 2 && (
+              <span className="card-face-line">
+                <Sparkline values={points.slice(0, -1).map((p) => p.value)} height={40} stroke="rgba(255, 255, 255, 0.92)" />
+              </span>
+            )}
+            {thenLimit > 0 ? (
+              <>
+                <span className={`card-face-bar ${used >= 0.85 ? 'is-high' : ''}`}>
+                  <i style={{ width: `${Math.max(2, used * 100)}%` }} />
+                </span>
+                <span className="card-face-foot">
+                  {percent(used * 100)} of {compactMoney(thenLimit)}
+                  {raised ? ' then' : ''} · {compactMoney(Math.max(0, thenLimit - card.spend))} left
+                </span>
+              </>
+            ) : (
+              <span className="card-face-foot is-quiet">no limit set</span>
+            )}
+            <CycleTrack card={card} />
+          </div>
+        ) : (
         <div className="card-detail-hero">
           <CardPlastic card={card} />
           <div className="card-detail-standing">
@@ -569,6 +629,7 @@ export function CardPage({
             <CycleTrack card={card} />
           </div>
         </div>
+        )}
 
         <div className="figure-row">
           {card.statementDay > 0 ? (

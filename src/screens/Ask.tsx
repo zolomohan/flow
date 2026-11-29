@@ -12,6 +12,7 @@ import {
 } from '../lib/chat';
 import { spring } from '../lib/motion';
 import type { AiStatus } from '../lib/types';
+import { HeadBack } from '../components/GlassBack';
 
 /** What Claude can read: statements, and order histories or other exports
  *  that tell it more about what's already in the book. */
@@ -219,6 +220,8 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
     <div className="screen ask-screen">
       <header className="screen-head ask-head">
         <div className="ask-title" ref={listRoot}>
+          <div className="head-title">
+          <HeadBack />
           <button
             className="ask-title-button"
             onClick={() => setListOpen((o) => !o)}
@@ -228,6 +231,7 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
             <h1>{chat.chatId ? chat.title || 'Untitled chat' : 'New chat'}</h1>
             <Icon name="chevron-down" size={18} />
           </button>
+          </div>
           {chat.chatId && !chat.saved && <span className="ask-unsaved">Not saved</span>}
           <AnimatePresence>
             {listOpen && (

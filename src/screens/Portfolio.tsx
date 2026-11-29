@@ -11,7 +11,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { PriceChart, Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
-import { Segmented, type SegmentOption } from '../components/ui';
+import { InvestedReturnCard, RangePick, ValueHero } from '../components/InvestCards';
+import { Card, CardHead, Segmented, type SegmentOption } from '../components/ui';
+import { PHONE, useMediaQuery } from '../lib/media';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { money, percent } from '../lib/format';
@@ -46,6 +48,7 @@ export function Portfolio({
   onOpenSleeve: (tab: InvestmentTab) => void;
 }) {
   const { holdings, revision } = useStore();
+  const phone = useMediaQuery(PHONE);
   const [range, setRange] = useState<Range>('366');
   const [line, setLine] = useState<ValuePoint[] | null>(null);
   const [lines, setLines] = useState<Record<string, ValuePoint[]> | null>(null);
@@ -101,10 +104,116 @@ export function Portfolio({
     }];
   });
 
+
+  /* The phone: the Dashboard's and the Ledger's grammar. One number at the
+     headline size with its return as a quiet coloured line under it; the
+     window's move over the chart; what it is made of as one thin bar; and
+     the sleeves as ledger rows, each opening its own screen. */
+  if (phone) {
+    return (
+      <div className="screen portfolio is-phone-portfolio">
+        {/* Headed as Cards is: the title, and the window as a dropdown at its
+            right — a native picker under a pill like the month bar. */}
+        <header className="screen-head cards-head">
+          <h1>Assets</h1>
+          <RangePick value={range} onChange={setRange} />
+        </header>
+
+        {open.length > 0 && (
+          <ValueHero value={worth} line={line} />
+        )}
+
+        {open.length > 0 && (
+          <InvestedReturnCard invested={invested} gain={gain} />
+        )}
+
+        {worth > 0 && (
+          <Card className="portfolio-mix">
+            <CardHead title="Allocation" />
+            <div className="portfolio-mix-bar" aria-hidden>
+              {groups.filter((g) => g.worth > 0).map((g) => (
+                <i key={g.tab} style={{ flexGrow: g.worth, background: g.color }} />
+              ))}
+            </div>
+            <div className="portfolio-mix-keys">
+              {groups.filter((g) => g.worth > 0).map((g) => (
+                <span key={g.tab}>
+                  <i style={{ background: g.color }} />
+                  {g.name}
+                  <strong>{percent((g.worth / worth) * 100)}</strong>
+                </span>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* One card per sleeve, each with its year drawn small: the name and
+            count set as a ledger row's, the value at a tile's size with its
+            return a quiet coloured line under it, the line to its right. */}
+        <motion.div className="pf-cards" variants={listVariants} initial="hidden" animate="show">
+          {groups.map((group) => {
+            const values = (lines?.[group.tab] ?? []).map((p) => p.value);
+            return (
+              <motion.button
+                key={group.tab}
+                type="button"
+                variants={itemVariants}
+                className="pf-card"
+                onClick={() => onOpenSleeve(group.tab)}
+              >
+                <span className="pf-card-head">
+                  <span className="tx-avatar has-logo" style={{ color: group.color }}>
+                    <Icon name={group.icon} size={17} />
+                  </span>
+                  <span className="tx-main">
+                    <span className="tx-title">{group.name}</span>
+                    <span className="tx-sub">
+                      {group.count === 0
+                        ? 'Nothing yet'
+                        : `${group.count} ${group.count === 1 ? 'holding' : 'holdings'}`}
+                    </span>
+                  </span>
+                  <Icon name="chevron-right" size={16} className="pf-card-chevron" />
+                </span>
+                <span className="pf-card-body">
+                  <span className="pf-card-figures">
+                    <strong>{money(group.worth)}</strong>
+                    {group.pct !== null ? (
+                      <span className={group.ret >= 0 ? 'is-up' : 'is-down'}>
+                        {money(group.ret, { sign: true })} · {percent(group.pct, { sign: true })}
+                      </span>
+                    ) : (
+                      <span className="is-quiet">{group.count ? "at today's rate" : 'Tap to add one'}</span>
+                    )}
+                  </span>
+                  <span className="pf-card-chart">
+                    {lines !== null && values.length < 2 ? (
+                      <span className="portfolio-card-flat" />
+                    ) : (
+                      <Sparkline
+                        values={values}
+                        height={44}
+                        stroke={group.color}
+                        loading={lines === null}
+                        // Read at the hero's stations, so the year is a
+                        // clean line rather than every day's jitter.
+                        morph
+                      />
+                    )}
+                  </span>
+                </span>
+              </motion.button>
+            );
+          })}
+        </motion.div>
+      </div>
+    );
+  }
+
   return (
     <div className="screen portfolio">
       <header className="screen-head">
-        <h1>Investments</h1>
+        <h1>Assets</h1>
       </header>
 
       {open.length > 0 && (

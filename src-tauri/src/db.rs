@@ -5808,6 +5808,43 @@ pub fn holding_value_series(
     id: &str,
     days: Option<i64>,
 ) -> Result<Vec<ValuePoint>> {
+    // A deposit has no market to read: its line is the accrual itself, each
+    // instalment compounding quarterly from the day it was paid, and flat
+    // from maturity on. Drawn a point a week, and today, so it ends on the
+    // figure the page quotes.
+    let (kind, rate_e4, matures_on): (String, Option<Scaled>, Option<String>) = conn
+        .query_row(
+            "SELECT kind, rate_e4, matures_on FROM holdings WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .map_err(oops)?;
+    if is_deposit(&kind) {
+        let mut paid = deposit_instalments(conn, id)?;
+        paid.sort_by_key(|(day, _)| *day);
+        let Some(opened) = paid.first().map(|(day, _)| *day) else {
+            return Ok(Vec::new());
+        };
+        let today = Utc::now().date_naive();
+        let floor = since_date(days)
+            .and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
+        let mut day = floor.filter(|f| *f > opened).unwrap_or(opened);
+        let mut out = Vec::new();
+        let point = |on: NaiveDate| {
+            let held: Vec<(NaiveDate, Paise)> =
+                paid.iter().filter(|(d, _)| *d <= on).cloned().collect();
+            ValuePoint {
+                as_of: on.format("%Y-%m-%d").to_string(),
+                value: deposit_value(rate_e4, matures_on.as_deref(), on, &held),
+            }
+        };
+        while day < today {
+            out.push(point(day));
+            day += Duration::days(7);
+        }
+        out.push(point(today));
+        return Ok(out);
+    }
     let line = holding_series(conn, id, days)?;
     if line.is_empty() {
         return Ok(Vec::new());
@@ -5882,7 +5919,7 @@ pub fn holding_value_series_all(
 ) -> Result<HashMap<String, Vec<ValuePoint>>> {
     let ids: Vec<String> = {
         let mut stmt = conn
-            .prepare("SELECT id FROM holdings WHERE kind IN ('gold', 'fund')")
+            .prepare("SELECT id FROM holdings WHERE kind IN ('gold', 'fund', 'fd', 'rd')")
             .map_err(oops)?;
         let rows = stmt
             .query_map([], |r| r.get::<_, String>(0))

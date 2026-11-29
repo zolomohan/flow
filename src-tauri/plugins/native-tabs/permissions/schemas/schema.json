@@ -295,6 +295,30 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the haptic command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-haptic",
+          "markdownDescription": "Enables the haptic command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the haptic command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-haptic",
+          "markdownDescription": "Denies the haptic command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the place_button command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-place-button",
+          "markdownDescription": "Enables the place_button command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the place_button command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-place-button",
+          "markdownDescription": "Denies the place_button command without any pre-configured scope."
+        },
+        {
           "description": "Enables the register_listener command without any pre-configured scope.",
           "type": "string",
           "const": "allow-register-listener",
@@ -305,6 +329,18 @@
           "type": "string",
           "const": "deny-register-listener",
           "markdownDescription": "Denies the register_listener command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remove_button command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-button",
+          "markdownDescription": "Enables the remove_button command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_button command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-button",
+          "markdownDescription": "Denies the remove_button command without any pre-configured scope."
         },
         {
           "description": "Enables the remove_listener command without any pre-configured scope.",
@@ -379,10 +415,10 @@
           "markdownDescription": "Denies the show command without any pre-configured scope."
         },
         {
-          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-haptic`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-haptic`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

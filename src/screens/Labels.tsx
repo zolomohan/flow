@@ -9,6 +9,7 @@ import { useStore } from '../lib/store';
 import { usePhone } from '../lib/media';
 import { itemVariants, listVariants } from '../lib/motion';
 import type { Label } from '../lib/types';
+import { PageTitle } from '../components/GlassBack';
 
 /** The same palette categories pick from — labels sit beside them. */
 const SWATCHES = [
@@ -54,7 +55,7 @@ export function Labels({
     <div className="screen">
       <header className="screen-head">
         <div>
-          <h1>Labels</h1>
+          <PageTitle>Labels</PageTitle>
           <p>
             Tags you can put on any transaction and filter your ledger by. A silent
             one works the same way, but never shows on a row.

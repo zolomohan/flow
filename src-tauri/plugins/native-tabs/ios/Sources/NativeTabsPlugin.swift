@@ -17,10 +17,86 @@ struct ShowArgs: Decodable {
 
 struct HiddenArgs: Decodable {
   let hidden: Bool
+  /// Whether the glass buttons go down too. Left out, they follow the bar;
+  /// a page that only hides the bar keeps its own buttons.
+  let buttons: Bool?
 }
 
 struct TintArgs: Decodable {
   let color: String
+}
+
+/// A glass button laid over the page at a place the page measured: its id,
+/// the SF Symbol it shows, and its frame in the web view's points.
+struct ButtonArgs: Decodable {
+  let id: String
+  let symbol: String
+  let x: Double
+  let y: Double
+  let size: Double
+  /// False while the place it stands for is off screen.
+  let visible: Bool?
+}
+
+struct ButtonIdArgs: Decodable {
+  let id: String
+}
+
+/// The app's one Liquid Glass look, taken from the page's floating + (the
+/// `--glass-*` tokens in mobile.css): clear glass washed white (dark slate in
+/// the dark), a fine white rim, a soft navy shadow, icons in the app's ink at
+/// semibold, and the navy accent for whatever is lit.
+enum GlassStyle {
+  private static func dynamic(_ light: UIColor, _ dark: UIColor) -> UIColor {
+    UIColor { $0.userInterfaceStyle == .dark ? dark : light }
+  }
+  /// Lit things: the selected tab, a button that is on, a badge. `--solid`.
+  static let accent = dynamic(UIColor(hex: "#20294c")!, UIColor(hex: "#eef0f7")!)
+  /// What sits on the accent. `--on-solid`.
+  static let onAccent = dynamic(UIColor(hex: "#f0f1f5")!, UIColor(hex: "#10152a")!)
+  /// Every glyph on glass. `--glass-ink`.
+  static let icon = dynamic(UIColor(hex: "#20294c")!, .white)
+  /// The wash over the glass. `--glass-bg`.
+  static let wash = dynamic(
+    UIColor(white: 1, alpha: 0.42), UIColor(red: 40 / 255, green: 44 / 255, blue: 60 / 255, alpha: 0.45))
+  /// The rim. `--glass-border`.
+  static let rim = dynamic(UIColor(white: 1, alpha: 0.55), UIColor(white: 1, alpha: 0.14))
+  static let weight: UIImage.SymbolWeight = .semibold
+  static let pointSize: CGFloat = 17
+
+  static func symbol(_ name: String, size: CGFloat = pointSize) -> UIImage? {
+    UIImage(
+      systemName: name,
+      withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: weight, scale: .medium))
+  }
+
+  static func makeGlass() -> UIVisualEffectView {
+    if #available(iOS 26.0, *) {
+      let effect = UIGlassEffect()
+      effect.isInteractive = true
+      effect.tintColor = wash
+      return UIVisualEffectView(effect: effect)
+    }
+    let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
+    view.contentView.backgroundColor = wash
+    return view
+  }
+
+  static func round(_ view: UIView, radius: CGFloat, traits: UITraitCollection) {
+    view.layer.cornerRadius = radius
+    view.layer.cornerCurve = .continuous
+    view.clipsToBounds = true
+    view.layer.borderWidth = 1
+    view.layer.borderColor = rim.resolvedColor(with: traits).cgColor
+  }
+
+  /// `0 10px 28px -8px rgba(16, 24, 48, 0.35)`, near enough.
+  static func shadow(_ view: UIView) {
+    view.layer.shadowColor = UIColor(red: 16 / 255, green: 24 / 255, blue: 48 / 255, alpha: 1).cgColor
+    view.layer.shadowOpacity = 0.3
+    view.layer.shadowRadius = 12
+    view.layer.shadowOffset = CGSize(width: 0, height: 8)
+  }
 }
 
 struct BadgeArgs: Decodable {
@@ -54,8 +130,12 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   private weak var webview: WKWebView?
   private var controller: UITabBarController?
   private var container: PassThroughView?
+  /// Glass buttons the page has placed over itself, by id (`placeButton`).
+  private var buttons: [String: UIButton] = [:]
+  /// While a sheet or the drawer is up, the glass steps down with the bar.
+  private var covered = false
   /// The app's navy, the splash screen's ground.
-  private var tint: UIColor = UIColor(hex: "#20294c")!
+  private var tint: UIColor = GlassStyle.accent
 
   /// Ids are the page's routes. Icons only: the four are few enough to be
   /// told apart by shape. The page sends its own list with `show`, so a
@@ -96,6 +176,8 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     controller.view.backgroundColor = .clear
     controller.view.tintColor = tint
     controller.tabBar.tintColor = tint
+    // Unlit tabs and the add circle in the glass's ink, as the floating + is.
+    controller.tabBar.unselectedItemTintColor = GlassStyle.icon
 
     let container = PassThroughView()
     container.translatesAutoresizingMaskIntoConstraints = false
@@ -127,19 +209,16 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
 
   @available(iOS 18.0, *)
   private func makeTabs() -> [UITab] {
-    let symbol = UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
     var tabs: [UITab] = routes.map { route in
       UITab(
         title: "",
-        image: UIImage(systemName: route.symbol, withConfiguration: symbol),
+        image: GlassStyle.symbol(route.symbol),
         identifier: route.id
       ) { [weak self] _ in self?.emptyPage() ?? UIViewController() }
     }
     let add = UISearchTab { [weak self] _ in self?.emptyPage() ?? UIViewController() }
     add.title = ""
-    add.image = UIImage(
-      systemName: "plus",
-      withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
+    add.image = GlassStyle.symbol("plus", size: 18)
     tabs.append(add)
     return tabs
   }
@@ -230,6 +309,11 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       }
       container.isHidden = false
       container.alpha = 1
+      // Up again means nothing is covering the page: a reload puts the bar
+      // down first (`set_hidden`), and the glass buttons must not stay down
+      // with it once the bar is back.
+      self.covered = false
+      for button in self.buttons.values { button.isHidden = false }
       host.bringSubviewToFront(container)
       host.layoutIfNeeded()
       let bar = controller.tabBar
@@ -261,6 +345,8 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       return
     }
     DispatchQueue.main.async {
+      self.covered = args.buttons ?? args.hidden
+      for button in self.buttons.values { button.isHidden = self.covered }
       guard let container = self.container else {
         invoke.resolve()
         return
@@ -290,6 +376,87 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       self.controller?.tabBar.tintColor = color
       invoke.resolve()
     }
+  }
+
+  // MARK: - Glass buttons over the page
+
+  /// Puts a glass button over the web view at the frame the page measured
+  /// for it, or moves one already there. The page calls it again as it
+  /// scrolls, so the button stays on the line it was drawn into.
+  @objc public func placeButton(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ButtonArgs.self) else {
+      invoke.reject("placeButton needs id, symbol, x, y and size.")
+      return
+    }
+    DispatchQueue.main.async {
+      guard let webview = self.webview, let host = webview.superview else {
+        invoke.reject("The web view isn't in a window yet.")
+        return
+      }
+      let button = self.buttons[args.id] ?? self.makeButton(id: args.id, symbol: args.symbol, in: host)
+      // A circle whatever the page measured: the slot's centre, and a square
+      // of the size asked for around it.
+      let side = CGFloat(args.size)
+      let centre = webview.convert(
+        CGPoint(x: args.x + args.size / 2, y: args.y + args.size / 2), to: host)
+      button.frame = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+      button.layer.cornerRadius = side / 2
+      button.isHidden = self.covered || args.visible == false
+      // Under the tab bar's layer, so a sheet's own stepping-down covers both.
+      if let container = self.container {
+        host.insertSubview(button, belowSubview: container)
+      } else {
+        host.bringSubviewToFront(button)
+      }
+      invoke.resolve()
+    }
+  }
+
+  @objc public func removeButton(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ButtonIdArgs.self) else {
+      invoke.reject("removeButton needs an id.")
+      return
+    }
+    DispatchQueue.main.async {
+      self.buttons.removeValue(forKey: args.id)?.removeFromSuperview()
+      invoke.resolve()
+    }
+  }
+
+  /// A light tap under the finger, for a long press that changed mode.
+  @objc public func haptic(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      let generator = UIImpactFeedbackGenerator(style: .light)
+      generator.prepare()
+      generator.impactOccurred()
+      invoke.resolve()
+    }
+  }
+
+  private func makeButton(id: String, symbol: String, in host: UIView) -> UIButton {
+    let button = UIButton(type: .system)
+    let image = UIImage(
+      systemName: symbol,
+      withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
+    if #available(iOS 26.0, *) {
+      var config = UIButton.Configuration.glass()
+      config.image = image
+      config.cornerStyle = .capsule
+      // No insets of its own: the frame decides the size, so it stays round.
+      config.contentInsets = .zero
+      button.configuration = config
+    } else {
+      var config = UIButton.Configuration.gray()
+      config.image = image
+      config.cornerStyle = .capsule
+      button.configuration = config
+    }
+    button.tintColor = tint
+    button.accessibilityLabel = id == "back" ? "Back" : id
+    button.addAction(UIAction { [weak self] _ in self?.trigger("button", data: ["id": id]) }, for: .touchUpInside)
+    host.addSubview(button)
+    buttons[id] = button
+    return button
   }
 
   @objc public func setBadge(_ invoke: Invoke) {

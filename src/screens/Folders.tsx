@@ -10,6 +10,7 @@ import { FolderDetail } from './FolderDetail';
 import { countedAmount, dateRangeLabel, isCashbackCredit, money } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Folder, Paise, Transaction } from '../lib/types';
+import { PageTitle } from '../components/GlassBack';
 
 /** The palette categories and labels pick from — folders sit beside them. */
 const SWATCHES = [
@@ -188,7 +189,7 @@ export function Folders({
         <div className="screen">
           <header className="screen-head">
             <div>
-              <h1>Folders</h1>
+              <PageTitle>Folders</PageTitle>
               <p>
                 {folders.length
                   ? `${folders.length} ${folders.length === 1 ? 'folder' : 'folders'} · ${held} ${

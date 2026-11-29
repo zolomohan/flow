@@ -8,6 +8,9 @@ permissions = [
   "allow-set-hidden",
   "allow-set-badge",
   "allow-set-tint",
+  "allow-place-button",
+  "allow-remove-button",
+  "allow-haptic",
   "allow-register-listener",
   "allow-remove-listener",
 ]

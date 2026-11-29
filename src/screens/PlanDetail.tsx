@@ -1,7 +1,9 @@
 import { useOpensAtTop } from '../lib/detailScroll';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { GlassBack } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
+import { useStackPage } from '../lib/stack';
 import { MerchantLogo } from '../components/MerchantLogo';
 import { BigMoney } from '../components/Money';
 import { Button, Card, CardHead, Empty, MoreMenu } from '../components/ui';
@@ -58,6 +60,7 @@ export function PlanDetail({
   onPay: () => void;
   onOpenTransaction: (transactionId: string) => void;
 }) {
+  useStackPage(true, onBack);
   const topRef = useOpensAtTop<HTMLDivElement>(plan.id);
   const { revision, skipPlan, setPlanArchived, unlinkPlanPosting } = useStore();
   const [timeline, setTimeline] = useState<PlanOccurrence[] | null>(null);
@@ -117,9 +120,7 @@ export function PlanDetail({
     <div ref={topRef} className="screen">
       <header className="screen-head detail-head">
         <div className="detail-id">
-          <button className="detail-back" data-label="Planned" onClick={onBack} aria-label="Back to planned payments">
-            <Icon name="chevron-left" size={17} />
-          </button>
+          <GlassBack onBack={onBack} label="Back to Planned" />
           <MerchantLogo
             merchant={plan.merchant || plan.name}
             icon={plan.categoryIcon ?? 'repeat'}

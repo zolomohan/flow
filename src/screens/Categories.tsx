@@ -10,6 +10,7 @@ import { useStore } from '../lib/store';
 import { usePhone } from '../lib/media';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Category, CategoryKind } from '../lib/types';
+import { PageTitle } from '../components/GlassBack';
 
 const KINDS: SegmentOption<CategoryKind>[] = [
   { value: 'expense', label: 'Expense' },
@@ -61,7 +62,7 @@ export function Categories({ onOpenCategory }: {
     <div className="screen">
       <header className="screen-head">
         <div>
-          <h1>Categories</h1>
+          <PageTitle>Categories</PageTitle>
           <p>Rename, group, and remove the categories behind your transactions.</p>
         </div>
         {/* On the phone the switch sits level with the title and the + floats,

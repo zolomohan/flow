@@ -7,6 +7,7 @@ import { useStore } from '../lib/store';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import { dayKey, dayLabel, money, paiseToRupeeString, rupeesToPaise, timeLabel } from '../lib/format';
 import type { Capture, CaptureImage, TransactionInput, TxKind } from '../lib/types';
+import { PageTitle } from '../components/GlassBack';
 
 const KINDS: { value: TxKind; label: string; icon: string; accent: string }[] = [
   { value: 'expense', label: 'Spent', icon: 'arrow-up-right', accent: '#F2724F' },
@@ -54,7 +55,7 @@ export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) =
     <div className="screen has-fold">
       <header className="screen-head">
         <div>
-          <h1>Inbox</h1>
+          <PageTitle>Inbox</PageTitle>
           <p>Say, type or show a transaction, and Claude logs it.</p>
         </div>
         <div className="head-actions">

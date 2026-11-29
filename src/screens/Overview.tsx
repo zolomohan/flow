@@ -1,18 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../components/Icon';
 import { MonthNav, periodLabel } from '../components/MonthNav';
 import { BigMoney, CountMoney } from '../components/Money';
 import { Donut, FlowDiverge, Sparkline, SplitBar } from '../components/charts';
 import { TransactionRow } from '../components/TransactionRow';
-import { MerchantLogo } from '../components/MerchantLogo';
+import { AccountMark, MerchantLogo, accountTint } from '../components/MerchantLogo';
 import { Button, Card, CardHead, Empty, Meter, Segmented, type SegmentOption } from '../components/ui';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import {
   accountWorth, compactMoney, dayLabel, initials, money,
-  monthKey, monthLabel, percent, percentDelta, shortMonthLabel,
+  monthLabel, percent, percentDelta, shortMonthLabel,
 } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import { cadenceLabel, dueLabel, isLive, monthlyTotal } from '../lib/plans';
@@ -134,7 +134,9 @@ export function Overview({
   const liquidAccounts = useMemo(
     () => live
       .filter((a) => a.kind !== 'credit' && a.kind !== 'investment')
-      .sort((a, b) => accountWorth(b) - accountWorth(a)),
+      // Cash at the foot, whatever it holds; the rest largest first.
+      .sort((a, b) =>
+        Number(a.kind === 'cash') - Number(b.kind === 'cash') || accountWorth(b) - accountWorth(a)),
     [live],
   );
 
@@ -198,7 +200,6 @@ export function Overview({
   if (!overview || !stats) return null;
 
 
-  const net = overview.income - overview.expense;
   const spendDelta = percentDelta(overview.expense, overview.prevExpense);
   const incomeDelta = percentDelta(overview.income, overview.prevIncome);
   // Every category rather than a leading few: the ring is drawn from the
@@ -210,11 +211,8 @@ export function Overview({
   // Wealth rather than with the one period Spending is about.
   const cashFlow = (
     <Card className="chart-card">
-      <CardHead
-        title="Cash flow"
-        hint="Income against spending, month by month"
-      />
-      <FlowDiverge points={overview.monthlyFlow} labelOf={shortMonthLabel} height={200} />
+      <CardHead title="Cash flow" hint="What was left, month by month" />
+      <FlowDiverge points={overview.monthlyFlow} labelOf={shortMonthLabel} />
     </Card>
   );
   // The heat-map is a calendar, so it shows the last month of the window
@@ -248,17 +246,8 @@ export function Overview({
           <div className="hero-top">
             <div>
               <span className="hero-label">Net worth</span>
-              {/* The period's trend rides with the figure it moves, rather
-                  than in a footer of its own. */}
               <div className="hero-value">
                 <BigMoney value={overview.netWorth} className="hero-amount" />
-                <span
-                  className={`hero-trend ${net >= 0 ? 'is-up' : 'is-down'}`}
-                  title={`${money(Math.abs(net))} ${net >= 0 ? 'saved' : 'over'} · ${label}`}
-                >
-                  <Icon name={net >= 0 ? 'trending-up' : 'trending-down'} size={13} />
-                  {money(Math.abs(net))}
-                </span>
               </div>
             </div>
           </div>
@@ -282,7 +271,7 @@ export function Overview({
             neither is counted here. */}
         <Card className="wallet-card">
           <CardHead
-            title="Liquid Assets"
+            title="Liquid"
             hint="Bank, cash and wallets"
             action={
               <Button tone="quiet" size="sm" trailingIcon="arrow-right" onClick={onGoAccounts}>
@@ -304,8 +293,11 @@ export function Overview({
                 title={`See ${account.name} transactions`}
                 variants={itemVariants}
               >
-                <span className="wallet-glyph" style={{ background: account.color }}>
-                  <Icon name={account.icon} size={15} />
+                <span
+                  className="wallet-glyph has-logo"
+                  style={{ color: accountTint(account) }}
+                >
+                  <AccountMark account={account} size={15} />
                 </span>
                 <span className="wallet-text">
                   <strong>{account.name}</strong>
@@ -343,8 +335,11 @@ export function Overview({
                   title={`See ${account.name} transactions`}
                   variants={itemVariants}
                 >
-                  <span className="wallet-glyph" style={{ background: account.color }}>
-                    <Icon name={account.icon} size={15} />
+                  <span
+                    className="wallet-glyph has-logo"
+                    style={{ color: accountTint(account) }}
+                  >
+                    <AccountMark account={account} size={15} />
                   </span>
                   <span className="wallet-text">
                     <strong>{account.name}</strong>
@@ -366,7 +361,7 @@ export function Overview({
             {portfolio.sleeves.length > 0 && (
               <Card className="wealth-card">
                 <CardHead
-                  title="Investments"
+                  title="Assets"
                   hint="At today's prices"
                   action={
                     <Button
@@ -380,7 +375,7 @@ export function Overview({
                   }
                 />
                 <div className="wealth-figure">
-                  <CountMoney value={portfolio.value} className="figure-value" />
+                  <BigMoney value={portfolio.value} className="figure-value" />
                   {portfolio.gainPct === null ? (
                     <span className="delta delta-flat">nothing bought to compare against</span>
                   ) : (
@@ -420,8 +415,10 @@ export function Overview({
                       title={`See ${sleeve.name.toLowerCase()}`}
                       variants={itemVariants}
                     >
-                      <span className="wallet-glyph" style={{ background: sleeve.color }}>
-                        <Icon name={sleeve.icon} size={15} />
+                      {/* The Liquid card's white tile, the sleeve's glyph in
+                          its own colour inside it. */}
+                      <span className="wallet-glyph has-logo" style={{ color: sleeve.color }}>
+                        <Icon name={sleeve.icon} size={16} strokeWidth={2.3} />
                       </span>
                       <span className="wallet-text">
                         <strong>{sleeve.name}</strong>
@@ -589,10 +586,24 @@ export function Overview({
               <SpendPace
                 expense={overview.expense}
                 prevExpense={overview.prevExpense}
-                avgSpend={stats.avgSpend}
-                month={month}
                 span={span}
-              />
+              >
+                {/* The phone's read of where it went: one bar, each category
+                    its share of it, under the total and above the rule. The
+                    ring is the Mac's; at a phone's width it was a poster. */}
+                {categories.length > 0 && (
+                  <div className="spend-strip">
+                    <div className="spend-strip-bar">
+                      {categories.map((c) => (
+                        <i
+                          key={c.categoryId}
+                          style={{ flexGrow: c.total, background: c.color }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </SpendPace>
             ) : (
               <CardHead
                 title="Where it went"
@@ -601,19 +612,6 @@ export function Overview({
             )}
             {categories.length ? (
               <div className="donut-layout">
-                {/* The phone's read of the same split: one bar, each
-                    category its share of it, over the total. The ring is
-                    the Mac's; at a phone's width it was a poster. */}
-                <div className="spend-strip">
-                  <div className="spend-strip-bar">
-                    {categories.map((c) => (
-                      <i
-                        key={c.categoryId}
-                        style={{ flexGrow: c.total, background: c.color }}
-                      />
-                    ))}
-                  </div>
-                </div>
                 <Donut
                   slices={categories.map((c) => ({
                     id: c.categoryId,
@@ -657,7 +655,9 @@ export function Overview({
               savingsRate={stats.savingsRate}
               income={overview.income}
               expense={overview.expense}
-              liquid={overview.liquid}
+              // Everything that could be drawn on: the cash, and every asset
+              // at today's value. Liabilities are not taken off, as before.
+              liquid={overview.liquid + portfolio.value}
               avgSpend={stats.avgSpend}
             />
           )}
@@ -733,7 +733,6 @@ export function Overview({
                     <span className="merchant-rank">{i + 1}</span>
                     <span className="merchant-name">
                       {m.merchant}
-                      <small>{m.count} {m.count === 1 ? 'time' : 'times'}</small>
                     </span>
                     <span className="merchant-total">{money(m.total)}</span>
                   </motion.li>
@@ -1047,60 +1046,38 @@ function PlannedCard({ plans, onOpen }: { plans: Plan[]; onOpen: () => void }) {
 }
 
 /**
- * The top of the phone's Spending half: what has gone out, how that sits
- * against a usual month, where it is heading, and the three figures worth
- * knowing beside it — how much of what came in was kept, what a day costs,
- * and how much of the month was spoken for before it began.
+ * The top of the phone's Spending half: what has gone out and how that sits
+ * against last month, with whatever the card puts under it (the split of
+ * where it went) above the rule.
  */
 function SpendPace({
-  expense, prevExpense, avgSpend, month, span,
+  expense, prevExpense, span, children,
 }: {
+  children?: ReactNode;
   expense: number;
   prevExpense: number;
-  avgSpend: number;
-  month: string;
   span: number;
 }) {
-  // Days the window has run: today's date in the current month, all of them
-  // in one that is over.
-  const [y, m] = month.split('-').map(Number);
-  const inMonth = new Date(y, m, 0).getDate();
-  const current = span === 1 && month === monthKey();
-  const elapsed = current ? new Date().getDate() : inMonth * span;
-  const projected = current ? Math.round((expense / Math.max(1, elapsed)) * inMonth) : null;
-  const usual = avgSpend * span;
   const delta = percentDelta(expense, prevExpense);
-  // The bar runs to whichever is larger, the month or a usual one, so the
-  // marker for "usual" always lands on it.
-  const scale = Math.max(projected ?? expense, usual, 1);
-  const over = (projected ?? expense) > usual;
 
   return (
     <section className="pace">
       <div className="pace-top">
         <span className="pace-label">Spent</span>
-        {delta !== null && isFinite(delta) && (
-          <span className={`pace-delta ${delta > 0 ? 'is-bad' : 'is-good'}`}>
-            <Icon name={delta > 0 ? 'trending-up' : 'trending-down'} size={13} />
-            {percent(Math.abs(delta))} vs last {span > 1 ? 'period' : 'month'}
-          </span>
-        )}
       </div>
       <BigMoney value={expense} className="pace-amount" />
-      <div className="pace-bar" aria-hidden>
-        {projected !== null && (
-          <i className="pace-fill is-projected" style={{ width: `${(projected / scale) * 100}%` }} />
-        )}
-        <i className={`pace-fill ${over ? 'is-over' : ''}`} style={{ width: `${(expense / scale) * 100}%` }} />
-        {usual > 0 && <b className="pace-mark" style={{ left: `${(usual / scale) * 100}%` }} />}
-      </div>
-      <p className="pace-note">
-        {projected !== null
-          ? <>On pace for <strong>{compactMoney(projected)}</strong> · usually {compactMoney(usual)}</>
-          : usual > 0
-            ? <>{compactMoney(Math.abs(expense - usual))} {expense > usual ? 'above' : 'below'} a usual {span > 1 ? 'stretch' : 'month'} of {compactMoney(usual)}</>
-            : <>Not enough months to compare against yet</>}
-      </p>
+      {/* The trend as a line under the figure, as the Assets card says its
+          return, rather than a tag beside the label. */}
+      {delta !== null && isFinite(delta) && (
+        <span className="pace-trend">
+          <b className={delta > 0 ? 'is-bad' : 'is-good'}>
+            <Icon name={delta > 0 ? 'trending-up' : 'trending-down'} size={14} />
+            {percent(Math.abs(delta))}
+          </b>
+          vs last {span > 1 ? 'period' : 'month'}
+        </span>
+      )}
+      {children}
     </section>
   );
 }
@@ -1135,7 +1112,7 @@ function SpendStats({
         <strong className={runway !== null && runway < 3 ? 'is-bad' : ''}>
           {runway === null ? '—' : runway >= 24 ? '2y+' : `${runway < 10 ? runway.toFixed(1) : Math.round(runway)} mo`}
         </strong>
-        <small>if income stopped</small>
+        <small>on all assets, no income</small>
       </Card>
     </div>
   );

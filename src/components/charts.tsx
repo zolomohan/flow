@@ -738,13 +738,14 @@ export function SplitBar({ income, expense }: { income: Paise; expense: Paise })
 /* ------------------------------------------------------------ FlowDiverge */
 
 /**
- * Cash flow month by month about one line: what came in rising above it in
- * green, what went out hanging below it in red, on one scale so the two can
- * be held against each other. One month is picked — the latest, until another
- * is tapped — and its figures head the chart.
+ * Cash flow month by month as what was left: one bar a month about a zero
+ * line, rising in green for a month that came out ahead and hanging in red
+ * for one that didn't, all on one scale. One month is picked — the latest,
+ * until another is tapped — and its net heads the chart, with what came in
+ * and went out under it; its name is the one lit along the foot.
  */
 export function FlowDiverge({
-  points, height = 200, labelOf,
+  points, height = 180, labelOf,
 }: {
   points: FlowPoint[];
   height?: number;
@@ -753,61 +754,68 @@ export function FlowDiverge({
   const [picked, setPicked] = useState<number | null>(null);
   const at = picked ?? points.length - 1;
   const point = points[at];
-  const peak = Math.max(1, ...points.map((p) => Math.max(p.income, p.expense)));
-  const net = point ? point.income - point.expense : 0;
+  const netOf = (p: FlowPoint) => p.income - p.expense;
+  const peak = Math.max(1, ...points.map((p) => Math.abs(netOf(p))));
+  const net = point ? netOf(point) : 0;
   const half = height / 2;
 
   return (
     <div className="diverge">
       {point && (
         <div className="diverge-head">
-          <span className="diverge-month">{labelOf(point.bucket)}</span>
-          <span className="diverge-fig is-in">
-            <small>In</small>{compactMoney(point.income)}
-          </span>
-          <span className="diverge-fig is-out">
-            <small>Out</small>{compactMoney(point.expense)}
-          </span>
-          <span className={`diverge-fig is-net ${net >= 0 ? 'is-up' : 'is-down'}`}>
-            <small>Net</small>{net >= 0 ? '+' : '−'}{compactMoney(Math.abs(net))}
+          <small>Net</small>
+          <strong className={net >= 0 ? 'is-up' : 'is-down'}>
+            {net >= 0 ? '+' : '−'}{money(Math.abs(net))}
+          </strong>
+          <span className="diverge-sub">
+            <i className="is-in" />In {compactMoney(point.income)}
+            <i className="is-out" />Out {compactMoney(point.expense)}
           </span>
         </div>
       )}
       <div className="diverge-plot" style={{ height }}>
         <div className="diverge-axis" />
-        {points.map((p, i) => (
-          <button
-            key={p.bucket}
-            type="button"
-            className={`diverge-col ${i === at ? 'is-picked' : ''}`}
-            onClick={() => setPicked(i === picked ? null : i)}
-            aria-label={`${labelOf(p.bucket)}: in ${money(p.income)}, out ${money(p.expense)}`}
-          >
-            <span className="diverge-up" style={{ height: half }}>
-              <motion.i
-                className="diverge-bar is-in"
-                initial={{ scaleY: 0 }}
-                animate={{ scaleY: 1 }}
-                transition={{ duration: 0.5, delay: 0.025 * i, ease: [0.2, 0.8, 0.3, 1] }}
-                style={{ height: `${(p.income / peak) * 100}%`, originY: 1 }}
-              />
-            </span>
-            <span className="diverge-down" style={{ height: half }}>
-              <motion.i
-                className="diverge-bar is-out"
-                initial={{ scaleY: 0 }}
-                animate={{ scaleY: 1 }}
-                transition={{ duration: 0.5, delay: 0.025 * i + 0.04, ease: [0.2, 0.8, 0.3, 1] }}
-                style={{ height: `${(p.expense / peak) * 100}%`, originY: 0 }}
-              />
-            </span>
-          </button>
-        ))}
+        {points.map((p, i) => {
+          const value = netOf(p);
+          const size = `${Math.max((Math.abs(value) / peak) * 100, value === 0 ? 0 : 2)}%`;
+          return (
+            <button
+              key={p.bucket}
+              type="button"
+              className={`diverge-col ${i === at ? 'is-picked' : ''}`}
+              onClick={() => setPicked(i === picked ? null : i)}
+              aria-label={`${labelOf(p.bucket)}: net ${money(value)}`}
+            >
+              <span className="diverge-up" style={{ height: half }}>
+                {value > 0 && (
+                  <motion.i
+                    className="diverge-bar is-in"
+                    initial={{ scaleY: 0 }}
+                    animate={{ scaleY: 1 }}
+                    transition={{ duration: 0.5, delay: 0.025 * i, ease: [0.2, 0.8, 0.3, 1] }}
+                    style={{ height: size, originY: 1 }}
+                  />
+                )}
+              </span>
+              <span className="diverge-down" style={{ height: half }}>
+                {value < 0 && (
+                  <motion.i
+                    className="diverge-bar is-out"
+                    initial={{ scaleY: 0 }}
+                    animate={{ scaleY: 1 }}
+                    transition={{ duration: 0.5, delay: 0.025 * i, ease: [0.2, 0.8, 0.3, 1] }}
+                    style={{ height: size, originY: 0 }}
+                  />
+                )}
+              </span>
+            </button>
+          );
+        })}
       </div>
       <div className="diverge-labels">
         {points.map((p, i) => (
           <span key={p.bucket} className={i === at ? 'is-picked' : ''}>
-            {labelOf(p.bucket).slice(0, 1)}
+            {labelOf(p.bucket)}
           </span>
         ))}
       </div>

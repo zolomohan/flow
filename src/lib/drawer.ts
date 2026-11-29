@@ -20,6 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { animate, motionValue, type MotionValue, type Transition } from 'motion/react';
+import { hideTopOverlay } from './stack';
 
 /** How far the screen slides right, and the width of the panel behind it.
  *  Must agree with `.phone-drawer` in `mobile.css`. */
@@ -214,6 +215,15 @@ export function useDrawer({
       animate(backProgress, 1, {
         ...BACK_SPRING,
         onComplete: () => {
+          /* A page drawn as a layer over its list: the layer is off the
+             edge and the list was under it all along. Hide the layer, go
+             back, and nothing else moves. */
+          if (hideTopOverlay()) {
+            backProgress.set(0);
+            back.current.onBack();
+            busy = false;
+            return;
+          }
           /* The page is off the right edge. Hide it, put it back where pages
              live, and go back: the screen leaving fades out unseen and the
              one arriving comes in under a fade of its own. */

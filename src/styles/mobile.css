@@ -1,3 +1,24 @@
+/* The app's one Liquid Glass look, the floating +'s: every glass circle and
+   capsule on the page reads these, and the native glass mirrors them
+   (`GlassStyle` in NativeTabsPlugin.swift). */
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.42);
+  --glass-border: rgba(255, 255, 255, 0.55);
+  --glass-blur: blur(18px) saturate(1.8);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.15),
+    0 10px 28px -8px rgba(16, 24, 48, 0.35),
+    0 2px 6px rgba(16, 24, 48, 0.08);
+  --glass-ink: var(--ink);
+  --glass-icon-stroke: 2.4;
+}
+:root:not([data-theme='light']) {
+  --glass-bg: rgba(40, 44, 60, 0.45);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-ink: #fff;
+}
+
 /* ==================================================================
    flow on a phone.
 
@@ -67,7 +88,11 @@
 
   /* No bar across the top: the page starts under the status bar, and the
      band iOS keeps for that is kept clear here rather than by a header. */
-  .app.is-phone .main { padding-top: var(--safe-t); }
+  /* Drawn under the status bar: the room for it is the page's own top
+     padding, so the page starts below it but scrolls up underneath it
+     instead of being cut off at its edge. (Sticky heads still stop at the
+     padding, below the status bar.) */
+  .app.is-phone .main-scroll { padding-top: var(--safe-t); }
 
   /* On iOS the tab bar is UIKit's, floating over the bottom of the web view
      (`lib/nativeTabs`). The page takes the whole height and scrolls under
@@ -358,7 +383,7 @@
     scrollbar-width: none;
   }
   .segmented::-webkit-scrollbar { display: none; }
-  .segmented-lg .segment { padding: 9px 13px; }
+  /* (sizes are drawn alike; see "One segmented control" in app.css) */
 
   /* --------------------------------------------------------------- fields */
 
@@ -514,10 +539,12 @@
   .sheet-head-action > .foot-actions:last-child > .btn-primary {
     position: relative;
     border: 0;
-    background: var(--blue);
-    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--blue) 60%, transparent);
+    /* The app's accent — the splash's navy, and its counterpart after dark —
+       as every primary button is, not iOS's system blue. */
+    background: var(--solid);
+    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--solid) 55%, transparent);
     font-size: 0;
-    color: #fff;
+    color: var(--on-solid);
   }
   .sheet-head-action .btn-primary > * { display: none; }
   .sheet-head-action .btn-primary::after {
@@ -693,7 +720,6 @@
   .tx-row-actions { right: 8px; }
   .day-head { padding-right: 14px; }
   .day-head .day-net { margin-right: 0; }
-  .tx-bill-strip,
   .tx-parts-inner { padding-right: 14px; }
   .skeletons { padding: 12px 14px; }
 
@@ -1301,9 +1327,9 @@
 .swipe-row:last-child .tx-bill:last-child .tx-row::after { display: none; }
 
 /* ==================================================================
-   Pages one level in (a folder, a card, a holding, a person, a plan):
-   iOS's back button, a blue chevron and the name of the page behind it,
-   on a line of its own above the title.
+   Pages one level in (a folder, a card, a holding, a person, a plan, a
+   sleeve): the glass back button (`GlassBack`) before the title, on the
+   title's own line, as on Accounts.
    ================================================================== */
 
 @media (max-width: 760px) {
@@ -1311,27 +1337,8 @@
     position: relative;
     flex-direction: column;
     align-items: stretch;
-    padding-top: 36px;
   }
-  .detail-head .detail-back {
-    position: absolute;
-    top: 0;
-    left: -8px;
-    display: inline-flex;
-    align-items: center;
-    gap: 0;
-    width: auto;
-    height: 32px;
-    padding: 0 8px 0 2px;
-    border: 0;
-    background: none;
-    color: var(--blue);
-    font-size: 16px;
-    font-weight: 500;
-  }
-  .detail-head .detail-back svg { width: 22px; height: 22px; stroke-width: 2.4; }
-  .detail-head .detail-back::after { content: attr(data-label); }
-  .detail-head .detail-back:active { opacity: 0.5; }
+  .detail-head .detail-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
 }
 
 /* ==================================================================
@@ -1670,23 +1677,19 @@
     width: 58px;
     height: 58px;
     margin: 0;
-    border: 1px solid rgba(255, 255, 255, 0.55);
-    background: rgba(255, 255, 255, 0.42);
-    -webkit-backdrop-filter: blur(18px) saturate(1.8);
-    backdrop-filter: blur(18px) saturate(1.8);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.7),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.15),
-      0 10px 28px -8px rgba(16, 24, 48, 0.35),
-      0 2px 6px rgba(16, 24, 48, 0.08);
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
     color: var(--ink);
   }
-  .app.is-tabless .screen-head .btn:has(> svg.lucide-plus) svg { width: 24px; height: 24px; stroke-width: 2.4; }
+  .app.is-tabless .screen-head .btn:has(> svg.lucide-plus) svg { width: 24px; height: 24px; stroke-width: var(--glass-icon-stroke); }
   .app.is-tabless .screen-head .btn:has(> svg.lucide-plus):active { transform: scale(0.92); }
   :root:not([data-theme='light']) .app.is-tabless .screen-head .btn:has(> svg.lucide-plus) {
-    border-color: rgba(255, 255, 255, 0.14);
-    background: rgba(40, 44, 60, 0.45);
-    color: #fff;
+    border-color: var(--glass-border);
+    background: var(--glass-bg);
+    color: var(--glass-ink);
   }
 }
 
@@ -1863,18 +1866,15 @@
     margin: 0;
     padding: 4px;
     border-radius: 99px;
-    border: 1px solid rgba(255, 255, 255, 0.55);
-    background: rgba(255, 255, 255, 0.42);
-    -webkit-backdrop-filter: blur(18px) saturate(1.8);
-    backdrop-filter: blur(18px) saturate(1.8);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.7),
-      0 10px 28px -8px rgba(16, 24, 48, 0.35),
-      0 2px 6px rgba(16, 24, 48, 0.08);
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
   }
   :root:not([data-theme='light']) .debt-screen .screen-head > .debt-adds {
-    border-color: rgba(255, 255, 255, 0.14);
-    background: rgba(40, 44, 60, 0.45);
+    border-color: var(--glass-border);
+    background: var(--glass-bg);
   }
   .debt-screen .screen-head > .debt-adds .btn {
     height: 44px;
@@ -1882,10 +1882,10 @@
     background: none;
     border: 0;
     box-shadow: none;
-    color: var(--ink);
+    color: var(--glass-ink);
     font-size: 15px;
   }
-  .debt-screen .screen-head > .debt-adds .btn svg { width: 17px; height: 17px; }
+  .debt-screen .screen-head > .debt-adds .btn svg { width: 17px; height: 17px; stroke-width: var(--glass-icon-stroke); }
 }
 
 /* Folders' year headings on the phone: a band across the whole width, the
@@ -2079,36 +2079,6 @@
   .pace-delta.is-bad { color: var(--red); background: var(--red-soft); }
   .pace-delta.is-good { color: var(--green); background: var(--green-soft); }
   .pace-amount { display: block; margin-top: 4px; font-size: 34px; color: var(--ink); }
-  .pace-bar {
-    position: relative;
-    height: 10px;
-    margin: 16px 0 10px;
-    border-radius: 99px;
-    background: var(--surface-inset);
-  }
-  .pace-fill {
-    position: absolute;
-    inset: 0 auto 0 0;
-    border-radius: 99px;
-    background: var(--blue);
-  }
-  .pace-fill.is-over { background: var(--red); }
-  .pace-fill.is-projected {
-    background: repeating-linear-gradient(-45deg,
-      color-mix(in srgb, var(--blue) 30%, transparent) 0 4px,
-      color-mix(in srgb, var(--blue) 14%, transparent) 4px 8px);
-  }
-  .pace-mark {
-    position: absolute;
-    top: -4px;
-    bottom: -4px;
-    width: 2px;
-    margin-left: -1px;
-    border-radius: 2px;
-    background: var(--ink);
-  }
-  .pace-note { margin: 0; font-size: 13.5px; color: var(--ink-3); }
-  .pace-note strong { color: var(--ink); font-weight: 600; }
   .pace-stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2233,43 +2203,19 @@
   .card.ledger { overflow: clip; }
 }
 
-/* A split's strip and its parts, sized for a thumb: the strip was an 11px
-   line with no room above it, hard to land on. */
+/* A split's parts, sized for a thumb. */
 @media (max-width: 760px) {
-  .tx-bill:has(.tx-bill-strip) .tx-row { padding-bottom: 2px; }
-  .tx-bill-strip {
-    min-height: 44px;
-    gap: 10px;
-    padding-top: 8px;
-    padding-bottom: 12px;
-    font-size: 13px;
-  }
-  .tx-bill-strip > span:first-of-type {
-    width: 22px;
-    height: 22px;
-    flex: none;
-    border-radius: 99px;
-    background: var(--surface-inset);
-  }
-  .tx-bill-strip:active { background: var(--surface-inset); }
-  .tx-bill-parts { gap: 14px; }
-  .tx-bill-part i { width: 7px; height: 7px; }
+  .tx-bill:has(.tx-parts) .tx-row { padding-bottom: 2px; }
   .tx-parts-inner { gap: 0; padding-top: 4px; padding-bottom: 10px; }
   .tx-part { gap: 12px; padding: 10px 0; min-height: 44px; }
   .tx-part + .tx-part { border-top: 1px solid var(--line-soft); }
-  .tx-part-dot, .tx-part-mark { width: 26px; height: 26px; }
   .tx-part-name, .tx-part-amount { font-size: 14px; }
-  .tx-part-note { font-size: 13px; }
+  .tx-part-sub, .tx-part-note { font-size: 12px; }
 }
 @media (max-width: 760px) {
-  /* The strip continues the row, so no rule between them (the swipe rows'
+  /* The parts continue the row, so no rule between them (the swipe rows'
      own rule-restoring selector outranked the base one). */
-  .swipe-row .tx-bill:has(.tx-bill-strip) .tx-row::after { display: none; }
-  /* Names whole, wrapping if they must; the amounts wait inside. */
-  .tx-bill-strip { flex-wrap: wrap; row-gap: 6px; }
-  .tx-bill-parts { flex-wrap: wrap; row-gap: 4px; overflow: visible; }
-  .tx-bill-part { overflow: visible; }
-  .tx-bill-part em, .tx-bill-owed em { display: none; }
+  .swipe-row .tx-bill:has(.tx-parts) .tx-row::after { display: none; }
 }
 
 /* The ledger on the phone: no times (the day head says when), the figure
@@ -2282,15 +2228,7 @@
   .ledger-days .tx-row > .tx-avatar { align-self: start; margin-top: 0; }
   .ledger-days .tx-row > .tx-main { align-self: start; margin-top: -2px; }
   .ledger-days .tx-row > .tx-right { align-self: start; }
-  .ledger-days .tx-bill:has(.tx-bill-strip) .tx-row { padding-bottom: 0; }
-  .ledger-days .tx-bill-strip {
-    min-height: 0;
-    row-gap: 2px;
-    padding-top: 6px;
-    padding-bottom: 10px;
-  }
-  .ledger-days .tx-bill-strip > span:first-of-type { width: 20px; height: 20px; }
-  .ledger-days .tx-bill-owed { font-size: 12.5px; }
+  .ledger-days .tx-bill:has(.tx-parts) .tx-row { padding-bottom: 0; }
 }
 @media (max-width: 760px) {
   /* The investments card's tiles, under its figure and line. */
@@ -2440,4 +2378,1364 @@
     min-height: min(92dvh, calc(100dvh - var(--kb, 0px) - var(--safe-t) - 8px));
   }
   .sheet:has(div.sheet-head-action) .sheet-body { flex: 1; }
+}
+
+
+/* Spending: the category split bar sits under the figure, above the rule. */
+@media (max-width: 760px) {
+  .ov-screen .donut-card.has-pace .pace .spend-strip { margin: 14px 0 0; }
+}
+
+/* ==================================================================
+   Money, at one scale across the app.
+
+   Every figure is one of three things, and is set by what it is rather
+   than by which screen it is on: the headline of a page or card, a figure
+   in a tile or half-card, or an amount on a row. Three sizes, one weight.
+   The ₹ and the paise are set in em, so they follow the size they sit in.
+
+   Outside the media queries, so the Mac reads the same, and last in the
+   cascade under `:not(#_)`, so a screen's own older rule can't be the odd
+   one out. Captions, chips and labels under a figure are not money and
+   keep their own small sizes; so does the credit card's face, which is a
+   picture of a card.
+   ================================================================== */
+:root {
+  --num-weight: 600;
+  --num-size-hero: 34px;
+  --num-size-tile: 22px;
+  --num-size-row: 15px;
+}
+@media (max-width: 400px) {
+  :root { --num-size-hero: 30px; }
+}
+
+/* The headline: what a page or card is about, in one number. */
+html:not(#_) :is(
+  .hero-amount,
+  .pace-amount,
+  .folder-hero-total,
+  .cards-total,
+  .tax-total,
+  .portfolio-amount,
+  .wealth-figure .figure-value,
+  .diverge-head strong
+) {
+  font-size: var(--num-size-hero);
+  font-weight: var(--num-weight);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+/* A figure in a tile or half-card. */
+html:not(#_) :is(
+  .figure-value,
+  .stat-value,
+  .holding-total strong,
+  .hc-worth strong,
+  .tax-limit-body strong,
+  .folder-card-total,
+  .debt-side strong,
+  .fd-figure strong,
+  .pace-stats strong,
+  .pace-card strong,
+  .spend-strip strong
+):not(.wealth-figure .figure-value) {
+  font-size: var(--num-size-tile);
+  font-weight: var(--num-weight);
+  letter-spacing: -0.02em;
+}
+
+/* An amount on a row. */
+html:not(#_) :is(
+  .amount,
+  .account-right strong,
+  .plan-row-amount strong,
+  .plan-history-amount,
+  .import-row-amount,
+  .portfolio-group-worth,
+  .cycle-amount,
+  .fd-rows strong,
+  .debt-split-keys strong,
+  .wallet-text > span,
+  .cat-amount,
+  .owing-amount,
+  .merchant-total,
+  .breakdown-top strong,
+  .child-row strong,
+  .planned-preview-when strong
+) {
+  font-size: var(--num-size-row);
+  font-weight: var(--num-weight);
+}
+
+
+/* Ledger search: a button in the head until it is wanted. Lit while a
+   search is still filtering the list with the field put away. */
+.head-search { position: relative; display: inline-flex; }
+.head-search .icon-btn { transition: background var(--fast) var(--ease), color var(--fast) var(--ease); }
+html:not(#_) .head-search.is-on .icon-btn { background: var(--solid); color: var(--on-solid); }
+.phone-ledger-head .head-search .icon-btn { color: var(--solid); }
+/* On the phone the toolbar holds only the search field; with it put away
+   there is nothing to leave a gap for. */
+.tx-toolbar:empty { display: none; }
+
+/* ==================================================================
+   A split's parts, each laid out as a ledger record is — the glyph at the
+   avatar's size, the name, its shelf and its note at the payee's sizes, the
+   figure on the row's right edge at the row's amount size — indented to the
+   bill's own words, so they read as what the bill was made of.
+   ================================================================== */
+/* Indented to the bill's own words, so the parts read as its contents;
+   inside that, each one is laid out as a record is. */
+html:not(#_) .tx-parts-inner {
+  gap: 0;
+  padding: 0 22px 4px var(--ledger-indent, 62px);
+}
+html:not(#_) .tx-part {
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 0;
+  padding: 10px 0;
+  border-top: 0;
+}
+/* A person in the split has no glyph; their initials take the parts' icon
+   size so the column still lines up. */
+html:not(#_) .tx-part-mark { width: 28px; height: 28px; border-radius: 99px; font-size: 11px; }
+html:not(#_) .tx-part-main { gap: 1px; padding-top: 0; }
+/* A step under the record's own type throughout: these are its contents. */
+html:not(#_) .tx-part-name { font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; }
+html:not(#_) .tx-part-sub { font-size: 11px; font-weight: 500; color: var(--ink-3); }
+html:not(#_) .tx-part-note { font-size: 11px; }
+html:not(#_) .tx-part-amount {
+  padding-left: 12px;
+  font-size: calc(var(--num-size-row) - 2px);
+  font-weight: var(--num-weight);
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  html:not(#_) .tx-parts-inner { padding-right: 14px; }
+  html:not(#_) .tx-part-name { font-size: 13px; }
+  html:not(#_) :is(.tx-part-sub, .tx-part-note) { font-size: 11.5px; }
+  /* The words sit against the top of the glyph, as a ledger row's do. */
+  html:not(#_) .ledger-days .tx-part-main { margin-top: -3px; }
+}
+
+
+/* Between a split bill's own line (title and account) and its parts: a
+   short rule, indented to the bill's words, so the parts read as its
+   contents rather than as more rows. */
+html:not(#_) .tx-parts-inner { position: relative; padding-top: 6px; padding-bottom: 8px; }
+html:not(#_) .tx-parts-inner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--ledger-indent, 62px);
+  right: 22px;
+  height: 1px;
+  background: var(--line-soft);
+}
+@media (max-width: 760px) {
+  html:not(#_) .tx-parts-inner::before { right: 14px; }
+}
+/* Room above the rule; the first part's own padding is the room below. */
+html:not(#_) .tx-bill:has(.tx-parts) .tx-row { padding-bottom: 12px; }
+
+/* An account's bank or platform mark, drawn the same way for every one: a
+   white rounded rectangle with a hairline round it, so the edge shows on any
+   ground, and the bare mark centred in it with an equal margin. The tile keeps
+   the radius and size it has everywhere else; only its fill changes. */
+html:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-avatar).has-logo {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(32, 41, 76, 0.14);
+}
+.account-logo {
+  display: block;
+  width: 68%;
+  height: 68%;
+  object-fit: contain;
+}
+
+/* Accounts, on the ledger's board (see `Accounts`): the rows and heads are the
+   ledger's own; these are only what an account says that a posting doesn't. */
+.accounts-head { align-items: center; flex-wrap: nowrap; }
+.accounts-ledger .amount.is-negative { color: var(--red); }
+.accounts-ledger .tx-time.is-high { color: var(--amber); }
+/* Archived accounts are still yours to open, just out of the way. */
+.accounts-ledger .day-group.is-archived .tx-row { opacity: 0.55; }
+.accounts-ledger .day-group.is-archived .day-head .day-net { color: var(--ink-3); }
+
+
+/* A page title with a back button before it on the same line (`GlassBack`). */
+.head-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.head-title h1 { min-width: 0; }
+/* On the Mac the back button is the small square every page one level in
+   always had. */
+.glass-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--r-md);
+  color: var(--ink-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.glass-back:hover { background: var(--surface-inset); color: var(--ink); }
+@media (max-width: 760px) {
+  /* The back button: the same glass circle as a page's floating + (see "A page
+     with no tab bar: its + floats"), at the head's size. */
+  .glass-back {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-block: -4px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
+    color: var(--ink);
+  }
+  .glass-back:active { transform: scale(0.92); }
+  :root:not([data-theme='light']) .glass-back {
+    border-color: var(--glass-border);
+    background: var(--glass-bg);
+    color: var(--glass-ink);
+  }
+}
+
+/* The chevron as a block, not a glyph on a text line: inline, it sat on the
+   line's baseline and rode low and off the circle's centre. */
+.glass-back { line-height: 0; font-size: 0; }
+.glass-back svg { display: block; flex: none; }
+/* A left chevron reads a touch right of its box (two arm ends against one
+   tip), so it is drawn a pixel left of true centre, as iOS draws its own. */
+.glass-back svg { transform: translateX(-1px); }
+/* The floating + the same way: a block, centred, no text line under it. */
+@media (max-width: 760px) {
+  .app.is-tabless .screen-head .btn:has(> svg.lucide-plus) {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    line-height: 0;
+  }
+  .app.is-tabless .screen-head .btn:has(> svg.lucide-plus) svg { display: block; }
+}
+
+/* What scrolls up under the status bar fades into the page's own ground
+   there, so the clock stays legible over a busy page: a short soft band of
+   the background, clear below. No blur, no tint of its own. */
+@media (max-width: 760px) {
+  .app.is-phone .main::after {
+    content: '';
+    position: absolute;
+    z-index: 4;
+    inset: 0 0 auto 0;
+    height: calc(var(--safe-t) + 10px);
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      var(--bg) 0%,
+      color-mix(in srgb, var(--bg) 85%, transparent) 55%,
+      transparent 100%
+    );
+  }
+}
+
+/* Native form controls (a checkbox, a radio, a range) take the app's accent
+   rather than the platform's blue. */
+:root { accent-color: var(--solid); }
+
+
+/* ==================================================================
+   Header actions as iOS 26 toolbar glass: buttons that belong together
+   share one capsule (`.glass-group`), one that stands alone has its own
+   circle (`.glass-single`). The same material as the back button and the
+   floating +.
+   ================================================================== */
+@media (max-width: 760px) {
+  .glass-group,
+  .glass-single {
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
+  }
+  .glass-group { gap: 0; padding: 0 2px; }
+  .glass-single { width: 44px; justify-content: center; }
+  :root:not([data-theme='light']) :is(.glass-group, .glass-single) {
+    border-color: var(--glass-border);
+    background: var(--glass-bg);
+  }
+  html:not(#_) :is(.glass-group, .glass-single) .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    line-height: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--glass-ink);
+  }
+  :root:not([data-theme='light']) :is(.glass-group, .glass-single) .icon-btn { color: var(--glass-ink); }
+  :is(.glass-group, .glass-single) .icon-btn svg { display: block; width: 20px; height: 20px; stroke-width: var(--glass-icon-stroke); }
+  /* On: a filled disc inside the glass, the app's accent. */
+  html:not(#_) :is(.glass-group, .glass-single) .is-on .icon-btn,
+  html:not(#_) .glass-single.is-on .icon-btn {
+    background: var(--solid);
+    color: var(--on-solid);
+  }
+  /* The filter count sits on the capsule's edge, not inside a button. */
+  .glass-group .head-filter-count { top: -2px; right: -2px; }
+  .phone-head-tools:has(.glass-group) { gap: 8px; }
+}
+
+
+/* The ledger's head — the title with its buttons, and the range under it —
+   pinned below the status bar while the days scroll under it. Its ground is
+   the page's own, carried up over the status bar band and softened into the
+   list at its foot, as the status bar's fade is; no blur, no tint. Each
+   day's head sticks just below it (`--ledger-head-h`, set by the page). */
+@media (max-width: 760px) {
+  .screen-head.phone-ledger-head {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    /* As much room under the range row as there is between the title and
+       it (the head's 6px gap): the screen's own 14px gap is taken back. */
+    margin: -8px -16px -14px;
+    padding: 8px 16px 6px;
+    background: var(--bg);
+  }
+  .screen-head.phone-ledger-head::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 100% 0;
+    height: calc(var(--safe-t) + 14px);
+    background: var(--bg);
+    pointer-events: none;
+  }
+  .screen-head.phone-ledger-head::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto 0;
+    height: 8px;
+    background: linear-gradient(to bottom, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent));
+    pointer-events: none;
+  }
+  .screen:has(> .phone-ledger-head) .day-head { top: calc(var(--ledger-head-h, 0px) - 2px); }
+}
+@media (max-width: 400px) {
+  .screen-head.phone-ledger-head { margin-inline: -13px; padding-inline: 13px; }
+}
+
+/* The ledger's range row: search a square at its start, filters a square at
+   its end, both the height of the month bar and drawn as it is. Lit (a
+   search in force, a filter set) they fill with the accent. */
+@media (max-width: 760px) {
+  .ledger-range > :is(.head-search, .head-filter) { position: relative; display: flex; flex: none; align-self: center; }
+  html:not(#_) .ledger-range > :is(.head-search, .head-filter) .icon-btn {
+    width: auto;
+    height: auto;
+    /* A square exactly the bar's height (its 38px), and the bar's corner. */
+    width: 38px;
+    min-width: 0;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    box-shadow: var(--shadow-sm);
+    color: var(--ink);
+  }
+  html:not(#_) .ledger-range > :is(.head-search, .head-filter).is-on .icon-btn {
+    background: var(--solid);
+    border-color: var(--solid);
+    color: var(--on-solid);
+  }
+  .ledger-range > .head-filter .head-filter-count { top: -5px; right: -5px; box-shadow: 0 0 0 2px var(--bg); }
+}
+
+/* The Investments tab on the phone (`Portfolio`): the Dashboard's and the
+   Ledger's grammar. A headline number with its return as a quiet coloured
+   line, the window's move above the chart, what it is made of as one thin
+   bar with a small key, and the sleeves as ledger rows. */
+@media (max-width: 760px) {
+  .is-phone-portfolio { gap: 12px; }
+  .is-phone-portfolio .portfolio-hero { gap: 2px; padding: 18px 18px 14px; }
+  .is-phone-portfolio .portfolio-label {
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink-3);
+  }
+  .is-phone-portfolio .portfolio-amount { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .portfolio-return,
+  .portfolio-moved {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .portfolio-return > span,
+  .portfolio-moved > span { font-weight: 600; }
+  .is-phone-portfolio .portfolio-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 16px -4px 12px;
+  }
+  .portfolio-moved { padding-inline: 4px; }
+  .is-phone-portfolio .portfolio-hero .segmented { width: 100%; }
+  .is-phone-portfolio .portfolio-hero .segmented > * { flex: 1; }
+
+  .portfolio-mix { display: grid; gap: 12px; padding: 16px 18px; }
+  .portfolio-mix-bar { display: flex; gap: 3px; height: 8px; border-radius: 99px; overflow: hidden; }
+  .portfolio-mix-bar i { flex-basis: 0; min-width: 4px; }
+  .portfolio-mix-keys { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .portfolio-mix-keys > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  .portfolio-mix-keys i { width: 8px; height: 8px; border-radius: 99px; flex: none; }
+  .portfolio-mix-keys strong {
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .portfolio-rows .tx-right .tx-time.is-up { color: var(--green); }
+  .portfolio-rows .tx-right .tx-time.is-down { color: var(--red); }
+}
+
+/* Investments on the phone, second pass: the Dashboard's net-worth card as
+   the hero, and one polished card per sleeve with its year drawn small. */
+@media (max-width: 760px) {
+  .is-phone-portfolio { gap: 12px; }
+  .portfolio-wealth .hero-chart { margin-top: 14px; }
+  .portfolio-hero-line {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--ink-on-dark) 62%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+  .portfolio-hero-line + .portfolio-hero-line { margin-top: 2px; }
+  .portfolio-hero-line b { font-weight: 600; }
+  .portfolio-hero-line b.is-up { color: var(--green-bright); }
+  .portfolio-hero-line b.is-down { color: #ff8a80; }
+
+  .pf-cards { display: flex; flex-direction: column; gap: 10px; }
+  .pf-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    padding: 14px 16px 16px;
+    text-align: left;
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-2xl);
+    box-shadow: var(--shadow-xs);
+    color: inherit;
+  }
+  .pf-card:active { transform: scale(0.985); }
+  .pf-card-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .pf-card-head .tx-main { flex: 1; min-width: 0; }
+  .pf-card-chevron { flex: none; color: var(--ink-4); }
+  .pf-card-body { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .pf-card-figures { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  html:not(#_) .pf-card-figures strong {
+    font-size: var(--num-size-tile);
+    font-weight: var(--num-weight);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .pf-card-figures > span {
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pf-card-figures .is-up { color: var(--green); }
+  .pf-card-figures .is-down { color: var(--red); }
+  .pf-card-figures .is-quiet { color: var(--ink-3); font-weight: 500; }
+  .pf-card-chart { flex: none; display: block; width: 120px; height: 44px; }
+}
+
+/* Investments, third pass: the window as the Ledger's range bar under the
+   title, the hero down to its figure and line, and the figures behind it as
+   three tiles. */
+@media (max-width: 760px) {
+  .pf-range { margin-top: -6px; }
+  /* The app's one segmented control, as on the Dashboard, only across the
+     width. */
+  .pf-range .segmented { display: flex; width: 100%; }
+  .pf-range .segmented > * { flex: 1; }
+  .portfolio-wealth .hero-chart { margin-top: 22px; }
+
+  .pf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .pf-stat { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 14px; }
+  .pf-stat-label { font-size: 12.5px; font-weight: 500; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:not(#_) .pf-stat strong {
+    font-size: var(--num-size-tile);
+    font-weight: var(--num-weight);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  html:not(#_) .pf-stat strong.is-up { color: var(--green); }
+  html:not(#_) .pf-stat strong.is-down { color: var(--red); }
+  .pf-stat small { font-size: 12px; font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+}
+
+/* Cards on the phone: headed as Investments is, the window as the Ledger's
+   range bar under the title, the Dashboard's navy card for what is owed,
+   the four totals as tiles two by two, and the year as a card of its own. */
+@media (max-width: 760px) {
+  .is-phone-cards { gap: 12px; }
+  .cards-range { margin-top: -6px; }
+  .cards-range .month-nav { display: flex; width: 100%; }
+  .cards-range .month-label { flex: 1; min-width: 0; }
+
+  .cards-hero { gap: 0; }
+  .cards-hero-line {
+    display: block;
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--ink-on-dark) 62%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+  .cards-hero-line b { font-weight: 600; color: var(--ink-on-dark); }
+  .cards-hero-line b.is-high { color: #ffb74d; }
+  .cards-hero-bar {
+    display: flex;
+    gap: 3px;
+    height: 8px;
+    margin-top: 16px;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .cards-hero-bar i { flex-basis: 0; min-width: 4px; }
+  .cards-hero-bar i.is-free { background: color-mix(in srgb, var(--ink-on-dark) 16%, transparent); }
+
+  .pf-stats.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:not(#_) .pf-stat strong.is-warn { color: var(--amber); }
+  .pf-stat small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pf-stat small.is-warn { color: var(--amber); }
+  .pf-stat small.is-down { color: var(--red); }
+
+  .cards-year { padding: 16px 16px 12px; }
+}
+
+/* A card's own page on the phone (`CardPage`), cleaned up: the window as the
+   Ledger's range bar across the width with the shared switch under it, the
+   card picture standing on its own, what was spent and the limit as a card,
+   the figures as mini tiles two by two, and the chart as a card of its own.
+   Nothing boxed inside a box. */
+@media (max-width: 760px) {
+  .detail-head .card-range-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+  }
+  .card-range-bar .card-range-nav { display: flex; width: 100%; height: 38px; padding: 3px; }
+  html:not(#_) .card-range-bar .card-range-nav .month-label {
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .card-range-bar .segmented { display: flex; width: 100%; }
+  .card-range-bar .segmented > * { flex: 1; }
+
+  html:not(#_) .card-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  html:not(#_) .card-detail-hero { display: flex; flex-direction: column; gap: 12px; padding: 0; }
+  .card-detail-standing {
+    align-self: stretch;
+    padding: 16px 18px;
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-2xl);
+    box-shadow: var(--shadow-xs);
+  }
+  html:not(#_) .card-detail-standing .cards-total {
+    font-size: var(--num-size-hero);
+    font-weight: var(--num-weight);
+  }
+  /* The bill is its own tile below; the track keeps only the cycle. */
+  .card-detail-standing .cycle-track-bill { display: none; }
+  .card-detail-standing .cycle-track { margin-top: 14px; }
+
+  /* The limit: a thin rule, its share and the limit under it. */
+  html:not(#_) .card-detail-standing .limit-bar {
+    display: flex;
+    align-items: flex-end;
+    max-width: none;
+    height: auto;
+    margin-top: 12px;
+    padding: 14px 0 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .card-detail-standing .limit-bar::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--surface-inset);
+  }
+  html:not(#_) .card-detail-standing .limit-bar-fill {
+    inset: 0 auto auto 0;
+    height: 6px;
+    z-index: 1;
+    border: 0;
+    border-radius: 99px;
+    background: var(--tone);
+  }
+  .card-detail-standing .limit-bar-read,
+  .card-detail-standing .limit-bar-cap { font-size: 12.5px; }
+
+  /* The figures as tiles. */
+  html:not(#_) .card-detail .figure-row {
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    border: 0;
+  }
+  html:not(#_) .card-detail .figure {
+    gap: 3px;
+    padding: 12px 14px;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-2xl);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+  }
+  .card-detail .figure:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  html:not(#_) .card-detail .figure-label {
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  html:not(#_) .card-detail .figure-value {
+    font-size: var(--num-size-tile);
+    font-weight: var(--num-weight);
+    letter-spacing: -0.02em;
+  }
+  html:not(#_) .card-detail .figure-hint { font-size: 12px; }
+
+  html:not(#_) .card-detail-chart {
+    padding: 16px 16px 10px;
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-2xl);
+    box-shadow: var(--shadow-xs);
+  }
+  .card-detail-chart .section-head { align-items: baseline; }
+}
+@media (max-width: 760px) {
+  .card-detail-standing::before {
+    content: 'Spent';
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  .card-detail-chart .section-head,
+  .card-lists .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .card-detail-chart .section-head > :last-child,
+  .card-lists .section-head > :last-child { text-align: left; }
+}
+@media (max-width: 760px) {
+  /* A card's page keeps one range bar, the stepper; the switch of windows
+     under it goes, and its choices open from the date. */
+  html:not(#_) .detail-head .card-range-bar > .segmented { display: none; }
+  /* The windows are chosen from the date itself: a native picker under it. */
+  .card-range-nav .month-label { position: relative; gap: 4px; }
+  .card-range-select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    font-size: 16px;
+  }
+  .card-range-caret { display: inline-flex; color: var(--ink-3); }
+}
+
+/* Cards and a card's page: the window sits at the head's right, on the
+   title's line, compact — as the Dashboard's switch does. */
+@media (max-width: 760px) {
+  html:not(#_) .cards-head {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .cards-head .month-nav { flex: none; height: 36px; padding: 2px; }
+  html:not(#_) .cards-head .month-label { min-width: 0; height: 30px; padding: 0 6px; font-size: 13px; }
+
+  html:not(#_) .cards-screen .detail-head {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .cards-screen .detail-head .detail-id { flex: 1; min-width: 0; }
+  html:not(#_) .cards-screen .detail-head .card-range-bar {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    flex: none;
+    gap: 2px;
+  }
+  html:not(#_) .cards-screen .detail-head .card-range-bar .card-range-nav {
+    width: auto;
+    height: 36px;
+    padding: 2px;
+  }
+  html:not(#_) .cards-screen .detail-head .card-range-bar .card-range-nav .month-label {
+    flex: none;
+    min-width: 0;
+    height: 30px;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  /* The pencil follows the window on the same line rather than floating
+     over it. */
+  html:not(#_) .cards-screen .detail-head .card-range-bar > .btn { position: static; }
+}
+@media (max-width: 760px) {
+  /* The card and what was spent on it are one block: the picture on top,
+     the spent figure, the limit and the cycle attached under it in the same
+     container. */
+  html:not(#_) .card-detail-hero {
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-2xl);
+    box-shadow: var(--shadow-xs);
+    overflow: hidden;
+  }
+  html:not(#_) .card-detail-hero .card-plastic { box-shadow: none; border-radius: 0; }
+  html:not(#_) .card-detail-hero .card-detail-standing {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 16px 18px 18px;
+  }
+}
+
+/* A card's page on the phone opens on the card as the Cards list draws it
+   (`.card-face`), full width, with the cycle it is in on the card too. */
+@media (max-width: 760px) {
+  html:not(#_) .cd-face {
+    flex: none;
+    min-width: 0;
+    width: 100%;
+    padding: 16px 18px 16px;
+    box-shadow: var(--shadow-md);
+  }
+  .cd-face .cycle-track { margin-top: 12px; }
+  .cd-face .cycle-track-bill { display: none; }
+  html:not(#_) .cd-face .cycle-track-line { background: rgba(255, 255, 255, 0.26); }
+  html:not(#_) .cd-face .cycle-track-fill { background: rgba(255, 255, 255, 0.6); }
+  html:not(#_) .cd-face .cycle-track-now { background: #fff; border-color: color-mix(in srgb, var(--tint) 80%, #000); }
+  html:not(#_) .cd-face .cycle-track-due { background: #fff; }
+  html:not(#_) .cd-face .cycle-track-ends { color: rgba(255, 255, 255, 0.92); }
+  html:not(#_) .cd-face .cycle-track-ends small { color: rgba(255, 255, 255, 0.68); }
+}
+
+/* Investments' window: a dropdown at the head's right, drawn as the month
+   bar is (white pill, rim, soft shadow), the native picker under it. */
+@media (max-width: 760px) {
+  .pf-range-pick {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 36px;
+    padding: 0 12px 0 14px;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-xs);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .pf-range-pick svg { color: var(--ink-3); }
+  .pf-range-pick select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    font-size: 16px;
+  }
+}
+
+/* Investments' figures as one strip: three columns divided by hairlines,
+   each a quiet label, the figure, and its share as a tinted pill. */
+@media (max-width: 760px) {
+  .pf-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 0; }
+  .pf-strip-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+    padding: 0 14px 0 16px;
+  }
+  .pf-strip-cell + .pf-strip-cell { border-left: 1px solid var(--line-soft); }
+  .pf-strip-label { font-size: 12.5px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+  html:not(#_) .pf-strip-cell strong {
+    font-size: 20px;
+    font-weight: var(--num-weight);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  html:not(#_) .pf-strip-cell strong.is-up { color: var(--green); }
+  html:not(#_) .pf-strip-cell strong.is-down { color: var(--red); }
+  .pf-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pf-pill.is-up { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+  .pf-pill.is-down { color: var(--red); background: color-mix(in srgb, var(--red) 13%, transparent); }
+  .pf-pill.is-flat { color: var(--ink-3); background: var(--surface-inset); }
+}
+
+/* Investments' three figures (`pf-tiles`): one row of equal-height cards,
+   each a glyph in a tinted chip, a quiet label, the figure at tile size, and
+   a line of meaning; the window's card carries its own line along its foot. */
+@media (max-width: 760px) {
+  .pf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+  .pf-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-width: 0;
+    padding: 12px 12px 12px 13px;
+    overflow: hidden;
+  }
+  .pf-tile.has-line { padding-bottom: 34px; }
+  .pf-chip {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin-bottom: 6px;
+    border-radius: 99px;
+  }
+  .pf-chip.is-navy { color: var(--solid); background: color-mix(in srgb, var(--solid) 16%, transparent); }
+  .pf-chip.is-up { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+  .pf-chip.is-down { color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
+  .pf-chip.is-flat { color: var(--ink-3); background: var(--surface-inset); }
+  .pf-tile-label { font-size: 12px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+  html:not(#_) .pf-tile strong {
+    font-size: var(--num-size-tile);
+    font-weight: var(--num-weight);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  html:not(#_) .pf-tile strong.is-up { color: var(--green); }
+  html:not(#_) .pf-tile strong.is-down { color: var(--red); }
+  .pf-tile-note { margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+  .pf-tile .pf-pill { margin-top: 2px; }
+  .pf-tile-line { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; opacity: 0.9; }
+}
+@media (max-width: 760px) {
+  .pf-strip.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-strip.is-two .pf-strip-cell { padding: 0 18px; }
+  html:not(#_) .pf-strip.is-two .pf-strip-cell strong { font-size: var(--num-size-tile); }
+}
+@media (max-width: 760px) {
+  /* Invested and Return: quiet notes, dots that key the bar, and the bar
+     across the foot of the card in the Allocation bar's style. */
+  .pf-strip.is-two { row-gap: 14px; padding: 14px 0 16px; }
+  .pf-strip-label { display: inline-flex; align-items: center; gap: 6px; }
+  .pf-dot { width: 8px; height: 8px; border-radius: 99px; flex: none; }
+  .pf-dot.is-in, .pf-split i.is-in { background: var(--solid); }
+  .pf-dot.is-up, .pf-split i.is-up { background: var(--green); }
+  .pf-dot.is-down, .pf-split i.is-down { background: var(--red); }
+  .pf-strip-note { font-size: 12.5px; font-weight: 500; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pf-strip-note.is-up { color: var(--green); font-weight: 600; }
+  .pf-strip-note.is-down { color: var(--red); font-weight: 600; }
+  .pf-split {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 3px;
+    height: 8px;
+    margin: 0 18px;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .pf-split i { flex-basis: 0; min-width: 4px; }
+}
+@media (max-width: 760px) {
+  /* The allocation card headed as the Dashboard's cards are: a bar of its
+     own, ruled off edge to edge, the total at its right. */
+  html:not(#_) .portfolio-mix { padding: 16px; gap: 12px; }
+  .portfolio-mix .card-head {
+    align-items: center;
+    margin: -3px -16px 2px;
+    padding: 0 16px 11px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .portfolio-mix-total {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+}
+@media (max-width: 760px) {
+  /* Invested vs return: the bar is the card. */
+  html:not(#_) .pf-gain { display: grid; gap: 14px; padding: 16px; }
+  .pf-gain .card-head {
+    align-items: center;
+    margin: -3px -16px 0;
+    padding: 0 16px 11px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .pf-gain-bar {
+    display: flex;
+    gap: 3px;
+    height: 14px;
+    margin-top: 2px;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .pf-gain-bar i { flex-basis: 0; min-width: 6px; }
+  .pf-gain-bar i.is-in { background: var(--solid); }
+  .pf-gain-bar i.is-up { background: var(--green); }
+  .pf-gain-bar i.is-down { background: var(--red); }
+  .pf-gain-keys { display: flex; justify-content: space-between; gap: 16px; }
+  .pf-gain-keys > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .pf-gain-keys > span.is-right { align-items: flex-end; text-align: right; }
+  .pf-gain-keys small {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  html:not(#_) .pf-gain-keys strong {
+    font-size: var(--num-size-tile);
+    font-weight: var(--num-weight);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  html:not(#_) .pf-gain-keys strong.is-up { color: var(--green); }
+  html:not(#_) .pf-gain-keys strong.is-down { color: var(--red); }
+}
+@media (max-width: 760px) {
+  .pf-gain-bar i.is-up, .pf-gain-bar i.is-down { min-width: 12px; }
+  .pf-gain-keys em {
+    font-style: normal;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pf-gain-keys em.is-up { color: var(--green); font-weight: 600; }
+  .pf-gain-keys em.is-down { color: var(--red); font-weight: 600; }
+}
+
+/* A sleeve's page on the phone (Mutual funds, Gold, Deposits), read as
+   Investments is: the navy value card, the split card, and each holding as
+   the Investments list draws a sleeve — a white glyph tile, the name and
+   what is held, the value at tile size with its move under it and its line
+   to the right. The figures and footnotes live on the holding's own page. */
+@media (max-width: 760px) {
+  .screen-head .head-actions:has(> .pf-range-pick) { display: flex; align-items: center; gap: 6px; }
+
+  html:not(#_) .pf-gold { display: grid; gap: 14px; padding: 16px; }
+  .pf-gold .card-head {
+    align-items: center;
+    margin: -3px -16px 0;
+    padding: 0 16px 11px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .pf-gold-row { display: flex; justify-content: space-between; gap: 16px; }
+  .pf-gold-row > * { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0; background: none; border: 0; text-align: left; color: inherit; }
+  .pf-gold-row > .is-right { align-items: flex-end; text-align: right; }
+  .pf-gold-row small { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
+  html:not(#_) .pf-gold-row strong {
+    font-size: var(--num-size-tile);
+    font-weight: var(--num-weight);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pf-gold-row em { font-style: normal; font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
+
+  html:not(#_) .holding-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 16px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-2xl);
+    box-shadow: var(--shadow-xs);
+  }
+  html:not(#_) .holding-card .hc-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  html:not(#_) .holding-card .holding-glyph {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid var(--line-soft);
+    color: var(--tint);
+  }
+  .holding-card .hc-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  html:not(#_) .holding-card .holding-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html:not(#_) .holding-card .holding-held { font-size: 13px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .holding-card .holding-chevron { flex: none; color: var(--ink-4); }
+  html:not(#_) .holding-card .hc-body {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .holding-card .hc-worth { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .holding-card .hc-worth small { display: none; }
+  html:not(#_) .holding-card .hc-worth strong {
+    font-size: var(--num-size-tile);
+    font-weight: var(--num-weight);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  html:not(#_) .holding-card .hc-move { font-size: 13px; font-weight: 600; }
+  html:not(#_) .holding-card .hc-move em { font-weight: 500; }
+  html:not(#_) .holding-card .hc-line { flex: none; width: 120px; }
+  .holding-card .hc-line-foot { display: none; }
+  .holding-card .hc-figures,
+  .holding-card .hc-foot { display: none; }
+}
+@media (max-width: 760px) {
+  html:not(#_) .holding-card .hc-body { flex-direction: row; align-items: flex-end; }
+  html:not(#_) .holding-card .hc-worth { align-items: flex-start; text-align: left; flex: 1; }
+  html:not(#_) .holding-card .hc-line { width: 120px; max-width: 120px; }
+  html:not(#_) .holding-card .hc-move { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  html:not(#_) .holding-card .hc-move em { display: none; }
+  html:not(#_) .holding-card .holding-chevron { opacity: 1; transform: none; }
+}
+@media (max-width: 760px) {
+  /* A sleeve's page already says what its holdings are: no glyph on each. */
+  html:not(#_) .holding-card .holding-glyph { display: none; }
+}
+@media (max-width: 760px) {
+  /* The Dashboard head sits 8px in from the cards edge (6px). */
+  .ov-screen .ov-head { margin-left: 6px; }
+}
+@media (max-width: 760px) {
+  /* The tabs' heads sit 8px in from the cards' edge, as the Dashboard's. */
+  .is-phone-portfolio > .cards-head,
+  .is-phone-cards > .cards-head { margin-left: 6px; }
+}
+
+/* A holding's own page on the phone (`HoldingDetail`): a short title with
+   the window and Edit at the head's right, the value card in the sleeve's
+   colour carrying the full name, the split card, the facts as ruled rows,
+   and its transactions. */
+@media (max-width: 760px) {
+  .hd-phone { gap: 12px; }
+  .hd-phone .detail-head .detail-id { padding-right: 132px; }
+  .hd-phone .detail-head .detail-id h1 { font-size: 26px; }
+  html:not(#_) .hd-phone .hero-label {
+    display: block;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: normal;
+    color: rgba(255, 255, 255, 0.82);
+    margin-bottom: 4px;
+  }
+
+  html:not(#_) .hd-facts { padding: 16px; }
+  .hd-facts .card-head {
+    align-items: center;
+    margin: -3px -16px 2px;
+    padding: 0 16px 11px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .hd-facts dl { margin: 0; }
+  .hd-facts dl > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .hd-facts dl > div:last-child { border-bottom: 0; padding-bottom: 0; }
+  .hd-facts dt { font-size: 14px; color: var(--ink-3); white-space: nowrap; }
+  .hd-facts dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .hd-facts dd.is-mono { font-family: var(--mono, ui-monospace, monospace); font-size: 13px; font-weight: 500; }
+}
+@media (max-width: 760px) {
+  .hd-phone .detail-lots > .card-pad:first-child { padding-bottom: 0; }
+  .hd-phone .detail-lots .card-head {
+    align-items: center;
+    margin: -3px -16px 0;
+    padding: 0 16px 11px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+}
+@media (max-width: 760px) {
+  html:not(#_) .hd-phone .hd-edit {
+    width: 100%;
+    height: 48px;
+    justify-content: center;
+    border-radius: var(--r-xl);
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    box-shadow: var(--shadow-xs);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .hd-phone .detail-head .detail-id { padding-right: 96px; }
+}
+@media (max-width: 760px) {
+  /* An iOS grouped-list action: navy on the card, clear of the floating +. */
+  html:not(#_) .hd-phone .hd-edit { color: var(--solid); margin-bottom: 76px; }
+}
+
+/* A holding's transactions in a card of their own: the Dashboard's ruled
+   head, the Ledger's rows, and each year's band running the card's whole
+   width, edge to edge, clipped by its corners. */
+@media (max-width: 760px) {
+  html:not(#_) .card.ledger.hd-ledger {
+    margin-inline: 0;
+    padding: 16px 0 0;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-2xl);
+    box-shadow: var(--shadow-xs);
+    background: var(--surface);
+    overflow: clip;
+  }
+  html:not(#_) .hd-ledger > .card-head {
+    align-items: center;
+    margin: -3px 0 0;
+    padding: 0 16px 11px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  html:not(#_) .hd-ledger .day-head {
+    position: static;
+    margin: 0;
+    padding: 9px 16px;
+    border-top: 1px solid var(--line-soft);
+    border-left: 0;
+    border-right: 0;
+  }
+  html:not(#_) .hd-ledger .day-group:first-child .day-head { border-top: 0; }
+  html:not(#_) .hd-ledger .tx-row { padding-inline: 16px; }
+}
+
+/* Dashboard cards end as they begin: the head sits 13px under the card's
+   top (16px padding less its -3px pull), so the foot is 13px too, and the
+   last row of a list gives up its own padding and rule. */
+@media (max-width: 760px) {
+  html:not(#_) .ov-screen .card.card-pad { padding-bottom: 13px; }
+  html:not(#_) .ov-screen .wallet-grid > :last-child { padding-bottom: 0; border-bottom: 0; }
+}
+@media (max-width: 760px) {
+  /* The Spending cards' lists end on their last row too. */
+  html:not(#_) .ov-screen :is(.merchant-list, .breakdown, .planned-list) > li:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+@media (max-width: 760px) {
+  /* What went in takes the sleeve's own colour on its pages. */
+  html:not(#_) .pf-gain .pf-gain-bar i.is-in,
+  html:not(#_) .pf-gain .pf-dot.is-in { background: var(--pf-in, var(--solid)); }
+}
+@media (max-width: 760px) {
+  /* The move under a card's value is a caption, not a figure: regular
+     weight, still in its colour. */
+  html:not(#_) .pf-card-figures > span,
+  html:not(#_) .holding-card .hc-move { font-weight: 500; }
+}
+@media (max-width: 760px) {
+  /* A sleeve's runs of holdings under the Ledger's section heads, across
+     the page's width; the head stays put rather than sticking. */
+  html:not(#_) .day-head.pf-section { position: static; margin: 6px -16px 0; }
+}
+@media (max-width: 400px) {
+  html:not(#_) .day-head.pf-section { margin-inline: -13px; }
+}
+
+/* A sleeve's holdings run the page's width under their section head, as the
+   Ledger's postings do: no card of their own, a hairline between each. */
+@media (max-width: 760px) {
+  html:not(#_) .holding-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0 -16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  html:not(#_) .holding-cards .holding-card {
+    border: 0;
+    border-bottom: 1px solid var(--line-soft);
+    border-radius: 0;
+    box-shadow: none;
+    padding: 14px 16px;
+  }
+  html:not(#_) .holding-cards .holding-card:last-child { border-bottom: 0; }
+  html:not(#_) .day-head.pf-section + .holding-cards { margin-top: -12px; }
+}
+@media (max-width: 400px) {
+  html:not(#_) .holding-cards { margin-inline: -13px; }
+  html:not(#_) .holding-cards .holding-card { padding-inline: 13px; }
+}
+@media (max-width: 760px) {
+  /* A piece of gold is one line: name and weight · fineness on the left,
+     its value at the right. The rate is the page's, not the row's. */
+  html:not(#_) .holding-card.is-gold .hc-body { display: none; }
+  .hc-inline-value { display: none; }
+  html:not(#_) .holding-card.is-gold .hc-inline-value {
+    display: block;
+    flex: none;
+    font-size: var(--num-size-row, 15px);
+    font-weight: var(--num-weight);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 761px) { .hc-inline-value { display: none; } }
+
+/* A page drawn as a layer over its list (`StackOverlay`): the whole screen,
+   its own scroll, the page's ground, the list under it. */
+@media (max-width: 760px) {
+  .stack-overlay {
+    position: fixed;
+    inset: 0;
+    /* Over the list's own floating + (40), under sheets. */
+    z-index: 45;
+    overflow: hidden;
+  }
+  .stack-overlay-inner {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    background: var(--bg);
+    padding-top: var(--safe-t);
+    box-shadow: -12px 0 32px -12px rgba(16, 24, 48, 0.25);
+  }
+  .stack-overlay-inner > .screen { padding-bottom: calc(var(--tabs-h, 0px) + 26px); }
+}
+@media (max-width: 760px) {
+  /* Glass buttons keep a compositing layer of their own, so WebKit has
+     their blurred backdrop ready when a page sliding over them leaves,
+     instead of repainting it some time later. */
+  .glass-back,
+  .app.is-tabless .screen-head .btn:has(> svg.lucide-plus) {
+    will-change: transform;
+    transform: translateZ(0);
+  }
+  .glass-back:active { transform: translateZ(0) scale(0.92); }
 }

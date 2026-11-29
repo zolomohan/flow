@@ -12,6 +12,7 @@ import {
 import { dayLabel, debtProgress, initials, isShareOfBill, money } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Debt, DebtAddition, DebtDirection, DebtPayment, Transaction } from '../lib/types';
+import { PageTitle } from '../components/GlassBack';
 
 /** Which side of the ledger you are looking at. What is done with is not a
  *  third place to look — it is folded under the side it happened on. */
@@ -146,7 +147,7 @@ export function Debts({
     <div className="screen debt-screen">
       <header className="screen-head">
         <div>
-          <h1>Debts</h1>
+          <PageTitle>Debts</PageTitle>
           {/* The two figures, in a line. They used to want a card apiece. */}
           <p>
             {open.length

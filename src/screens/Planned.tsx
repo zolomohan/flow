@@ -14,6 +14,7 @@ import { money, monthKey, shiftMonth, shortDayLabel } from '../lib/format';
 import { itemVariants, listVariants } from '../lib/motion';
 import type { Plan, PlanOccurrence, PlanPosting } from '../lib/types';
 import type { PlanDraft } from '../components/PlanSheet';
+import { PageTitle } from '../components/GlassBack';
 
 const tint = (plan: Plan) =>
   plan.categoryColor ?? (plan.kind === 'income' ? 'var(--green)' : 'var(--ink-3)');
@@ -75,7 +76,7 @@ export function Planned({
     <div className="screen">
       <header className="screen-head">
         <div>
-          <h1>Planned</h1>
+          <PageTitle>Planned</PageTitle>
           <p>
             {live.length
               ? `${live.length} running · ${money(committed)} a month committed · ${money(yearly)} a year`

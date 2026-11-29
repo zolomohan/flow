@@ -26,6 +26,7 @@ import type {
   Account, CashbackQuote, Category, Paise, Plan, Transaction, TransactionInput, TxKind,
   TxTemplate, TxTemplateInput,
 } from '../lib/types';
+import { accountLogo, accountTint } from './MerchantLogo';
 
 /**
  * Adding a sub-category from the sheet itself. Filing a bill is exactly when
@@ -906,7 +907,9 @@ export function TransactionSheet({
     label: a.name,
     hint: a.institution ?? undefined,
     icon: a.icon,
-    color: a.color,
+    logo: accountLogo(a) ?? undefined,
+    tile: true,
+    color: accountTint(a),
   }));
 
   const swap = () => {

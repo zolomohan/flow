@@ -217,6 +217,10 @@ export interface SelectOption {
   label: string;
   hint?: string;
   icon?: string;
+  /** A logo drawn in the swatch in place of `icon` — an account's bank. */
+  logo?: string;
+  /** Drawn as an account is: the white tile, the glyph in `color`. */
+  tile?: boolean;
   color?: string;
   group?: string;
   /** Renders one step in, as a child of the option above it. */
@@ -399,10 +403,12 @@ export function Select({
               onClick={() => { onChange(option.value); setOpen(false); }}
             >
               <span
-                className="swatch"
-                style={{ background: option.color ?? 'var(--ink-3)' }}
+                className={`swatch ${option.logo || option.tile ? 'has-logo' : ''}`}
+                style={option.logo || option.tile ? { color: option.color } : { background: option.color ?? 'var(--ink-3)' }}
               >
-                {option.icon && <Icon name={option.icon} size={12} strokeWidth={2.2} />}
+                {option.logo
+                  ? <img className="account-logo" src={option.logo} alt="" draggable={false} />
+                  : option.icon && <Icon name={option.icon} size={12} strokeWidth={2.2} />}
               </span>
               <span className="select-option-label">{option.label}</span>
               {(option.hint ?? (term ? option.under : null)) && (
@@ -427,10 +433,12 @@ export function Select({
         {selected ? (
           <span className="select-value">
             <span
-              className="swatch"
-              style={{ background: selected.color ?? 'var(--ink-3)' }}
+              className={`swatch ${selected.logo || selected.tile ? 'has-logo' : ''}`}
+              style={selected.logo || selected.tile ? { color: selected.color } : { background: selected.color ?? 'var(--ink-3)' }}
             >
-              {selected.icon && <Icon name={selected.icon} size={12} strokeWidth={2.2} />}
+              {selected.logo
+                ? <img className="account-logo" src={selected.logo} alt="" draggable={false} />
+                : selected.icon && <Icon name={selected.icon} size={12} strokeWidth={2.2} />}
             </span>
             {selected.label}
           </span>
@@ -534,8 +542,13 @@ export function OptionRail({
             className={`rail-chip ${option.value === value ? 'is-active' : ''}`}
             onClick={() => onChange(option.value)}
           >
-            <span className="swatch" style={{ background: option.color ?? 'var(--ink-3)' }}>
-              {option.icon && <Icon name={option.icon} size={12} strokeWidth={2.2} />}
+            <span
+              className={`swatch ${option.logo || option.tile ? 'has-logo' : ''}`}
+              style={option.logo || option.tile ? { color: option.color } : { background: option.color ?? 'var(--ink-3)' }}
+            >
+              {option.logo
+                ? <img className="account-logo" src={option.logo} alt="" draggable={false} />
+                : option.icon && <Icon name={option.icon} size={12} strokeWidth={2.2} />}
             </span>
             <span className="rail-chip-label">{option.label}</span>
           </button>

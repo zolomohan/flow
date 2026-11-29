@@ -12,6 +12,7 @@ import {
   DEDUCTION_TAGS, GIFT_LIMIT, INCOME_TAGS, PRESUMPTIVE, tagOf,
 } from '../lib/tax';
 import type { Category, TaxHead, TaxSlice, TaxYear, Transaction } from '../lib/types';
+import { PageTitle } from '../components/GlassBack';
 
 const FY_MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
 
@@ -294,7 +295,7 @@ export function Taxes({ onOpenTransaction }: { onOpenTransaction: (tx: Transacti
     <div className="screen tax-screen">
       <header className="screen-head">
         <div>
-          <h1>Taxes</h1>
+          <PageTitle>Taxes</PageTitle>
           <p>
             Every rupee that came in, sorted the way a return asks, and nothing about
             what it costs. flow will not guess a liability.

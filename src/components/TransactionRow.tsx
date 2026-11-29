@@ -1,14 +1,13 @@
-import { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Icon } from './Icon';
-import { MerchantLogo } from './MerchantLogo';
+import { AccountMark, MerchantLogo, accountTint } from './MerchantLogo';
+import { useStore } from '../lib/store';
 import { Amount } from './Money';
 import { MoreMenu, type MenuItem } from './ui';
-import { spring } from '../lib/motion';
 import {
   effectiveAmount, initials, isCashbackCredit as paysOut, money, shortDayLabel, timeLabel,
 } from '../lib/format';
-import type { Paise, Transaction, TransactionSplit } from '../lib/types';
+import type { Transaction } from '../lib/types';
 
 /** One posting. Transfers borrow the source account's colour; the rest use
  *  their category so the list scans by colour before it scans by text.
@@ -16,34 +15,6 @@ import type { Paise, Transaction, TransactionSplit } from '../lib/types';
  *  A split bill is still one posting and still one row: the parts it was cut
  *  into, and the people who owe some of it, unfold underneath rather than
  *  filling the ledger with entries the bank never saw. */
-/**
- * The parts of a bill folded by what they were filed under.
- *
- * Two lines under one category are one answer to "how was this split", and a
- * strip that says "Coffee, Coffee" says less than "Coffee ₹150" does. The
- * parts stay whole inside: each carries a note of its own, and reading those
- * is what opening the row is for.
- */
-function byCategory(splits: TransactionSplit[]) {
-  const folded = new Map<string, { key: string; amount: Paise;
-    categoryName: string | null; categoryColor: string | null }>();
-  for (const part of splits) {
-    const key = part.categoryId ?? 'uncategorised';
-    const already = folded.get(key);
-    if (already) {
-      already.amount += part.amount;
-    } else {
-      folded.set(key, {
-        key,
-        amount: part.amount,
-        categoryName: part.categoryName,
-        categoryColor: part.categoryColor,
-      });
-    }
-  }
-  return [...folded.values()];
-}
-
 export function TransactionRow({
   tx, onClick, onSplit, onDebt, onRefund, showDate, selected, onSelect, enterDelay = 0,
   extraActions, hideFolder,
@@ -79,7 +50,6 @@ export function TransactionRow({
    *  everywhere — taking it out of the folder showing it, say. */
   extraActions?: MenuItem[];
 }) {
-  const [open, setOpen] = useState(false);
   const isTransfer = tx.kind === 'transfer';
   // A refund undoes the posting it names, so neither counts toward what was
   // earned or spent. The row says so on both of them — the money moved, and
@@ -105,6 +75,8 @@ export function TransactionRow({
   const tint = isTransfer
     ? tx.accountColor
     : (tx.categoryColor ?? 'var(--ink-3)');
+  const { accounts } = useStore();
+  const account = accounts.find((a) => a.id === tx.accountId);
   const glyph = isTransfer
     ? 'arrow-left-right'
     : (tx.categoryIcon ?? (tx.kind === 'income' ? 'arrow-down-left' : 'circle-dashed'));
@@ -138,9 +110,10 @@ export function TransactionRow({
       // the filing to the strip under it — which names every part rather than
       // counting them. Saying "3 parts" here as well was the same fact told
       // twice, a line apart.
-      // Nor the account: the line is the bill's note, and the parts under it.
+      // What it does say is where the money came out of — the one fact about
+      // a split bill that no part can.
       : tx.splits.length
-        ? ''
+        ? tx.accountName
         : [filedAs, tx.accountName].filter(Boolean).join(' · ');
 
 
@@ -149,7 +122,7 @@ export function TransactionRow({
        the ledger measure itself on every render of the list — a search
        keystroke, a tick in select mode — to glide if it had moved. */
     <div
-      className={`tx-bill ${open ? 'is-open' : ''} ${selected ? 'is-picked' : ''} ${
+      className={`tx-bill ${split ? 'is-open' : ''} ${selected ? 'is-picked' : ''} ${
         givenBack === 'all' || isRefund || isCashbackCredit ? 'is-undone' : ''
       }`}
     >
@@ -179,12 +152,22 @@ export function TransactionRow({
         onClick={onClick}
         whileTap={{ scale: 0.995 }}
       >
-        {/* The category's glyph, never the payee's logo. Down a long ledger
-            the colour and the shape are what a row is found by, and a wall of
-            brand marks reads as a wall of brands rather than as a month of
-            spending. The logos are still here, and still used where a row
-            stands on its own — the plans, the month's top merchants. */}
-        <MerchantLogo merchant={null} icon={glyph} tint={tint} />
+        {/* The account the money came out of — its bank's or platform's mark,
+            or the account's own glyph — not the category: down a ledger kept
+            across several accounts, which one paid is what a row is found by,
+            and the category is already named under the payee. A transfer
+            shows the account it left. A part of a split keeps its category's
+            glyph, since the bill above it already shows the account. */}
+        {account ? (
+          <span
+            className="tx-avatar has-logo"
+            style={{ color: accountTint(account) }}
+          >
+            <AccountMark account={account} size={17} />
+          </span>
+        ) : (
+          <MerchantLogo merchant={null} icon={glyph} tint={tint} />
+        )}
         <span className="tx-main">
           <span className="tx-title">
             {tx.merchant || (isTransfer ? 'Transfer' : (tx.categoryName ?? 'Uncategorised'))}
@@ -230,12 +213,16 @@ export function TransactionRow({
                 {money(tx.amount)} paid · <em>{money(tx.cashback)} back</em>
               </span>
             )}
-            {tx.note && (
-              <span className="tx-note" title={tx.note}>
-                {tx.note}
-              </span>
-            )}
           </span>
+          {/* The note on a line of its own under the rest, so a long one
+              never pushes the account or the category off the row. */}
+          {/* Not on a split bill: its parts carry their own descriptions, and
+              the bill's own would only stand in for them. */}
+          {tx.note && !tx.splits.length && (
+            <span className="tx-note" title={tx.note}>
+              {tx.note}
+            </span>
+          )}
         </span>
         {/* Pins and collections sit beside the figure rather than beside the
             payee: they are things put on a posting afterwards, and a name
@@ -319,68 +306,38 @@ export function TransactionRow({
 
       {split && (
         <>
-          <button type="button" className="tx-bill-strip" onClick={() => setOpen((o) => !o)}>
-            <motion.span animate={{ rotate: open ? 90 : 0 }} transition={spring}>
-              <Icon name="chevron-right" size={13} />
-            </motion.span>
-            {/* What it was cut into, named on the strip rather than described
-                by it: the categories are the answer to "how was it split",
-                and a row that says the words instead makes you open it to
-                find out. The amounts wait inside. */}
-            {tx.splits.length > 0 && (
-              <span className="tx-bill-parts">
-                {byCategory(tx.splits).map((part) => (
-                  <span key={part.key} className="tx-bill-part">
-                    <i style={{ background: part.categoryColor ?? 'var(--ink-4)' }} />
-                    {part.categoryName ?? 'Uncategorised'}
-                    <em>{money(part.amount)}</em>
-                  </span>
-                ))}
-              </span>
-            )}
-            {tx.shares.length > 0 && (
-              <span className={`tx-bill-owed ${lent ? 'is-lent' : 'is-borrowed'}`}>
-                <Icon name="users" size={12} />
-                {tx.shares.map((s) => s.counterparty).join(', ')}
-                {owed > 0 && <em>{money(owed)} {lent ? 'owed to you' : 'you owe'}</em>}
-              </span>
-            )}
-          </button>
 
-          <AnimatePresence initial={false}>
-            {open && (
-              <motion.div
-                className="tx-parts"
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={spring}
-              >
+          {/* Always out: a split bill is read by its parts, so they are part
+              of the row rather than behind a fold. */}
+          <div className="tx-parts">
                 <div className="tx-parts-inner">
                   {tx.splits.map((part) => (
                     <div key={part.id} className="tx-part">
-                      <span
-                        className="tx-part-dot"
-                        style={{ ['--tint' as any]: part.categoryColor ?? 'var(--ink-4)' }}
-                      >
-                        <Icon name={part.categoryIcon ?? 'circle-dashed'} size={12} strokeWidth={2.2} />
+                      {/* The record's own glyph, a size down: a part of the bill, not a bill. */}
+                      <MerchantLogo
+                        merchant={null}
+                        icon={part.categoryIcon ?? 'circle-dashed'}
+                        tint={part.categoryColor ?? 'var(--ink-4)'}
+                        size={28}
+                        glyphSize={14}
+                      />
+                      {/* Laid out as a row of the ledger is: what it was
+                          filed under, then its own description on a line of
+                          its own. The parent category is left off: the
+                          sub-category already says it. */}
+                      <span className="tx-part-main">
+                        <span className="tx-part-name">{part.categoryName ?? 'Uncategorised'}</span>
+                        {part.note && <span className="tx-part-note">{part.note}</span>}
                       </span>
-                      <span className="tx-part-name">
-                        {part.categoryName ?? 'Uncategorised'}
-                        {part.categoryGroupName && part.categoryGroupName !== part.categoryName && (
-                          <em>{part.categoryGroupName}</em>
-                        )}
-                      </span>
-                      {part.note && <span className="tx-part-note">{part.note}</span>}
                       <span className="tx-part-amount">{money(part.amount)}</span>
                     </div>
                   ))}
                   {tx.shares.map((share) => (
                     <div key={share.debtId} className="tx-part is-share">
                       <span className="tx-part-mark">{initials(share.counterparty)}</span>
-                      <span className="tx-part-name">
-                        {share.counterparty}
-                        <em>
+                      <span className="tx-part-main">
+                        <span className="tx-part-name">{share.counterparty}</span>
+                        <span className="tx-part-sub">
                           {share.settled
                             ? 'settled'
                             : share.paid > 0
@@ -388,15 +345,13 @@ export function TransactionRow({
                               : share.direction === 'lent'
                                 ? 'owes you'
                                 : 'you owe'}
-                        </em>
+                        </span>
                       </span>
                       <span className="tx-part-amount">{money(share.amount)}</span>
                     </div>
                   ))}
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          </div>
         </>
       )}
     </div>

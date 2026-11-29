@@ -19,6 +19,8 @@ import { itemVariants, listVariants, popover, spring } from '../lib/motion';
 import type {
   Folder, Transaction, TransactionPatch, TransactionSummary, TxKind,
 } from '../lib/types';
+import { accountLogo, accountTint } from '../components/MerchantLogo';
+import { nativeHaptic } from '../lib/nativeTabs';
 
 type KindFilter = 'all' | TxKind;
 /** The windows the strip names outright. */
@@ -147,6 +149,15 @@ export function Transactions({
     revision, updateTransactions, deleteTransactions, confirmTriage, toast,
   } = useStore();
   const [search, setSearch] = useState(initialSearch ?? '');
+  /* Search is a button until it is wanted: tapping it brings the field in
+     with the cursor in it, and finishing — Escape, the close, or leaving it
+     empty — puts it away again. A search still in force when the field goes
+     leaves the button lit, so the list never looks whole when it is not. */
+  const [searchOpen, setSearchOpen] = useState(Boolean(initialSearch));
+  const closeSearch = (clear: boolean) => {
+    if (clear) setSearch('');
+    setSearchOpen(false);
+  };
   const [debounced, setDebounced] = useState(initialSearch ?? '');
   const [kind, setKind] = useState<KindFilter>('all');
   // Picking a run of past payments is nearly always about more than the
@@ -408,14 +419,18 @@ export function Transactions({
           label: a.name,
           hint: a.institution ?? undefined,
           icon: a.icon,
-          color: a.color,
+          logo: accountLogo(a) ?? undefined,
+          tile: true,
+          color: accountTint(a),
         })),
     [accounts],
   );
 
+  // Clearing the picks is leaving select mode: the card going is the way out.
   const clearPicked = () => {
     setPicked([]);
     setAnchor(null);
+    setSelecting(false);
   };
 
   // The popup dismisses like any other: a click elsewhere, or Escape.
@@ -722,6 +737,13 @@ export function Transactions({
   const closed = accounts.filter((a) => a.archived);
 
   const phoneLedger = phone && !picking;
+
+  /* On the phone select mode is the card: unpick the last row and both go,
+     rather than leaving a mode with nothing on screen to leave it by. */
+  useEffect(() => {
+    if (phoneLedger && selecting && picked.length === 0) setSelecting(false);
+  }, [phoneLedger, selecting, picked.length]);
+
   const selectable = !(picking && !pickMany) && (!phoneLedger || selecting || pickedSet.size > 0);
   /* Whether the boxes have stood at all on this visit: only then is their
      going a slide (`.was-selectable` in mobile.css), not the ledger opening. */
@@ -957,6 +979,23 @@ export function Transactions({
     </>
   );
 
+  /* The head is pinned while the days scroll under it; each day's own head
+     sticks just below it, so the page is told how tall it is. */
+  const ledgerHead = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const head = ledgerHead.current;
+    const screen = head?.closest<HTMLElement>('.screen');
+    if (!head || !screen) return;
+    const set = () => screen.style.setProperty('--ledger-head-h', `${head.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(head);
+    return () => {
+      ro.disconnect();
+      screen.style.removeProperty('--ledger-head-h');
+    };
+  }, [phoneLedger]);
+
   return (
     <div className={`screen ${picking ? 'is-picking' : ''}`}>
       {phoneLedger ? (
@@ -965,34 +1004,22 @@ export function Transactions({
            and the Add button were five rows of controls before the first
            posting; the period and filters now live in one sheet, and adding
            is the + beside the tab bar. */
-        <header className="screen-head phone-ledger-head">
+        <header className="screen-head phone-ledger-head" ref={ledgerHead}>
           <div className="phone-head-row">
-            <h1>Transactions</h1>
-            <div className="phone-head-tools">
-              <span className="head-filter">
-                <IconButton
-                  icon="list-filter"
-                  label="Filters"
-                  size={36}
-                  onClick={() => setShowFilters(true)}
-                />
-                {phoneFilterCount > 0 && <span className="head-filter-count">{phoneFilterCount}</span>}
-              </span>
-              <span className={`head-select ${selecting ? 'is-on' : ''}`}>
-                <IconButton
-                  icon={selecting ? 'x' : 'check-circle-2'}
-                  label={selecting ? 'Done' : 'Select'}
-                  size={36}
-                  onClick={() => {
-                    if (selecting) setPicked([]);
-                    setSelecting((v) => !v);
-                  }}
-                />
-              </span>
-            </div>
+            <h1>Ledger</h1>
           </div>
           {/* The window, as on the Dashboard's Spending half, across the width. */}
+          {/* Finding at its start, narrowing at its end, the window between.
+              Selecting is a long press on a row. */}
           <div className="ledger-range" {...periodSwipe}>
+            <span className={`head-search ${search && !searchOpen ? 'is-on' : ''}`}>
+              <IconButton
+                icon="search"
+                label={search ? `Search: ${search}` : 'Search'}
+                size={36}
+                onClick={() => setSearchOpen((o) => !o)}
+              />
+            </span>
             {months > 0 ? (
               <MonthNav
                 month={month}
@@ -1009,6 +1036,10 @@ export function Transactions({
                 All time
               </button>
             )}
+            <span className={`head-filter ${phoneFilterCount > 0 ? 'is-on' : ''}`}>
+              <IconButton icon="list-filter" label="Filters" size={36} onClick={() => setShowFilters(true)} />
+              {phoneFilterCount > 0 && <span className="head-filter-count">{phoneFilterCount}</span>}
+            </span>
           </div>
         </header>
       ) : (
@@ -1020,7 +1051,7 @@ export function Transactions({
           </p>
         ) : (
           <div>
-            <h1>Transactions</h1>
+            <h1>Ledger</h1>
             <p>
               {total} {total === 1 ? 'entry' : 'entries'}
               {months ? ` · ${periodLabel(month, months)}` : ' · all time'}
@@ -1029,6 +1060,15 @@ export function Transactions({
         )}
         <div className="head-actions">
           {months > 0 && <MonthNav month={month} onChange={setMonth} span={months} />}
+          <span className={`head-search ${search && !searchOpen ? 'is-on' : ''}`}>
+            <IconButton
+              icon="search"
+              label={search ? `Search: ${search}` : 'Search'}
+              tone="secondary"
+              size={36}
+              onClick={() => setSearchOpen((o) => !o)}
+            />
+          </span>
           {!picking && (
             <>
               <Button tone="primary" icon="plus" onClick={onAddTransaction}>
@@ -1041,19 +1081,46 @@ export function Transactions({
       )}
 
       <div className="tx-toolbar">
-        <div className="search-box">
-          <Icon name="search" size={16} />
-          <TextInput
-            value={search}
-            placeholder="Search merchant, note, account or category…"
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button className="search-clear" onClick={() => setSearch('')} aria-label="Clear">
-              <Icon name="x" size={14} />
-            </button>
+        <AnimatePresence initial={false}>
+          {searchOpen && (
+            <motion.div
+              key="search"
+              className="search-box"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+            >
+              <Icon name="search" size={16} />
+              <TextInput
+                autoFocus
+                value={search}
+                placeholder="Search merchant, note, account or category…"
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    closeSearch(false);
+                  }
+                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                }}
+                onBlur={() => {
+                  if (!search.trim()) closeSearch(true);
+                  else setSearchOpen(false);
+                }}
+              />
+              <button
+                className="search-clear"
+                // Before the input's blur, so the tap lands as a close.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => closeSearch(true)}
+                aria-label="Clear and close search"
+              >
+                <Icon name="x" size={14} />
+              </button>
+            </motion.div>
           )}
-        </div>
+        </AnimatePresence>
         {!phoneLedger && <>
         <Segmented options={KIND_FILTERS} value={kind} onChange={setKind} name="tx-filter" size="sm" />
         <Segmented options={ranges} value={range} onChange={setRange} name="tx-range" size="sm" />
@@ -1293,7 +1360,12 @@ export function Transactions({
                         key={tx.id}
                         tx={tx}
                         onClick={
-                          pickMany ? () => pick(tx, false) : () => onOpenTransaction(tx)
+                          // While rows are being picked — select mode on the
+                          // phone, or anything ticked already — a tap picks the
+                          // row; it only opens it when nothing is being picked.
+                          pickMany || selecting || pickedSet.size > 0
+                            ? () => pick(tx, false)
+                            : () => onOpenTransaction(tx)
                         }
                         onSplit={
                           picking || !onSplitTransaction
@@ -1330,6 +1402,7 @@ export function Transactions({
                         trailing={trailing}
                         disabled={selectable && (selecting || pickedSet.size > 0) && !swipeDelete}
                         onLongPress={() => {
+                          nativeHaptic();
                           setSelecting(true);
                           pick(tx, false);
                         }}
@@ -1380,6 +1453,13 @@ export function Transactions({
         {pickedSet.size > 0 && (
           <motion.div
             className="bulk-bar"
+            // On the phone the card swipes down to go, and select mode with it.
+            drag={phoneLedger ? 'y' : false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.7 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > 60 || info.velocity.y > 500) clearPicked();
+            }}
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}

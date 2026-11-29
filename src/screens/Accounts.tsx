@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Icon } from '../components/Icon';
+import { useMemo } from 'react';
+import { motion } from 'motion/react';
+import { AccountMark, accountTint } from '../components/MerchantLogo';
 import { Button, Card, Empty } from '../components/ui';
 import { useStore } from '../lib/store';
 import { accountWorth, money } from '../lib/format';
-import { itemVariants, listVariants, spring } from '../lib/motion';
+import { listVariants } from '../lib/motion';
 import type { Account } from '../lib/types';
+import { PageTitle } from '../components/GlassBack';
 
 const GROUPS: { kind: Account['kind']; label: string }[] = [
   { kind: 'bank', label: 'Bank accounts' },
@@ -34,7 +35,6 @@ export function Accounts({
   onAddAccount: () => void;
 }) {
   const { accounts } = useStore();
-  const [showArchived, setShowArchived] = useState(false);
 
   // The book's own account is not one of yours: every debt runs through it,
   // nothing about it is yours to set, and a row you cannot act on is a row
@@ -43,8 +43,6 @@ export function Accounts({
   const live = useMemo(() => mine.filter((a) => !a.archived), [mine]);
   const archived = useMemo(() => mine.filter((a) => a.archived), [mine]);
 
-  const netWorth = live.reduce((sum, a) => sum + accountWorth(a), 0);
-
   const grouped = GROUPS.map((group) => ({
     ...group,
     items: live.filter((a) => a.kind === group.kind),
@@ -52,20 +50,19 @@ export function Accounts({
 
   return (
     <div className="screen">
-      <header className="screen-head">
-        <div>
-          <h1>Accounts</h1>
-          <p>
-            {live.length} active {live.length === 1 ? 'account' : 'accounts'} · net worth{' '}
-            {money(netWorth)}
-          </p>
+      {/* Headed as the ledger is: the name, and the one action beside it. */}
+      <header className="screen-head accounts-head">
+        <PageTitle>Accounts</PageTitle>
+        {/* On the phone the shell floats this as the glass + every page off
+            the tab bar has (see `App`); on the Mac it stays in the head. */}
+        <div className="head-actions">
+          <Button tone="primary" icon="plus" onClick={onAddAccount}>
+            New account
+          </Button>
         </div>
-        <Button tone="primary" icon="plus" onClick={onAddAccount}>
-          New account
-        </Button>
       </header>
 
-      {live.length === 0 ? (
+      {live.length === 0 && archived.length === 0 ? (
         <Empty
           screen
           art="wallet"
@@ -73,72 +70,52 @@ export function Accounts({
           body="A bank, a card, a wallet, a fund: wherever your money sits."
         />
       ) : (
-        grouped.map((group) => (
-          <section key={group.kind} className="account-group">
-            <h2 className="group-title">
-              {group.label}
-              <span>{money(group.items.reduce((s, a) => s + accountWorth(a), 0))}</span>
-            </h2>
-            <Card padded={false} className="row-board">
-              <motion.div
-                className="account-list"
-                variants={listVariants}
-                initial="initial"
-                animate="animate"
-              >
-                {group.items.map((account) => (
-                  <AccountRow
-                    key={account.id}
-                    account={account}
-                    onEdit={() => onEditAccount(account)}
-                  />
-                ))}
-              </motion.div>
-            </Card>
-          </section>
-        ))
-      )}
-
-      {archived.length > 0 && (
-        <section className="account-group">
-          <button className="archived-toggle" onClick={() => setShowArchived((s) => !s)}>
-            <motion.span animate={{ rotate: showArchived ? 90 : 0 }} transition={spring}>
-              <Icon name="chevron-right" size={15} />
-            </motion.span>
-            Archived · {archived.length}
-          </button>
-          <AnimatePresence initial={false}>
-            {showArchived && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={spring}
-                style={{ overflow: 'hidden' }}
-              >
-                <Card padded={false} className="row-board">
-                  {/* The same variant parent the live groups have: a row is
-                      hidden until its list tells it to arrive, and a plain
-                      div never does — which is why this card opened empty. */}
-                  <motion.div
-                    className="account-list"
-                    variants={listVariants}
-                    initial="initial"
-                    animate="animate"
-                  >
-                    {archived.map((account) => (
-                      <AccountRow
-                        key={account.id}
-                        account={account}
-                        onEdit={() => onEditAccount(account)}
-                      />
-                    ))}
-                  </motion.div>
-                </Card>
-              </motion.div>
+        /* The ledger's own board: each kind of account is a group under a
+           head set like a ledger day's, its total where the day's net sits,
+           and each account a row set like a posting. The archived ones are
+           one more group at the foot, under a head of their own. */
+        <Card padded={false} className="ledger accounts-ledger">
+          <motion.div className="ledger-days" variants={listVariants} initial="initial" animate="animate">
+            {grouped.map((group) => (
+              <section key={group.kind} className="day-group">
+                <header className="day-head">
+                  <span>{group.label}</span>
+                  <span className="day-net">
+                    {money(group.items.reduce((sum, a) => sum + accountWorth(a), 0))}
+                  </span>
+                </header>
+                <div className="tx-list">
+                  {group.items.map((account) => (
+                    <AccountRow
+                      key={account.id}
+                      account={account}
+                      onEdit={() => onEditAccount(account)}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+            {archived.length > 0 && (
+              <section className="day-group is-archived">
+                <header className="day-head">
+                  <span>Archived</span>
+                  <span className="day-net">
+                    {archived.length} {archived.length === 1 ? 'account' : 'accounts'}
+                  </span>
+                </header>
+                <div className="tx-list">
+                  {archived.map((account) => (
+                    <AccountRow
+                      key={account.id}
+                      account={account}
+                      onEdit={() => onEditAccount(account)}
+                    />
+                  ))}
+                </div>
+              </section>
             )}
-          </AnimatePresence>
-        </section>
+          </motion.div>
+        </Card>
       )}
     </div>
   );
@@ -171,36 +148,34 @@ function AccountRow({ account, onEdit }: { account: Account; onEdit: () => void 
   const sub = [
     account.institution,
     KIND_LABEL[account.kind],
-    account.archived ? 'archived' : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
   return (
-    <motion.button
+    <button
       type="button"
-      className={`account-row ${account.archived ? 'is-archived' : ''}`}
-      variants={itemVariants}
-      whileTap={{ scale: 0.997 }}
-      style={{ ['--tint' as any]: account.color }}
+      className="tx-row"
       onClick={onEdit}
     >
-      <span className="account-glyph">
-        <Icon name={account.icon} size={17} />
+      <span
+        className="tx-avatar has-logo"
+        style={{ color: accountTint(account) }}
+      >
+        <AccountMark account={account} size={17} />
       </span>
-      <span className="account-main">
-        <span className="account-name">{account.name}</span>
-        <span className="account-sub">{sub}</span>
+      <span className="tx-main">
+        <span className="tx-title">{account.name}</span>
+        <span className="tx-sub">{sub}</span>
       </span>
-      <span className="account-right">
-        <strong className={worth < 0 ? 'is-negative' : ''}>
-          {money(Math.abs(worth))}
-        </strong>
-        {note && <span className={limited && utilisation > 0.7 ? 'is-high' : ''}>{note}</span>}
+      <span className="tx-right">
+        <span className={`amount ${worth < 0 ? 'is-negative' : ''}`}>
+          {worth < 0 ? '−' : ''}{money(Math.abs(worth))}
+        </span>
+        {note && (
+          <span className={`tx-time ${limited && utilisation > 0.7 ? 'is-high' : ''}`}>{note}</span>
+        )}
       </span>
-      <span className="account-edit" aria-hidden>
-        <Icon name="pencil" size={14} />
-      </span>
-    </motion.button>
+    </button>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { GlassBack, PageTitle } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
+import { useStackPage } from '../lib/stack';
 import {
   Button, Card, CardHead, Confirm, Segmented, Switch, TextInput,
   type SegmentOption,
@@ -35,6 +37,8 @@ export function Settings() {
   /* On a phone the three sections are a list, the way iOS's Settings is,
      and each opens as a page of its own with a way back to the list. */
   const [page, setPage] = useState<Tab | null>(null);
+  // A section opened from the list is a page stacked over it.
+  useStackPage(phone && page !== null, () => setPage(null));
 
   if (phone) {
     const here = page ? TABS.find((t) => t.value === page) : null;
@@ -43,9 +47,7 @@ export function Settings() {
         {here ? (
           <header className="screen-head detail-head">
             <div className="detail-id">
-              <button className="detail-back" data-label="Settings" onClick={() => setPage(null)}>
-                <Icon name="chevron-left" size={17} />
-              </button>
+              <GlassBack onBack={() => setPage(null)} label="Back to Settings" />
               <div>
                 <h1>{here.label}</h1>
                 <p>{BLURBS[here.value]}</p>
@@ -55,7 +57,7 @@ export function Settings() {
         ) : (
           <header className="screen-head">
             <div>
-              <h1>Settings</h1>
+              <PageTitle>Settings</PageTitle>
             </div>
           </header>
         )}

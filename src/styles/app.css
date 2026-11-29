@@ -1552,8 +1552,8 @@ kbd {
 /* A split bill draws its own line under the strip instead — and the strip
    belongs to the row above it, so it sits close under it rather than a full
    row's padding away. */
-.tx-bill:has(.tx-bill-strip) .tx-row::after { display: none; }
-.tx-bill:has(.tx-bill-strip) .tx-row { padding-bottom: 4px; }
+.tx-bill:has(.tx-parts) .tx-row::after { display: none; }
+.tx-bill:has(.tx-parts) .tx-row { padding-bottom: 4px; }
 .tx-row:hover { background: var(--surface-2); }
 .tx-row:hover .tx-chevron { opacity: 1; transform: translateX(0); }
 
@@ -1623,17 +1623,19 @@ kbd {
   white-space: nowrap;
 }
 
-/* The note rides the subtitle line rather than wearing a pill mid-row: dimmer
-   and italic, so it reads as an aside instead of another label. */
+/* The note, on its own line under the subtitle: a quiet caption, one line,
+   cut short rather than wrapped. Dimmer and italic, so it reads as an aside
+   instead of another label. */
 .tx-note {
+  display: block;
+  min-width: 0;
+  font-size: 12px;
   color: var(--ink-4);
   font-style: italic;
   font-weight: 450;
-}
-.tx-note::before {
-  content: ' · ';
-  font-style: normal;
-  color: var(--ink-4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A purchase a card gave something back on: the figure on the right is what
@@ -1823,63 +1825,6 @@ kbd {
 .tx-row-actions .more-menu.is-open { opacity: 1; }
 .tx-bill:hover .tx-chevron { opacity: 0; }
 
-.tx-bill-strip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 0 22px 9px var(--ledger-indent, 62px);
-  border-bottom: 1px solid var(--line-soft);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink-4);
-  text-align: left;
-  transition: color var(--fast) var(--ease);
-}
-.tx-bill-strip:hover { color: var(--ink-2); }
-.tx-bill-strip > span:first-of-type { display: grid; place-items: center; }
-
-/* The parts, on one line under the row they came off. Names first, each
-   with its category's colour; the amounts ride quietly behind them. It
-   scrolls off rather than wrapping — the strip is a preview, and the whole
-   of it is a click away inside. */
-.tx-bill-parts {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ink-3);
-}
-.tx-bill-part {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tx-bill-part i { width: 6px; height: 6px; flex: none; border-radius: 99px; }
-.tx-bill-part em {
-  font-style: normal;
-  font-weight: 500;
-  color: var(--ink-4);
-  font-variant-numeric: tabular-nums;
-}
-.tx-bill-owed {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tx-bill-owed.is-lent { color: var(--green); }
-.tx-bill-owed.is-borrowed { color: var(--amber); }
-.tx-bill-owed em { font-style: normal; color: var(--ink-4); font-weight: 500; }
-
 .tx-parts { overflow: hidden; }
 .tx-parts-inner {
   display: flex;
@@ -1890,19 +1835,9 @@ kbd {
 }
 .tx-part {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 9px;
   padding: 5px 0;
-}
-.tx-part-dot {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  flex-shrink: 0;
-  color: var(--tint);
-  background: color-mix(in srgb, var(--tint) 14%, transparent);
 }
 .tx-part-mark {
   display: grid;
@@ -1916,24 +1851,14 @@ kbd {
   font-weight: 700;
   color: var(--ink-3);
 }
-.tx-part-name {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  min-width: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.tx-part-name em { font-style: normal; font-size: 11px; font-weight: 500; color: var(--ink-4); }
-.tx-part-note {
-  flex: 1;
-  min-width: 0;
-  font-size: 11.5px;
-  color: var(--ink-4);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* A part stacks like a ledger row: name, then its shelf, then its note. */
+.tx-part-main { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.tx-part-name,
+.tx-part-sub,
+.tx-part-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-part-name { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.tx-part-sub { font-size: 11.5px; font-weight: 500; color: var(--ink-3); }
+.tx-part-note { font-size: 11.5px; font-style: italic; font-weight: 450; color: var(--ink-4); }
 .tx-part-amount {
   margin-left: auto;
   padding-left: 12px;
@@ -2013,7 +1938,9 @@ kbd {
 }
 .wealth-card { display: flex; flex-direction: column; }
 .wealth-figure { margin-bottom: 2px; }
-.wealth-figure .figure-value { font-size: 26px; }
+/* Set like the net worth figure: the same weight, the ₹ quieter than the
+   number. */
+.wealth-figure .figure-value { font-size: 26px; font-weight: 600; }
 
 .spend-grid {
   display: grid;
@@ -2075,7 +2002,9 @@ kbd {
   text-transform: uppercase;
   color: rgba(240, 241, 245, 0.55);
 }
-.hero-amount { margin-top: 4px; font-size: 42px; color: #fff; }
+/* The figure sits right under its label: the label names it, it does not
+   head a section. */
+.hero-amount { margin-top: 0; font-size: 42px; line-height: 1.05; color: #fff; }
 
 .hero-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
 .hero-chip {
@@ -9807,7 +9736,6 @@ kbd {
 }
 .band-head > span { text-transform: none; letter-spacing: 0; font-weight: 500; }
 /* A split's line can be its note alone, with nothing before it to part from. */
-.tx-sub.is-bare .tx-note::before { display: none; }
 .tx-sub.is-bare:empty { display: none; }
 
 /* Debts on the dashboard: where you stand netted, then the two sides as one
@@ -9884,26 +9812,52 @@ kbd {
 .debt-glance + .debt-split-bar i.is-lent { background: var(--green); }
 .debt-glance + .debt-split-bar i.is-borrowed { background: var(--amber); }
 
-/* Cash flow, diverging: in above the line, out below it. */
-.diverge { display: grid; gap: 12px; }
-.diverge-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-.diverge-month { font-size: 15px; font-weight: 700; color: var(--ink); margin-right: auto; }
-.diverge-fig {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  font-size: 15px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
+/* Cash flow as what was left: the picked month's net, large, then one bar a
+   month about a zero line. */
+.diverge { display: grid; gap: 14px; }
+.diverge-head { display: grid; gap: 2px; margin-bottom: 8px; }
+.diverge-head small {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: var(--wide);
+  text-transform: uppercase;
+  color: var(--ink-4);
 }
-.diverge-fig small { font-size: 11px; font-weight: 600; letter-spacing: var(--wide); text-transform: uppercase; color: var(--ink-4); }
-.diverge-fig.is-in { color: var(--green); }
-.diverge-fig.is-out { color: var(--red); }
-.diverge-fig.is-net.is-up { color: var(--ink); }
-.diverge-fig.is-net.is-down { color: var(--red); }
+.diverge-head strong {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.diverge-head strong.is-up { color: var(--green); }
+.diverge-head strong.is-down { color: var(--red); }
+.diverge-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.diverge-sub i { width: 6px; height: 6px; border-radius: 99px; }
+.diverge-sub i.is-in { background: var(--green); }
+.diverge-sub i.is-out { margin-left: 8px; background: var(--red); }
+
 .diverge-plot { position: relative; display: flex; gap: 6px; }
-.diverge-axis { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); pointer-events: none; }
+/* Zero: a quiet dashed rule the bars stand on and hang from. */
+.diverge-axis {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0;
+  border-top: 1px dashed var(--line-strong);
+  opacity: 0.7;
+  pointer-events: none;
+}
 .diverge-col {
   flex: 1;
   display: flex;
@@ -9911,7 +9865,7 @@ kbd {
   min-width: 0;
   padding: 0;
   background: none;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
 }
 .diverge-up, .diverge-down { display: flex; justify-content: center; }
@@ -9919,14 +9873,109 @@ kbd {
 .diverge-down { align-items: flex-start; padding-top: 1px; }
 .diverge-bar {
   display: block;
-  width: min(100%, 18px);
-  min-height: 2px;
-  opacity: 0.35;
-  transition: opacity var(--fast) var(--ease);
+  width: min(100%, 16px);
+  opacity: 0.28;
+  transition: opacity var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
-.diverge-bar.is-in { background: var(--green); border-radius: 5px 5px 2px 2px; }
-.diverge-bar.is-out { background: var(--red); border-radius: 2px 2px 5px 5px; }
+.diverge-bar.is-in {
+  background: linear-gradient(to top, color-mix(in srgb, var(--green) 70%, transparent), var(--green));
+  border-radius: 5px 5px 2px 2px;
+}
+.diverge-bar.is-out {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--red) 70%, transparent), var(--red));
+  border-radius: 2px 2px 5px 5px;
+}
 .diverge-col.is-picked .diverge-bar { opacity: 1; }
+.diverge-col.is-picked .diverge-bar.is-in { box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--green) 70%, transparent); }
+.diverge-col.is-picked .diverge-bar.is-out { box-shadow: 0 -4px 14px -4px color-mix(in srgb, var(--red) 70%, transparent); }
 .diverge-labels { display: flex; gap: 6px; margin-top: -4px; }
-.diverge-labels span { flex: 1; text-align: center; font-size: 11px; font-weight: 600; color: var(--ink-4); }
+.diverge-labels span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-4);
+}
 .diverge-labels span.is-picked { color: var(--ink); }
+
+/* ==================================================================
+   One segmented control. Every switch in the app — the `Segmented`
+   component at any of its sizes, and the period picker's modes — is drawn
+   the same: the inset track with its fine rim, a white pill that glides,
+   13px labels at 500, the lit one at 600 in ink. Size only says how wide
+   the control may grow, never how it looks.
+   ================================================================== */
+html:not(#_) :is(.segmented, .segmented-sm, .segmented-md, .segmented-lg) {
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--r-md);
+  background: var(--surface-inset);
+  border: 1px solid var(--line-soft);
+}
+html:not(#_) :is(.segmented-sm, .segmented-md, .segmented-lg) .segment {
+  padding: 6px 14px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+html:not(#_) .segment { font-weight: 500; color: var(--ink-2); }
+html:not(#_) .segment.is-active { font-weight: 600; color: var(--seg-accent, var(--ink)); }
+html:not(#_) .segment-pill { background: var(--surface); box-shadow: var(--shadow-sm); }
+
+html:not(#_) .period-modes {
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--r-md);
+  background: var(--surface-inset);
+  border: 1px solid var(--line-soft);
+}
+html:not(#_) .period-modes button {
+  height: auto;
+  padding: 6px 4px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+html:not(#_) .period-modes button.is-on { font-weight: 600; color: var(--ink); }
+html:not(#_) .period-mode-pill { box-shadow: var(--shadow-sm); }
+
+/* Drawn only on the phone (see mobile.css). */
+.phone-only { display: none !important; }
+@media (max-width: 760px) {
+  .phone-only { display: revert !important; }
+  .card-range-caret.phone-only { display: inline-flex !important; }
+  .card-range-select.phone-only { display: block !important; }
+}
+
+/* A sleeve's value card in the sleeve's own colour (Mutual funds violet,
+   Gold amber, Deposits blue — the Allocation bar's hues), taken deep enough
+   that white reads on it as it does on the navy. */
+html:not(#_) .hero.is-tinted {
+  background:
+    radial-gradient(120% 120% at 90% -10%, rgba(255, 255, 255, 0.16) 0%, transparent 55%),
+    radial-gradient(100% 120% at 0% 110%, rgba(0, 0, 0, 0.28) 0%, transparent 60%),
+    linear-gradient(155deg,
+      color-mix(in srgb, var(--hero-tint) 78%, #000) 0%,
+      color-mix(in srgb, var(--hero-tint) 58%, #000) 100%);
+  color: #fff;
+}
+html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
+
+/* The Spent card's trend: a quiet coloured line under the figure. */
+.pace-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pace-trend b { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
+.pace-trend b.is-bad { color: var(--red); }
+.pace-trend b.is-good { color: var(--green); }

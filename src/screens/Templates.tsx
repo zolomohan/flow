@@ -10,6 +10,7 @@ import { dayLabel } from '../lib/format';
 import { describeTemplate } from '../lib/templates';
 import { itemVariants, listVariants } from '../lib/motion';
 import type { TxTemplate } from '../lib/types';
+import { PageTitle } from '../components/GlassBack';
 
 /**
  * The transactions worth writing more than once, kept by name.
@@ -42,7 +43,7 @@ export function Templates({
     <div className="screen">
       <header className="screen-head">
         <div>
-          <h1>Templates</h1>
+          <PageTitle>Templates</PageTitle>
           <p>
             The transactions you write again and again: the rent, the Friday shop,
             the standing transfer. Everything but the date, kept under a name.

@@ -1,7 +1,9 @@
 import { useOpensAtTop } from '../lib/detailScroll';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
+import { GlassBack } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
+import { useStackPage } from '../lib/stack';
 import { BigMoney } from '../components/Money';
 import { RecordPicker } from '../components/RecordPicker';
 import { SwipeRow } from '../components/SwipeRow';
@@ -56,6 +58,7 @@ export function FolderDetail({
   onOweTransaction: (tx: Transaction) => void;
   onRefundTransaction: (tx: Transaction) => void;
 }) {
+  useStackPage(true, onBack);
   const topRef = useOpensAtTop<HTMLDivElement>(folder.id);
   const { listTransactions, revision, deleteFolder, addToFolder, removeFromFolder } = useStore();
   const [rows, setRows] = useState<Transaction[] | null>(null);
@@ -161,9 +164,7 @@ export function FolderDetail({
     <div ref={topRef} className="screen folder-screen">
       <header className="screen-head detail-head">
         <div className="detail-id">
-          <button className="detail-back" data-label="Folders" onClick={onBack} aria-label="Back to folders">
-            <Icon name="chevron-left" size={17} />
-          </button>
+          <GlassBack onBack={onBack} label="Back to Folders" />
           <span className="folder-glyph is-large" style={{ ['--tint' as any]: folder.color }}>
             <Icon name={folder.icon} size={20} strokeWidth={2} />
           </span>

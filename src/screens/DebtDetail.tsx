@@ -1,7 +1,9 @@
 import { useOpensAtTop } from '../lib/detailScroll';
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
+import { GlassBack } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
+import { useStackPage } from '../lib/stack';
 import { BigMoney } from '../components/Money';
 import { Button, Card, CardHead, Confirm } from '../components/ui';
 import { api } from '../lib/api';
@@ -40,6 +42,7 @@ export function DebtDetail({
   onEditAddition: (addition: DebtAddition) => void;
   onOpenTransaction: (tx: Transaction) => void;
 }) {
+  useStackPage(true, onBack);
   const topRef = useOpensAtTop<HTMLDivElement>(debt.id);
   const { revision, deleteDebt, saveDebt } = useStore();
   const [entries, setEntries] = useState<Transaction[] | null>(null);
@@ -196,9 +199,7 @@ export function DebtDetail({
 
       <header className="screen-head detail-head">
         <div className="detail-id">
-          <button className="detail-back" data-label="Debts" onClick={onBack} aria-label="Back to debts">
-            <Icon name="chevron-left" size={17} />
-          </button>
+          <GlassBack onBack={onBack} label="Back to Debts" />
           <span className="debt-avatar">{initials(debt.counterparty)}</span>
           <div>
             <h1>{debt.counterparty}</h1>

@@ -1,7 +1,9 @@
 import { useOpensAtTop } from '../lib/detailScroll';
-import { Fragment } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { GlassBack } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
+import { useStackPage } from '../lib/stack';
 import { BigMoney } from '../components/Money';
 import { PriceHistory } from '../components/PriceHistory';
 import { Button, Card, CardHead, Empty } from '../components/ui';
@@ -11,6 +13,8 @@ import {
 } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import { isDeposit } from '../lib/types';
+import { PHONE, useMediaQuery } from '../lib/media';
+import { InvestedReturnCard, RangePick, ValueHero, rangeDays, type InvestRange } from '../components/InvestCards';
 import type { Holding, InvestmentLot, ValuePoint } from '../lib/types';
 
 /** 22K reads better than 9160 everywhere it is shown. */
@@ -41,6 +45,36 @@ export function splitName(holding: Holding) {
 /** Days between two ISO dates, as a readable span. */
 /** How long something was held. `until` for a holding that has ended; today
  *  for one that has not. */
+/**
+ * A fund's name short enough for a page title. Funds have no ticker in the
+ * book, so it is made from the name: the plan and option words go ("Direct",
+ * "Growth", "Fund"…), and the house is cut to its first word where the
+ * scheme's own words follow — "Nippon India Large Cap Fund Direct Growth"
+ * is "Nippon Large Cap".
+ */
+const FUND_NOISE = /\b(fund|direct|regular|growth|plan|option|idcw|dividend|reinvestment|payout|scheme)\b/gi;
+const FUND_KINDS = /\b(large|mid|small|flexi|multi|focused|value|contra|index|nifty|sensex|elss|tax|liquid|overnight|ultra|short|money|gilt|hybrid|balanced|equity|debt|arbitrage|gold|silver|international|us|nasdaq|banking|psu|corporate|dynamic|credit|midcap|smallcap|largecap)\b/i;
+export function shortFundName(name: string) {
+  const plain = name.replace(/[-–—()]/g, ' ').replace(FUND_NOISE, ' ').replace(/\s+/g, ' ').trim();
+  const words = plain.split(' ');
+  const at = words.findIndex((w) => FUND_KINDS.test(w));
+  if (at > 1) return [words[0], ...words.slice(at)].join(' ');
+  return plain || name;
+}
+
+/** Entries by the year they landed in, newest first, under the Ledger's heads. */
+function monthsOf(lots: InvestmentLot[]): [string, InvestmentLot[]][] {
+  const by = new Map<string, InvestmentLot[]>();
+  for (const lot of lots) {
+    const key = (lot.allottedAt ?? lot.occurredAt).slice(0, 4);
+    by.set(key, [...(by.get(key) ?? []), lot]);
+  }
+  return [...by.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+}
+function monthLabelOf(key: string) {
+  return key;
+}
+
 function heldFor(since: string, until?: string) {
   const end = until ? new Date(until).getTime() : Date.now();
   const days = Math.floor((end - new Date(since).getTime()) / 86_400_000);
@@ -61,6 +95,7 @@ export function HoldingDetail({
   onAddLot: () => void;
   onEditLot: (lot: InvestmentLot) => void;
 }) {
+  useStackPage(true, onBack);
   const topRef = useOpensAtTop<HTMLDivElement>(holding.id);
   const unit = unitOf(holding);
   const { title, detail } = splitName(holding);
@@ -116,6 +151,288 @@ export function HoldingDetail({
     return inside.slice(0, end);
   };
 
+  /* The phone's page: built as Assets and each sleeve are — a short title,
+     the window at the head's right, the value in the sleeve's colour, what
+     went in against what it made, the facts as rows, and its history. */
+  const phone = useMediaQuery(PHONE);
+  const [range, setRange] = useState<InvestRange>('366');
+  const [line, setLine] = useState<ValuePoint[] | null>(null);
+  useEffect(() => {
+    if (!phone) return;
+    let live = true;
+    setLine(null);
+    api
+      .holdingValueSeries(holding.id, soldOut ? null : rangeDays(range))
+      .then((points) => live && setLine(toTenure(points)))
+      .catch(() => live && setLine([]));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone, holding.id, range, soldOut]);
+
+  const historyCard = (
+        <Card padded={false} className="detail-lots">
+          <div className="card-pad">
+            <CardHead
+              title={phone ? 'Transactions' : 'History'}
+              hint={`${holding.lots.length} ${holding.lots.length === 1 ? 'entry' : 'entries'}`}
+              action={
+                phone ? undefined : <Button size="sm" icon="plus" onClick={onAddLot}>Add</Button>
+              }
+            />
+          </div>
+          {holding.lots.length === 0 ? (
+            <div className="card-pad">
+              <Empty
+                art="growth"
+                tone="green"
+                title="Nothing recorded yet"
+                body="Add what you bought and when."
+              />
+            </div>
+          ) : (
+            <motion.ul className="detail-lot-list" variants={listVariants} initial="initial" animate="animate">
+              <AnimatePresence initial={false}>
+                {holding.lots.map((lot, i) => {
+                  // A band over each year's first entry.
+                  const year = (lot.allottedAt ?? lot.occurredAt).slice(0, 4);
+                  const prev = holding.lots[i - 1];
+                  const newYear = !prev || (prev.allottedAt ?? prev.occurredAt).slice(0, 4) !== year;
+                  const inYear = holding.lots.filter((l) => (l.allottedAt ?? l.occurredAt).startsWith(year));
+                  return (
+                  <Fragment key={lot.id}>
+                  {newYear && (
+                    <li className="band-head lot-year">
+                      {year}
+                      <span>{inYear.length} {inYear.length === 1 ? 'entry' : 'entries'}</span>
+                    </li>
+                  )}
+                  <motion.li variants={itemVariants} layout="position" transition={spring}>
+                    <button className="detail-lot" onClick={() => onEditLot(lot)}>
+                      <span className={`lot-mark ${lot.kind === 'sell' ? 'is-sell' : ''}`}>
+                        <Icon
+                          name={lot.kind === 'buy' ? 'arrow-down-left' : 'arrow-up-right'}
+                          size={12}
+                          strokeWidth={2.4}
+                        />
+                      </span>
+                      <span className="detail-lot-when">
+                        <strong>
+                          {lot.quantityE4 <= 0
+                            ? 'Paid'
+                            : lot.kind === 'buy'
+                              ? 'Bought'
+                              : 'Sold'}
+                        </strong>
+                        <span>
+                          {dayLabel(lot.allottedAt ?? lot.occurredAt)}
+                          {lot.allottedAt
+                            ? ` · ${lot.kind === 'buy' ? 'paid' : 'settled'} ${shortDayLabel(lot.occurredAt)}`
+                            : ''}
+                        </span>
+                      </span>
+                      {/* Money down, units still to land. Saying "0 units at
+                          ₹0" would read as a mistake rather than as a wait. */}
+                      <span className="detail-lot-qty">
+                        {lot.quantityE4 > 0 ? (
+                          <>
+                            <strong>{quantity(lot.quantityE4, unit)}</strong>
+                            <span>
+                              at {money(perUnit(lot.amount, lot.quantityE4), { paise: true })}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <strong className="is-waiting">Awaiting units</strong>
+                            <span>put them in when the statement shows them</span>
+                          </>
+                        )}
+                      </span>
+                      <span className="detail-lot-amount">
+                        <strong className={lot.kind === 'sell' ? 'is-up' : undefined}>
+                          {money(lot.amount, { sign: lot.kind === 'sell' })}
+                        </strong>
+                        <span>
+                          {lot.transactionId ? (
+                            <>
+                              <Icon name="arrow-left-right" size={10} />
+                              {lot.transactionLabel ?? 'Linked'}
+                            </>
+                          ) : (
+                            'off-ledger'
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  </motion.li>
+                  </Fragment>
+                  );
+                })}
+              </AnimatePresence>
+            </motion.ul>
+          )}
+        </Card>
+  );
+
+  if (phone) {
+    const tint = deposit ? 'var(--blue)' : isGold ? 'var(--amber)' : 'var(--violet)';
+    const fund = holding.kind === 'fund';
+    // The full name goes on the value card; the title is a short one.
+    const shortTitle = fund ? shortFundName(title) : title;
+    const rows: { label: string; value: string; mono?: boolean }[] = fund
+      ? [
+          { label: 'Units', value: quantity(holding.unitsE4, '') },
+          ...(avgBuy ? [{ label: 'Avg NAV', value: money(avgBuy, { paise: true }) }] : []),
+          ...(priced
+            ? [{
+                label: 'Current NAV',
+                value: `${unitPrice(holding.priceE4!)}${holding.priceAsOf ? ` · ${shortDayLabel(holding.priceAsOf)}` : ''}`,
+              }]
+            : []),
+          ...(sells.length ? [{ label: 'Realised', value: money(holding.realised) }] : []),
+          ...(share > 0.001 ? [{ label: 'Share of assets', value: percent(share * 100) }] : []),
+          ...(first ? [{ label: 'Held for', value: soldOut && from && to ? heldFor(from, to) : heldFor(first) }] : []),
+          ...(holding.accountName ? [{ label: 'Posts into', value: holding.accountName }] : []),
+          ...(holding.schemeCode ? [{ label: 'AMFI scheme', value: holding.schemeCode, mono: true }] : []),
+          ...(holding.isin ? [{ label: 'ISIN', value: holding.isin, mono: true }] : []),
+        ]
+      : isGold
+        ? [
+            { label: 'Weight', value: quantity(holding.unitsE4, 'g') },
+            { label: 'Purity', value: carats(holding.purityE4) },
+            ...(priced ? [{ label: 'Rate', value: `${unitPrice(holding.priceE4!)} a gram` }] : []),
+            ...(share > 0.001 ? [{ label: 'Share of assets', value: percent(share * 100) }] : []),
+            { label: 'Acquired', value: holding.acquiredOn ? dayLabel(holding.acquiredOn) : 'not recorded' },
+          ]
+        : [
+            { label: 'Kind', value: holding.kind === 'rd' ? 'Recurring deposit' : 'Fixed deposit' },
+            ...(holding.rateE4 ? [{ label: 'Rate', value: `${holding.rateE4 / 10_000}% a year` }] : []),
+            ...(holding.maturityValue ? [{ label: 'At maturity', value: money(holding.maturityValue) }] : []),
+            ...(holding.maturesOn ? [{ label: 'Matures', value: dayLabel(holding.maturesOn) }] : []),
+            ...(holding.openedOn ? [{ label: 'Opened', value: dayLabel(holding.openedOn) }] : []),
+            ...(holding.accountName ? [{ label: 'Paid from', value: holding.accountName }] : []),
+          ];
+
+    return (
+      <div ref={topRef} className="screen hd-phone">
+        <header className="screen-head detail-head">
+          <div className="detail-id">
+            <GlassBack onBack={onBack} label="Back" />
+            {/* No title: a fund's name never fits one, so it is said in full
+                on the value card instead. Kept for screen readers. */}
+            <h1 className="sr-only">{shortTitle}</h1>
+          </div>
+          <div className="head-actions">
+            {!soldOut && <RangePick value={range} onChange={setRange} />}
+            {!isGold && (
+              <Button tone="primary" icon="plus" onClick={onAddLot}>
+                {deposit ? 'Add payment' : 'Buy or sell'}
+              </Button>
+            )}
+          </div>
+        </header>
+
+        {(
+          <ValueHero
+            label={title}
+            value={soldOut ? holding.realised : holding.marketValue}
+            line={line}
+            tint={tint}
+          />
+        )}
+
+        {holding.pending > 0 && (
+          <p className="page-note">
+            <Icon name="clock" size={13} />
+            {money(holding.pending)} paid in and not allotted yet.
+          </p>
+        )}
+
+        {!isGold && base > 0 && (
+          deposit ? (
+            <InvestedReturnCard
+              invested={cost}
+              gain={gain}
+              tint={tint}
+              title="Principal vs interest"
+              inLabel="Principal"
+              gainLabel="Interest"
+            />
+          ) : (
+            <InvestedReturnCard invested={base} gain={gain} tint={tint} />
+          )
+        )}
+
+        <Card className="hd-facts">
+          <CardHead title="Details" />
+          <dl>
+            {rows.map((r) => (
+              <div key={r.label}>
+                <dt>{r.label}</dt>
+                <dd className={r.mono ? 'is-mono' : undefined}>{r.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+
+        {!isGold && holding.lots.length > 0 && (
+          /* The holding's entries as the Ledger draws postings: grouped by
+             month under the Ledger's heads, each a row with its glyph, what
+             it was and when, the units as a caption, the amount at the right. */
+          <Card padded={false} className="ledger hd-ledger">
+            <CardHead title="Transactions" />
+            <div className="ledger-days">
+              {monthsOf(holding.lots).map(([month, lots]) => (
+                <section key={month} className="day-group">
+                  <header className="day-head">
+                    <span>{monthLabelOf(month)}</span>
+                    <span className="day-net">
+                      {lots.length} {lots.length === 1 ? 'entry' : 'entries'}
+                    </span>
+                  </header>
+                  <div className="tx-list">
+                    {lots.map((lot) => {
+                      const sell = lot.kind === 'sell';
+                      const waiting = lot.quantityE4 <= 0;
+                      return (
+                        <button key={lot.id} type="button" className="tx-row" onClick={() => onEditLot(lot)}>
+                          <span className="tx-avatar has-logo" style={{ color: sell ? 'var(--green)' : tint }}>
+                            <Icon name={sell ? 'arrow-up-right' : 'arrow-down-left'} size={17} strokeWidth={2.2} />
+                          </span>
+                          <span className="tx-main">
+                            <span className="tx-title">{waiting ? 'Paid' : sell ? 'Sold' : 'Bought'}</span>
+                            <span className="tx-sub">
+                              {waiting
+                                ? 'awaiting units'
+                                : `${quantity(lot.quantityE4, unit)} at ${money(perUnit(lot.amount, lot.quantityE4), { paise: true })}`}
+                              {` · ${shortDayLabel(lot.allottedAt ?? lot.occurredAt)}`}
+                            </span>
+                          </span>
+                          <span className="tx-right">
+                            <span className={`amount ${sell ? 'is-positive' : ''}`}>
+                              {sell ? '+' : ''}{money(lot.amount)}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* Changing the holding itself is the page's last thing, not its
+            first: the head is for reading it. */}
+        <Button className="hd-edit" icon="pencil" onClick={onEdit}>
+          Edit holding
+        </Button>
+      </div>
+    );
+  }
+
   const span = Math.max(cost, holding.marketValue, 1);
   const basePct = (Math.max(Math.min(cost, holding.marketValue), 0) / span) * 100;
   const deltaPct = (Math.abs(holding.marketValue - cost) / span) * 100;
@@ -124,9 +441,7 @@ export function HoldingDetail({
     <div ref={topRef} className="screen">
       <header className="screen-head detail-head">
         <div className="detail-id">
-          <button className="detail-back" data-label="Investments" onClick={onBack} aria-label="Back to investments">
-            <Icon name="chevron-left" size={17} />
-          </button>
+          <GlassBack onBack={onBack} label="Back to Investments" />
           <span
             className="holding-glyph"
             style={{
@@ -356,109 +671,7 @@ export function HoldingDetail({
       )}
 
       <div className={`detail-grid ${isGold ? 'is-single' : ''}`}>
-        {!isGold && (
-        <Card padded={false} className="detail-lots">
-          <div className="card-pad">
-            <CardHead
-              title="History"
-              hint={`${holding.lots.length} ${holding.lots.length === 1 ? 'entry' : 'entries'}`}
-              action={
-                <Button size="sm" icon="plus" onClick={onAddLot}>Add</Button>
-              }
-            />
-          </div>
-          {holding.lots.length === 0 ? (
-            <div className="card-pad">
-              <Empty
-                art="growth"
-                tone="green"
-                title="Nothing recorded yet"
-                body="Add what you bought and when."
-              />
-            </div>
-          ) : (
-            <motion.ul className="detail-lot-list" variants={listVariants} initial="initial" animate="animate">
-              <AnimatePresence initial={false}>
-                {holding.lots.map((lot, i) => {
-                  // A band over each year's first entry.
-                  const year = (lot.allottedAt ?? lot.occurredAt).slice(0, 4);
-                  const prev = holding.lots[i - 1];
-                  const newYear = !prev || (prev.allottedAt ?? prev.occurredAt).slice(0, 4) !== year;
-                  const inYear = holding.lots.filter((l) => (l.allottedAt ?? l.occurredAt).startsWith(year));
-                  return (
-                  <Fragment key={lot.id}>
-                  {newYear && (
-                    <li className="band-head lot-year">
-                      {year}
-                      <span>{inYear.length} {inYear.length === 1 ? 'entry' : 'entries'}</span>
-                    </li>
-                  )}
-                  <motion.li variants={itemVariants} layout="position" transition={spring}>
-                    <button className="detail-lot" onClick={() => onEditLot(lot)}>
-                      <span className={`lot-mark ${lot.kind === 'sell' ? 'is-sell' : ''}`}>
-                        <Icon
-                          name={lot.kind === 'buy' ? 'arrow-down-left' : 'arrow-up-right'}
-                          size={12}
-                          strokeWidth={2.4}
-                        />
-                      </span>
-                      <span className="detail-lot-when">
-                        <strong>
-                          {lot.quantityE4 <= 0
-                            ? 'Paid'
-                            : lot.kind === 'buy'
-                              ? 'Bought'
-                              : 'Sold'}
-                        </strong>
-                        <span>
-                          {dayLabel(lot.allottedAt ?? lot.occurredAt)}
-                          {lot.allottedAt
-                            ? ` · ${lot.kind === 'buy' ? 'paid' : 'settled'} ${shortDayLabel(lot.occurredAt)}`
-                            : ''}
-                        </span>
-                      </span>
-                      {/* Money down, units still to land. Saying "0 units at
-                          ₹0" would read as a mistake rather than as a wait. */}
-                      <span className="detail-lot-qty">
-                        {lot.quantityE4 > 0 ? (
-                          <>
-                            <strong>{quantity(lot.quantityE4, unit)}</strong>
-                            <span>
-                              at {money(perUnit(lot.amount, lot.quantityE4), { paise: true })}
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <strong className="is-waiting">Awaiting units</strong>
-                            <span>put them in when the statement shows them</span>
-                          </>
-                        )}
-                      </span>
-                      <span className="detail-lot-amount">
-                        <strong className={lot.kind === 'sell' ? 'is-up' : undefined}>
-                          {money(lot.amount, { sign: lot.kind === 'sell' })}
-                        </strong>
-                        <span>
-                          {lot.transactionId ? (
-                            <>
-                              <Icon name="arrow-left-right" size={10} />
-                              {lot.transactionLabel ?? 'Linked'}
-                            </>
-                          ) : (
-                            'off-ledger'
-                          )}
-                        </span>
-                      </span>
-                    </button>
-                  </motion.li>
-                  </Fragment>
-                  );
-                })}
-              </AnimatePresence>
-            </motion.ul>
-          )}
-        </Card>
-        )}
+        {!isGold && historyCard}
 
         <Card className="detail-about">
           <CardHead title="Details" />

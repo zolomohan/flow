@@ -19,11 +19,15 @@ export type NativeTab = 'overview' | 'transactions' | 'investments' | 'cards';
  *  `show`, so the bar can change without rebuilding the app. */
 const TABS: { id: NativeTab; symbol: string }[] = [
   { id: 'overview', symbol: 'square.grid.2x2' },
-  { id: 'transactions', symbol: 'list.bullet.rectangle' },
   { id: 'investments', symbol: 'chart.line.uptrend.xyaxis' },
   { id: 'cards', symbol: 'creditcard' },
+  { id: 'transactions', symbol: 'list.bullet.rectangle' },
 ];
 export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id));
+
+/** Every glass button or group the page has ever put up, so a reload or a
+ *  route change can take down whichever outlived it. */
+const KNOWN_GLASS = ['back', 'add', 'ledger-select', 'ledger-find'];
 
 const onIOS = isDesktop && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
@@ -34,6 +38,11 @@ export const nativeTabsExpected = onIOS;
 /* UIKit's bar outlives the page: a reload paints the splash again under a
    bar still up from before. Put it down at once; `show` brings it back. */
 if (onIOS) invoke(`plugin:${PLUGIN}|set_hidden`, { hidden: true }).catch(() => {});
+/* Glass buttons laid over the page also outlive a reload, and nothing in
+   the page asks for one any more: take down any still up from before. */
+if (onIOS) {
+  for (const id of KNOWN_GLASS) invoke(`plugin:${PLUGIN}|remove_button`, { id }).catch(() => {});
+}
 
 let shown: Promise<number | null> | null = null;
 let active = false;
@@ -45,7 +54,7 @@ export function showNativeTabs(): Promise<number | null> {
     .then((r) => {
       active = true;
       // Anything that held it down before it was up still does.
-      if (sheets > 0) invoke(`plugin:${PLUGIN}|set_hidden`, { hidden: true }).catch(() => {});
+      if (sheets + barOnly > 0) sendHidden();
       return r.height;
     })
     .catch(() => null);
@@ -80,10 +89,70 @@ export function badgeNativeTab(tab: NativeTab, count: number) {
 
 /* A sheet covers the whole screen, but the bar sits above the web view, so
    it would be drawn over the sheet's foot. Every open sheet holds it down;
-   the last to close lets it back up. */
+   the last to close lets it back up.
+
+   A page that lives in the drawer holds only the bar down (`barOnly`): the
+   page itself is still on screen, and the glass buttons laid into its head
+   (`GlassBack`) belong to it, so they stay. */
 let sheets = 0;
-export function holdNativeTabs(open: boolean) {
-  sheets = Math.max(0, sheets + (open ? 1 : -1));
-  if (!active) return;
-  invoke(`plugin:${PLUGIN}|set_hidden`, { hidden: sheets > 0 }).catch(() => {});
+let barOnly = 0;
+function sendHidden() {
+  invoke(`plugin:${PLUGIN}|set_hidden`, { hidden: sheets + barOnly > 0, buttons: sheets > 0 })
+    .catch(() => {});
 }
+export function holdNativeTabs(open: boolean, opts?: { barOnly?: boolean }) {
+  if (opts?.barOnly) barOnly = Math.max(0, barOnly + (open ? 1 : -1));
+  else sheets = Math.max(0, sheets + (open ? 1 : -1));
+  if (!active) return;
+  sendHidden();
+  if (!open && sheets === 0 && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(GLASS_RESTORE));
+  }
+}
+
+/* ------------------------------------------------------------ glass buttons */
+
+/** A glass button UIKit draws over the page at a frame the page measured
+ *  (see `GlassBack`). Moving it is the same call. */
+export function placeGlassButton(b: {
+  id: string; symbol: string; x: number; y: number; size: number; visible: boolean;
+}) {
+  if (!onIOS || !allowed.has(b.id)) return;
+  invoke(`plugin:${PLUGIN}|place_button`, b).catch(() => {});
+}
+
+/** A light haptic tap, where UIKit is there to give one. */
+export function nativeHaptic() {
+  if (!onIOS) return;
+  invoke(`plugin:${PLUGIN}|haptic`).catch(() => {});
+}
+
+export function removeGlassButton(id: string) {
+  if (!onIOS) return;
+  invoke(`plugin:${PLUGIN}|remove_button`, { id }).catch(() => {});
+}
+
+/* Which glass buttons the page on screen may have up. The shell sets it on
+   every route change; anything not in it is taken down, and a late call to
+   place one — a page on its way out, a frame already scheduled — is
+   ignored, so a button never outlives the page that asked for it. */
+let allowed = new Set<string>();
+export function allowGlassButtons(ids: string[]) {
+  const next = new Set(ids);
+  for (const id of allowed) if (!next.has(id)) removeGlassButton(id);
+  // Belt and braces: the known ones go too, whatever was thought to be up.
+  for (const id of KNOWN_GLASS) if (!next.has(id)) removeGlassButton(id);
+  allowed = next;
+  /* A tab's page stays mounted while another tab is up, so arriving on it
+     mounts nothing: tell its glass to measure and go up now. */
+  if (next.size && typeof window !== 'undefined') window.dispatchEvent(new Event(GLASS_RESTORE));
+}
+
+export function onGlassButton(handler: (id: string) => void) {
+  return addPluginListener<{ id: string }>(PLUGIN, 'button', (e) => handler(e.id));
+}
+
+/** The glass buttons are put back where they belong when whatever covered
+ *  the screen goes; this is how a button hears that it should re-measure. */
+export const GLASS_RESTORE = 'native-glass-restore';
+

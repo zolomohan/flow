@@ -4,6 +4,9 @@ const COMMANDS: &[&str] = &[
     "set_hidden",
     "set_badge",
     "set_tint",
+    "place_button",
+    "remove_button",
+    "haptic",
     "register_listener",
     "remove_listener",
 ];

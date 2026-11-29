@@ -1,6 +1,7 @@
 import { useOpensAtTop } from '../lib/detailScroll';
 import { motion } from 'motion/react';
-import { Icon } from '../components/Icon';
+import { GlassBack } from '../components/GlassBack';
+import { useStackPage } from '../lib/stack';
 import { BigMoney } from '../components/Money';
 import { Button, Card, CardHead } from '../components/ui';
 import { personRepayments, type DebtPerson } from '../lib/debts';
@@ -30,6 +31,7 @@ export function PersonDebtDetail({
   /** More handed over, on top of the newest debt still open. */
   onAddMore: () => void;
 }) {
+  useStackPage(true, onBack);
   const topRef = useOpensAtTop<HTMLDivElement>(person.counterparty);
   const lent = person.direction === 'lent';
   const open = person.debts.filter((d) => !d.settled);
@@ -81,9 +83,7 @@ export function PersonDebtDetail({
     <div ref={topRef} className="screen" style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}>
       <header className="screen-head detail-head">
         <div className="detail-id">
-          <button className="detail-back" data-label="Debts" onClick={onBack} aria-label="Back to debts">
-            <Icon name="chevron-left" size={17} />
-          </button>
+          <GlassBack onBack={onBack} label="Back to Debts" />
           <span className="debt-avatar">{initials(person.counterparty)}</span>
           <div>
             <h1>{person.counterparty}</h1>

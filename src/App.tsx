@@ -1,10 +1,10 @@
 import {
-  useCallback, useEffect, useLayoutEffect, useRef, useState,
+  useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type MutableRefObject, type ReactNode,
 } from 'react';
 import type { CSSProperties } from 'react';
 import {
-  AnimatePresence, motion, useTransform,
+  AnimatePresence, motion, useMotionValue, useTransform,
   type MotionValue, type Transition, type Variants,
 } from 'motion/react';
 import { INVESTMENT_TABS, Sidebar, isInvestmentRoute, type Route } from './components/Sidebar';
@@ -13,7 +13,7 @@ import {
   DRAWER_RADIUS, DRAWER_WIDTH, backFade, backProgress, drawerProgress, useDrawer, useDrawerMoving,
 } from './lib/drawer';
 import {
-  NATIVE_TAB_ROUTES, nativeTabsExpected, holdNativeTabs, onNativeAdd, onNativeAddLong, onNativeTab, selectNativeTab,
+  NATIVE_TAB_ROUTES, allowGlassButtons, nativeTabsExpected, holdNativeTabs, onNativeAdd, onNativeAddLong, onNativeTab, selectNativeTab,
   showNativeTabs,
   type NativeTab,
 } from './lib/nativeTabs';
@@ -50,6 +50,8 @@ import { Templates } from './screens/Templates';
 import { Settings } from './screens/Settings';
 import { StoreProvider, useStore } from './lib/store';
 import { usePhone } from './lib/media';
+import { popStackPage, useOverlayUp, useStacked } from './lib/stack';
+import { PageBackContext } from './components/GlassBack';
 import { screenVariants } from './lib/motion';
 import type {
   Account,
@@ -68,7 +70,10 @@ import type {
 
 /** Whether a route has the tab bar: a tab's own page, or one of the three
  *  sleeves the Investments tab opens onto. */
-const tabRoute = (route: Route) => NATIVE_TAB_ROUTES.has(route) || isInvestmentRoute(route);
+/* Only a tab's own page shows the tab bar. The Investments tab's sleeves
+   (funds, gold, deposits) are pages stacked over it, as a holding is over
+   them, and take the whole screen like any other page a step in. */
+const tabRoute = (route: Route) => NATIVE_TAB_ROUTES.has(route);
 
 const ROUTE_KEYS: Route[] = [
   'overview',
@@ -316,16 +321,21 @@ function Shell() {
      to. See `lib/drawer`. */
   const shellRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const stackedEarly = useStacked();
   const { open: drawerOpen, setOpen: setDrawer } = useDrawer({
     page: mainRef,
     enabled: phone,
     // Every page stacked over a tab can be swiped back off it; a tab's own
     // page is the bottom of its stack and has nothing to go back to. With
     // nothing behind it in the trail, back is where it would have come from.
-    canBack: !NATIVE_TAB_ROUTES.has(route),
-    onBack: canBack
-      ? swipedBack
-      : () => setRoute(isInvestmentRoute(route) ? 'investments' : 'overview'),
+    // A page stacked inside the one on screen (a holding over its sleeve, a
+    // card over Cards) goes back to that page first, as its back button does.
+    canBack: !NATIVE_TAB_ROUTES.has(route) || stackedEarly,
+    onBack: () => {
+      if (popStackPage()) return;
+      if (canBack) swipedBack();
+      else setRoute(isInvestmentRoute(route) ? 'investments' : 'overview');
+    },
     // The drawer is the Dashboard's: everywhere else a swipe from the left
     // edge is back, and nothing else.
     canOpen: route === 'overview',
@@ -334,7 +344,15 @@ function Shell() {
   /* Pages reached through the drawer are a step aside from the tabs, not a
      tab of their own: they take the whole screen, and back (the edge swipe)
      is the way out. */
-  const tabless = phone && !tabRoute(route);
+  // So is any page stacked over a tab's own (a holding, a folder, a person).
+  const stacked = useStacked();
+  const tabless = phone && (!tabRoute(route) || stacked);
+  const pageBack = useMemo(
+    () => (phone && tabless && !stacked
+      ? () => (canBack ? back() : setRoute(isInvestmentRoute(route) ? 'investments' : 'overview'))
+      : null),
+    [phone, tabless, stacked, canBack, back, setRoute, route],
+  );
   /* The screen rides right off the panel, rounding the edge it leaves by;
      the page inside follows a back swipe off the right edge. */
   const screenX = useTransform(drawerProgress, [0, 1], [0, DRAWER_WIDTH]);
@@ -413,11 +431,18 @@ function Shell() {
     holdNativeTabs(true);
     return () => holdNativeTabs(false);
   }, [drawerMoving]);
+  /* The glass UIKit draws into a page's head belongs to that page alone:
+     anything another page left up comes down the moment the route moves. */
+  useEffect(() => {
+    if (nativeTabsH === null) return;
+    allowGlassButtons([]);
+  }, [nativeTabsH, route, stacked]);
   // UIKit's bar steps down on a drawer page the same way it does for a sheet.
   useEffect(() => {
     if (nativeTabsH === null || !tabless) return;
-    holdNativeTabs(true);
-    return () => holdNativeTabs(false);
+    // The bar only: the page's own glass buttons stay with the page.
+    holdNativeTabs(true, { barOnly: true });
+    return () => holdNativeTabs(false, { barOnly: true });
   }, [nativeTabsH, tabless]);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -810,7 +835,10 @@ function Shell() {
         onOpenTransaction={openTransactionById}
       />
     ) : route === 'accounts' ? (
-      <Accounts onEditAccount={editAccount} onAddAccount={newAccount} />
+      <Accounts
+        onEditAccount={editAccount}
+        onAddAccount={newAccount}
+      />
     ) : route === 'cards' ? (
       <Cards
         onOpenAccount={openAccountTransactions}
@@ -910,6 +938,12 @@ function Shell() {
           slides off it, so the panel is revealed rather than covered. On a
           window the transforms stay off — any transform would make this the
           containing block for the fixed things inside a screen. */}
+      {/* Every page reached from the drawer — anything that is not a tab's
+          own page — is a step aside from the tabs, and its title says so
+          with the glass back button before it (`PageTitle`). Pages stacked
+          over one (a folder, a holding) draw their own, so this is null
+          while one is up. */}
+      <PageBackContext.Provider value={pageBack}>
       <motion.main
         ref={mainRef}
         className="main"
@@ -928,6 +962,7 @@ function Shell() {
             and which would otherwise sit over the top of every screen
             swallowing the taps meant for it. */}
         {!phone && <div className="titlebar-drag main-drag" data-tauri-drag-region />}
+
         {/* While the screen is out it stops taking taps and becomes the way
             back to it. */}
         {phone && (
@@ -958,6 +993,7 @@ function Shell() {
           </div>
         )}
       </motion.main>
+      </PageBackContext.Provider>
 
       <TransactionSheet
         open={txOpen}
@@ -1066,7 +1102,7 @@ export default function App() {
 }
 
 /** The tabs the phone keeps mounted, in the bar's order. */
-const PHONE_TABS: Route[] = ['overview', 'transactions', 'investments', 'cards'];
+const PHONE_TABS: Route[] = ['overview', 'investments', 'cards', 'transactions'];
 
 /** How far the page underneath slides left while one is pushed over it. */
 const UNDER = 'translateX(-28%)';
@@ -1133,8 +1169,13 @@ function PhoneStack({
      top page has been dragged, and the tabs travel the same distance scaled
      to theirs. The shade over them works the same way: faded in and out
      with the push, and thinned by the swipe, the two opacities multiplying. */
-  const swipeX = useTransform(pageX, (p) => -UNDER_SHARE * p);
-  const swipeShade = useTransform(pageX, (p) => 1 - p / (window.innerWidth || 1));
+  /* A page up as a layer over its list moves alone under the swipe: the
+     card and the tabs beneath it stay where they are. */
+  const overlayUp = useOverlayUp();
+  const still = useMotionValue(0);
+  const cardX = overlayUp ? still : pageX;
+  const swipeX = useTransform(cardX, (p) => -UNDER_SHARE * p);
+  const swipeShade = useTransform(cardX, (p) => 1 - p / (window.innerWidth || 1));
   const shift = move === 'swipe' ? NONE : PUSH;
   /* A tab coming back to the front, or a card going, changes which page the
      grain follows without either changing size, so nothing else would ask.
@@ -1188,7 +1229,7 @@ function PhoneStack({
             animate="animate"
             exit="exit"
           >
-            <motion.div className="stack-card-inner" style={{ x: pageX }}>
+            <motion.div className="stack-card-inner" style={{ x: cardX }}>
               <ScrollPane stop={stop} marks={marks} still>
                 {pageFor(route)}
               </ScrollPane>
@@ -1199,3 +1240,4 @@ function PhoneStack({
     </motion.div>
   );
 }
+

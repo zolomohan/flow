@@ -9,6 +9,9 @@ Everything the page needs to drive the native tab bar.
 - `allow-set-hidden`
 - `allow-set-badge`
 - `allow-set-tint`
+- `allow-place-button`
+- `allow-remove-button`
+- `allow-haptic`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -20,6 +23,58 @@ Everything the page needs to drive the native tab bar.
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`native-tabs:allow-haptic`
+
+</td>
+<td>
+
+Enables the haptic command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-haptic`
+
+</td>
+<td>
+
+Denies the haptic command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-place-button`
+
+</td>
+<td>
+
+Enables the place_button command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-place-button`
+
+</td>
+<td>
+
+Denies the place_button command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -43,6 +98,32 @@ Enables the register_listener command without any pre-configured scope.
 <td>
 
 Denies the register_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-remove-button`
+
+</td>
+<td>
+
+Enables the remove_button command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-remove-button`
+
+</td>
+<td>
+
+Denies the remove_button command without any pre-configured scope.
 
 </td>
 </tr>

@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { PriceHistory } from '../components/PriceHistory';
-import { Button, Card, Empty, Segmented, Sheet, type SegmentOption } from '../components/ui';
+import { Button, Card, CardHead, Empty, Segmented, Sheet, type SegmentOption } from '../components/ui';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { dayLabel, money, percent, perUnit, quantity, shortDayLabel, unitPrice } from '../lib/format';
@@ -13,6 +13,10 @@ import { isDeposit } from '../lib/types';
 import type {
   Holding, HoldingKind, InvestmentTab, InvestmentLot, ValuePoint,
 } from '../lib/types';
+import { PageTitle } from '../components/GlassBack';
+import { InvestedReturnCard, RangePick, ValueHero, rangeDays, type InvestRange } from '../components/InvestCards';
+import { PHONE, useMediaQuery } from '../lib/media';
+import { StackOverlay } from '../components/StackOverlay';
 
 /** How much of each line the cards carry. A year is the read most people
  *  have in mind when they glance at a holding. */
@@ -80,6 +84,23 @@ export function Investments({
   // Held by id rather than by object: the store hands back fresh holdings
   // after every write, and the open page should follow them.
   const [openId, setOpenId] = useState<string | null>(null);
+  /* The phone reads each sleeve as Investments does: the window at the
+     head's right, and the sleeve's value over it in the navy card. */
+  const phone = useMediaQuery(PHONE);
+  const [range, setRange] = useState<InvestRange>('366');
+  const [heroLine, setHeroLine] = useState<ValuePoint[] | null>(null);
+  useEffect(() => {
+    if (!phone) return;
+    let live = true;
+    setHeroLine(null);
+    const days = rangeDays(range);
+    (tab === 'gold' ? api.goldValueSeries(days, null) : api.sleeveValueSeries(tab, days))
+      .then((points) => live && setHeroLine(points))
+      .catch(() => live && setHeroLine([]));
+    return () => {
+      live = false;
+    };
+  }, [phone, tab, range, revision]);
 
   // A book that predates the price history — or one whose prices were last
   // fetched before it existed — has holdings but no lines to draw. Ask for
@@ -153,7 +174,11 @@ export function Investments({
       ),
     [holdings, tab],
   );
-  const open = useMemo(() => mine.filter((h) => !h.closed), [mine]);
+  // Gold reads best by what each piece is worth, the heaviest first.
+  const open = useMemo(() => {
+    const live = mine.filter((h) => !h.closed);
+    return tab === 'gold' ? [...live].sort((a, b) => b.marketValue - a.marketValue) : live;
+  }, [mine, tab]);
   const closed = useMemo(() => mine.filter((h) => h.closed), [mine]);
 
   const value = open.reduce((sum, h) => sum + h.marketValue, 0);
@@ -199,8 +224,7 @@ export function Investments({
   const asOf = priced.length ? priced[priced.length - 1] : undefined;
   const unpriced = open.filter((h) => !isDeposit(h.kind) && !h.priceE4).length;
 
-  if (viewing) {
-    return (
+  const detail = viewing ? (
       <HoldingDetail
         holding={viewing}
         share={portfolio > 0 ? viewing.marketValue / portfolio : 0}
@@ -209,8 +233,9 @@ export function Investments({
         onAddLot={() => onAddLot(viewing)}
         onEditLot={(lot) => onEditLot(viewing, lot)}
       />
-    );
-  }
+    ) : null;
+  // On the phone the holding is a layer over this list, which stays under it.
+  if (detail && !phone) return detail;
 
   /* The same empty page whether the book holds nothing at all or only
      nothing of this kind: each sleeve has its own line in the sidebar now,
@@ -238,10 +263,11 @@ export function Investments({
   );
 
   return (
+    <>
     <div className="screen">
       <header className="screen-head">
         <div>
-          <h1>{TITLES[tab]}</h1>
+          <PageTitle>{TITLES[tab]}</PageTitle>
           <p>
             {holdings.length === 0
               ? 'Gold and mutual funds, valued at what they would fetch today.'
@@ -251,6 +277,7 @@ export function Investments({
           </p>
         </div>
         <div className="head-actions">
+          {phone && holdings.length > 0 && <RangePick value={range} onChange={setRange} />}
           <Button
             icon="refresh-cw"
             onClick={() => refreshPrices()}
@@ -276,7 +303,43 @@ export function Investments({
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.16 }}
           >
-            {open.length > 0 && (
+            {phone && open.length > 0 && (
+              <>
+                <ValueHero value={value} line={heroLine} tint={TINTS[tab]} />
+                {tab === 'deposit' ? (
+                  <InvestedReturnCard
+                    invested={invested}
+                    gain={gain}
+                    tint={TINTS[tab]}
+                    title="Principal vs interest"
+                    inLabel="Principal"
+                    gainLabel="Interest"
+                  />
+                ) : tab === 'fund' ? (
+                  <InvestedReturnCard invested={invested} gain={gain} tint={TINTS[tab]} />
+                ) : (
+                  /* Gold was weighed, not bought: what it is, and the rate it
+                     is valued at — which opens the rate's own year. */
+                  <Card className="pf-gold">
+                    <CardHead title="Weight and rate" />
+                    <div className="pf-gold-row">
+                      <span>
+                        <small>Weight</small>
+                        <strong>{quantity(grams, 'g')}</strong>
+                        <em>{open.length} {open.length === 1 ? 'piece' : 'pieces'}</em>
+                      </span>
+                      <button type="button" className="is-right" onClick={() => setRateOpen(true)}>
+                        <small>Rate · {carats(ratePurity)}</small>
+                        <strong>{rate ? unitPrice(rate) : '—'}</strong>
+                        <em className={rateMove >= 0 ? 'is-up' : 'is-down'}>a gram · see the year</em>
+                      </button>
+                    </div>
+                  </Card>
+                )}
+              </>
+            )}
+
+            {!phone && open.length > 0 && (
               <div className="holding-summary">
                 <div className="holding-total">
                   <span>Market value</span>
@@ -344,7 +407,7 @@ export function Investments({
               </div>
             )}
 
-            {tab === 'gold' && open.length > 0 && (
+            {!phone && tab === 'gold' && open.length > 0 && (
               <PriceHistory
                 title="Your gold"
                 hint={
@@ -374,7 +437,7 @@ export function Investments({
               />
             )}
 
-            {tab === 'fund' && open.length > 0 && (
+            {!phone && tab === 'fund' && open.length > 0 && (
               <PriceHistory
                 title="Your funds"
                 hint="your units, day by day"
@@ -385,7 +448,7 @@ export function Investments({
               />
             )}
 
-            {tab === 'deposit' && open.length > 0 && (
+            {!phone && tab === 'deposit' && open.length > 0 && (
               <PriceHistory
                 title="Your deposits"
                 hint="what you have put in, and what it has earned"
@@ -407,6 +470,13 @@ export function Investments({
               </Card>
             )}
 
+            {phone && open.length > 0 && (
+              /* The Ledger's section head over each run of holdings. */
+              <header className="day-head pf-section">
+                <span>{tab === 'fund' ? 'Open holdings' : 'Holdings'}</span>
+                <span className="day-net">{open.length}</span>
+              </header>
+            )}
             {open.length === 0 ? (
               sleeveEmpty
             ) : (
@@ -430,7 +500,31 @@ export function Investments({
               </motion.div>
             )}
 
-            {closed.length > 0 && (
+            {phone && closed.length > 0 && (
+              <>
+                <header className="day-head pf-section">
+                  <span>Closed holdings</span>
+                  <span className="day-net">
+                    {closed.length} · {money(closed.reduce((sum, h) => sum + h.realised, 0))} realised
+                  </span>
+                </header>
+                <motion.div className="holding-cards" variants={listVariants} initial="initial" animate="animate">
+                  {closed.map((holding) => (
+                    <HoldingCard
+                      key={holding.id}
+                      holding={holding}
+                      tint="var(--ink-4)"
+                      line={series?.[holding.id] ?? []}
+                      loading={series === null}
+                      share={0}
+                      onOpen={() => setOpenId(holding.id)}
+                    />
+                  ))}
+                </motion.div>
+              </>
+            )}
+
+            {!phone && closed.length > 0 && (
               /* The same fold the settled debts and the Siri history use:
                  a thing you have finished with, kept because it is the only
                  place this sleeve's history can be read. */
@@ -534,6 +628,8 @@ export function Investments({
         />
       </Sheet>
     </div>
+    {phone && <StackOverlay open={Boolean(detail)}>{detail}</StackOverlay>}
+    </>
   );
 }
 
@@ -615,9 +711,6 @@ function HoldingCard({
   const held = soldOut && from && to ? whileHeld(line, from, to) : line;
   const heldFor = from && to ? monthsBetween(from, to) : null;
 
-  // Which way the holding has gone over the window — what it is worth now
-  // against what it was worth then, instalments and all.
-  const move = held.length > 1 ? held[held.length - 1].value - held[0].value : 0;
   const up = (soldOut ? realisedGain : gain) >= 0;
 
   // The rate is already under the value on a gold card, so its third figure
@@ -698,7 +791,7 @@ function HoldingCard({
     <motion.button
       type="button"
       variants={itemVariants}
-      className={`holding-card ${holding.closed ? 'is-closed' : ''}`}
+      className={`holding-card ${holding.closed ? 'is-closed' : ''} ${isGold || deposit ? 'is-gold' : ''}`}
       style={{ ['--tint' as any]: tint }}
       onClick={onOpen}
       whileTap={{ scale: 0.995 }}
@@ -712,8 +805,31 @@ function HoldingCard({
         </span>
         <span className="hc-id">
           <span className="holding-name">{title}</span>
-          {detail && <span className="holding-held">{detail}</span>}
+          {isGold ? (
+            // One rate prices every piece, so a piece is its weight and
+            // fineness; its value sits on the same line, at the right.
+            <span className="holding-held">
+              {quantity(holding.unitsE4, 'g')} · {carats(holding.purityE4)}
+            </span>
+          ) : deposit ? (
+            // A deposit is its rate and when it ends.
+            <span className="holding-held">
+              {[
+                holding.rateE4 ? `${holding.rateE4 / 10_000}%` : null,
+                holding.maturesOn
+                  ? `matures ${new Date(`${holding.maturesOn}T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`
+                  : null,
+              ].filter(Boolean).join(' · ') || (holding.kind === 'rd' ? 'Recurring deposit' : 'Fixed deposit')}
+            </span>
+          ) : (
+            detail && <span className="holding-held">{detail}</span>
+          )}
         </span>
+        {(isGold || deposit) && (
+          <span className="hc-inline-value">
+            {deposit || priced ? money(holding.marketValue) : 'No price'}
+          </span>
+        )}
         <span className="holding-chevron">
           <Icon name="chevron-right" size={16} />
         </span>
@@ -775,9 +891,8 @@ function HoldingCard({
                   // A holding sold out of is coloured by what it made, not by
                   // where its line happens to end: the last days of one are
                   // the sale, and a sale is not a fall.
-                  stroke={
-                    (soldOut ? realisedGain : move) >= 0 ? 'var(--green)' : 'var(--red)'
-                  }
+                  // In the sleeve's own colour, as the page's value card is.
+                  stroke={tint}
                 />
                 {/* The window the line covers, rather than its last price —
                     the NAV is already among the figures below. */}

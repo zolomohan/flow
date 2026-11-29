@@ -4,6 +4,8 @@ import { Icon } from '../components/Icon';
 import { MonthNav, periodLabel } from '../components/MonthNav';
 import { Donut, Sparkline, SpendBars } from '../components/charts';
 import { Button, Card, Empty } from '../components/ui';
+import { BigMoney } from '../components/Money';
+import { PHONE, useMediaQuery } from '../lib/media';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import {
@@ -38,6 +40,7 @@ export function Cards({
   onOpenCategory: (categoryId: string, span: number) => void;
   onOpenTransaction: (tx: Transaction) => void;
 }) {
+  const phone = useMediaQuery(PHONE);
   const { accounts, month, setMonth, span, setSpan, revision } = useStore();
   const [data, setData] = useState<CardsOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -131,6 +134,119 @@ export function Cards({
     ? Math.min(1, data.outstanding / data.creditLimit)
     : 0;
   const delta = data ? percentDelta(data.spend, data.prevSpend) : null;
+
+  /* The phone: headed as the Dashboard is — the title, the window at its
+     right — then the Dashboard's navy card for what is owed, the
+     four totals as tiles, and the year of spending as a card of its own.
+     The cards themselves are as they were. */
+  if (phone) {
+    const tone = (t: 'good' | 'bad' | 'warn' | 'flat') =>
+      t === 'good' ? 'is-up' : t === 'bad' ? 'is-down' : t === 'warn' ? 'is-warn' : '';
+    const billedTone = !data ? 'flat' : nextDue && nextDue.days < 0 ? 'bad' : data.billed > 0 ? 'warn' : 'good';
+    const tiles = data ? [
+      {
+        label: 'Billed',
+        value: money(data.billed),
+        tone: billedTone,
+        hint: nextDue ? `${nextDue.card.name} ${dueWords(nextDue.days)}` : 'nothing due',
+      },
+      { label: 'Unbilled', value: money(data.unbilled), tone: 'flat', hint: 'since the statements' },
+      {
+        label: `Spent · ${label}`,
+        value: money(data.spend),
+        tone: delta !== null && delta > 0 ? 'bad' : 'flat',
+        hint: delta === null ? 'nothing to compare' : `${percent(delta, { sign: true })} on ${compactMoney(data.prevSpend)}`,
+      },
+      {
+        label: `Paid · ${label}`,
+        value: money(data.paid),
+        tone: data.paid > 0 ? 'good' : 'flat',
+        hint: data.paid >= data.spend ? 'more off than on' : `${compactMoney(data.spend - data.paid)} more went on`,
+      },
+    ] as const : [];
+    return (
+      <div className="screen cards-screen is-phone-cards">
+        {/* Headed as the Dashboard is: the title, the window at its right. */}
+        <header className="screen-head cards-head">
+          <h1>Cards</h1>
+          <MonthNav month={month} onChange={setMonth} span={span} onSpanChange={setSpan} />
+        </header>
+
+        {data && (
+          <>
+            <motion.section
+              className="hero cards-hero"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={spring}
+            >
+              <span className="hero-label">Outstanding</span>
+              <div className="hero-value">
+                <BigMoney value={data.outstanding} className="hero-amount" />
+              </div>
+              <span className="cards-hero-line">
+                {data.creditLimit > 0 ? (
+                  <>
+                    {money(data.available)} left of {money(data.creditLimit)} ·{' '}
+                    <b className={used > 0.7 ? 'is-high' : ''}>{percent(used * 100)} used</b>
+                  </>
+                ) : (
+                  'no credit limits set'
+                )}
+              </span>
+              {/* Who owes what, as one rule across the card. */}
+              <div className="cards-hero-bar">
+                {cards
+                  .filter((card) => card.outstanding > 0)
+                  .map((card) => (
+                    <i
+                      key={card.id}
+                      title={`${card.name} · ${money(card.outstanding)}`}
+                      style={{ background: card.color, flexGrow: card.outstanding }}
+                    />
+                  ))}
+                {data.creditLimit > data.outstanding && (
+                  <i className="is-free" style={{ flexGrow: data.creditLimit - data.outstanding }} />
+                )}
+              </div>
+            </motion.section>
+
+            <div className="pf-stats is-two">
+              {tiles.map((t) => (
+                <Card key={t.label} className="pf-stat">
+                  <span className="pf-stat-label">{t.label}</span>
+                  <strong className={tone(t.tone)}>{t.value}</strong>
+                  <small className={t.tone === 'warn' || t.tone === 'bad' ? tone(t.tone) : ''}>{t.hint}</small>
+                </Card>
+              ))}
+            </div>
+
+            <Card className="cards-year">
+              <SectionHead title="What went on the cards" hint="month by month" />
+              <SpendBars
+                points={data.monthly.map((m) => ({ bucket: m.bucket, value: m.expense }))}
+                labelOf={shortMonthLabel}
+                height={170}
+                color="var(--ink-3)"
+                openLast
+              />
+            </Card>
+
+            <motion.div
+              className="wallet-strip"
+              variants={listVariants}
+              initial="initial"
+              animate="animate"
+            >
+              {cards.map((card) => (
+                <CardFace key={card.id} card={card} onOpen={() => setOpenId(card.id)} />
+              ))}
+            </motion.div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="screen cards-screen">
