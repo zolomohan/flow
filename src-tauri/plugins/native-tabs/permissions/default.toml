@@ -8,6 +8,7 @@ permissions = [
   "allow-set-hidden",
   "allow-set-badge",
   "allow-set-tint",
+  "allow-set-ground",
   "allow-place-button",
   "allow-remove-button",
   "allow-haptic",

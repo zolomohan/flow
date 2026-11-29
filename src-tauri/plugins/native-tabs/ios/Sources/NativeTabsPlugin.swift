@@ -26,6 +26,10 @@ struct TintArgs: Decodable {
   let color: String
 }
 
+struct GroundArgs: Decodable {
+  let color: String
+}
+
 /// A glass button laid over the page at a place the page measured: its id,
 /// the SF Symbol it shows, and its frame in the web view's points.
 struct ButtonArgs: Decodable {
@@ -149,6 +153,58 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
 
   override func load(webview: WKWebView) {
     self.webview = webview
+    hideFormAccessoryBar(webview)
+  }
+
+  // MARK: - The keyboard
+
+  /// WebKit puts a bar of its own over the keyboard whenever a field has
+  /// focus: back, forward and Done, on a strip of glass that shows whatever
+  /// is under the page through it. The app has no forms to step through and
+  /// every sheet has its own way out, so the bar goes. It is the content
+  /// view's `inputAccessoryView`; the content view is swapped, once, for a
+  /// subclass of its own class that answers nil.
+  private func hideFormAccessoryBar(_ webview: WKWebView) {
+    guard
+      let content = webview.scrollView.subviews.first(where: {
+        String(describing: type(of: $0)).hasPrefix("WKContent")
+      })
+    else { return }
+    let base: AnyClass = type(of: content)
+    let name = "FlowNoAccessory_\(NSStringFromClass(base))"
+    if NSStringFromClass(base) == name { return }
+    var bare: AnyClass? = NSClassFromString(name)
+    if bare == nil, let made = objc_allocateClassPair(base, name, 0) {
+      let none: @convention(block) (AnyObject) -> AnyObject? = { _ in nil }
+      class_addMethod(
+        made, #selector(getter: UIResponder.inputAccessoryView),
+        imp_implementationWithBlock(none), "@@:")
+      objc_registerClassPair(made)
+      bare = made
+    }
+    if let bare = bare { object_setClass(content, bare) }
+  }
+
+  /// The page's own ground, as `#rrggbb`, for everything UIKit draws around
+  /// it: the web view, the scroll view the keyboard pushes up, and what shows
+  /// past the page's end. These start as the splash's navy (`tauri.conf`),
+  /// which is what showed through above the keyboard in every theme.
+  @objc public func setGround(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(GroundArgs.self), let color = UIColor(hex: args.color)
+    else {
+      invoke.reject("setGround needs a #rrggbb color.")
+      return
+    }
+    DispatchQueue.main.async {
+      if let webview = self.webview {
+        webview.backgroundColor = color
+        webview.scrollView.backgroundColor = color
+        if #available(iOS 15.0, *) { webview.underPageBackgroundColor = color }
+        webview.superview?.backgroundColor = color
+        webview.window?.backgroundColor = color
+      }
+      invoke.resolve()
+    }
   }
 
   private func emptyPage() -> UIViewController {

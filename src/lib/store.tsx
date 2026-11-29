@@ -12,6 +12,7 @@ import { listen } from '@tauri-apps/api/event';
 import { api, isDesktop } from './api';
 import { monthKey, setAmountsHidden } from './format';
 import { isDeposit } from './types';
+import { setNativeGround } from './nativeTabs';
 import type {
   Account,
   BulkResult,
@@ -270,6 +271,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    setNativeGround();
     localStorage.setItem('midas.theme', theme);
     if (theme !== 'light') lastDark.current = theme;
   }, [theme]);

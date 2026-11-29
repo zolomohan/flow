@@ -3739,3 +3739,78 @@ html:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-avatar).has-logo {
   }
   .glass-back:active { transform: translateZ(0) scale(0.92); }
 }
+
+/* ───────────────── Ask on the phone: the head and the composer stay put and
+   only the conversation scrolls, in a pane of its own between them. The page
+   itself never moves, so the grain behind it never drifts, and the head no
+   longer has to paint a copy of the grain over the chat to hide it — a copy
+   that could not line up with the shell's on iOS (`fixed` backgrounds are
+   not fixed there) and showed as a cut across the page. The conversation
+   fades out under the head instead of being covered by it. */
+@media (max-width: 760px) {
+  .app.is-phone .main-scroll:has(> .ask-layout) { overflow-y: hidden; }
+  .app.is-phone .main-scroll:has(> .ask-layout)::after { content: none; }
+  .ask-layout {
+    height: calc(100% - var(--kb, 0px));
+    min-height: 0;
+  }
+  .ask-layout > .ask-screen {
+    min-height: 0;
+    gap: 0;
+    padding: 0;
+  }
+  .ask-head {
+    position: relative;
+    flex-shrink: 0;
+    margin: 0;
+    padding: var(--ask-top) 16px 6px;
+    background: none;
+  }
+  .ask-notice { flex-shrink: 0; margin: 6px 16px 0; }
+  .ask-log {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 18px 16px 14px;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 10px), transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 10px), transparent);
+  }
+
+  /* The composer: one rounded field across the foot, the size every other
+     field on the phone is typed at, clear of the home indicator (or sitting
+     on the keyboard, which `--kb` has already lifted the column over). */
+  .ask-composer {
+    position: relative;
+    bottom: auto;
+    flex-shrink: 0;
+    gap: 4px;
+    margin: 0 12px max(8px, calc(env(safe-area-inset-bottom, 0px) + 10px - var(--kb, 0px)));
+    padding: 5px;
+    border-radius: 24px;
+    border-color: var(--line);
+    box-shadow: 0 6px 20px -10px rgba(16, 24, 48, 0.28);
+  }
+  .ask-compose-row { align-items: flex-end; gap: 2px; }
+  .ask-composer textarea {
+    min-height: 36px;
+    max-height: 132px;
+    padding: 8px 6px;
+    font-size: 16px;
+    font-weight: 450;
+    line-height: 1.3;
+  }
+  /* The hint on one line, cut short, rather than wrapping the empty field
+     to twice its height. */
+  .ask-composer textarea::placeholder {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ask-auto,
+  .ask-clip,
+  .ask-send { width: 36px; min-width: 36px; height: 36px; }
+  .ask-auto.is-on { width: auto; }
+  .ask-attached { padding: 4px 4px 0; }
+}
