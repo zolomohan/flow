@@ -264,3 +264,180 @@
 @media print {
   :root { --grain-paper: none; --grain-band: none; }
 }
+
+/* ==================================================================
+   Display — what Settings sets on this device (`lib/display.ts`).
+   Each choice is an attribute on the root; these blocks are all the
+   drawing it needs. They come after the themes so they win over them.
+   ================================================================== */
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/AtkinsonHyperlegibleNext-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/AtkinsonHyperlegibleNext-500.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/AtkinsonHyperlegibleNext-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/AtkinsonHyperlegibleNext-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* ------------------------------------------------------------ accent
+
+   The colour of "the thing that is chosen": a selected tab, a focused
+   field, a link, a progress bar. It is `--blue` everywhere in the
+   stylesheets, so the accent is a new `--blue`. Transfers are blue for
+   what they are rather than because blue is the accent, so they keep
+   theirs. Each accent has a light-side value deep enough to be text on
+   white and paper, and a lifted dark-side one that reads on the darks. */
+:root[data-accent] {
+  --blue: var(--accent-l);
+  --blue-bright: var(--accent-lb);
+  --blue-soft: color-mix(in srgb, var(--accent-l) 11%, var(--surface));
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent-l) 20%, transparent);
+  --transfer: #118ae4;
+  --transfer-soft: #e7f2fd;
+}
+:root[data-mode='dark'][data-accent] {
+  --blue: var(--accent-d);
+  --blue-bright: var(--accent-db);
+  --blue-soft: color-mix(in srgb, var(--accent-d) 18%, var(--surface));
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent-d) 28%, transparent);
+  --transfer: #3b9dfb;
+  --transfer-soft: color-mix(in srgb, #3b9dfb 18%, var(--surface));
+}
+:root[data-accent='navy'] {
+  --accent-l: #20294c; --accent-lb: #3a4a80;
+  --accent-d: #9aa8e0; --accent-db: #b7c2ee;
+}
+:root[data-accent='green'] {
+  --accent-l: #0d7a2c; --accent-lb: #1a9a40;
+  --accent-d: #42c251; --accent-db: #93ea62;
+}
+:root[data-accent='teal'] {
+  --accent-l: #0c766b; --accent-lb: #169486;
+  --accent-d: #2dd4bf; --accent-db: #5eead4;
+}
+:root[data-accent='violet'] {
+  --accent-l: #7c3aed; --accent-lb: #8f55f2;
+  --accent-d: #a78bfa; --accent-db: #c4b5fd;
+}
+:root[data-accent='rose'] {
+  --accent-l: #cf1a6c; --accent-lb: #e0348a;
+  --accent-d: #f472b6; --accent-db: #f9a8d4;
+}
+:root[data-accent='amber'] {
+  --accent-l: #b25e00; --accent-lb: #d97706;
+  --accent-d: #f0b429; --accent-db: #fcd34d;
+}
+
+/* ------------------------------------------------------------ grain off */
+:root[data-grain='off'] {
+  --grain-paper: none;
+  --grain-band: none;
+}
+
+/* ------------------------------------------------------------ typeface */
+:root[data-font='atkinson'] {
+  --font: 'Atkinson Hyperlegible Next', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* Drawn to be told apart; squeezing the letters undoes that. */
+  --tight: 0em;
+}
+:root[data-font='system'] {
+  --font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --tight: -0.02em;
+}
+
+/* ------------------------------------------------------------ more contrast
+
+   The secondary inks close up on the ink and the lines firm up; nothing
+   changes colour, only strength. One block per side. */
+:root[data-contrast='more'] {
+  --ink-2: #3c4262;
+  --ink-3: #5a6080;
+  --ink-4: #868ba5;
+  --line: #b6bacd;
+  --line-soft: #ccd0de;
+  --line-strong: #959ab3;
+  --ring: 0 0 0 3px color-mix(in srgb, var(--blue) 45%, transparent);
+}
+:root[data-mode='dark'][data-contrast='more'] {
+  --ink-2: #d9dbe5;
+  --ink-3: #b6b9c8;
+  --ink-4: #8a8ea2;
+  --line: #4b5066;
+  --line-soft: #3b3f52;
+  --line-strong: #6a7089;
+}
+
+/* ------------------------------------------------------------ colour-blind safe
+
+   Money in is green and money out is red, and for about one man in
+   twelve those are the same colour. Here they are blue and orange,
+   which the red-green kinds tell apart, set a step apart in lightness
+   too. Transfers, blue already, move to violet so blue means one thing. */
+:root[data-vision='safe'] {
+  --green: #1a5fd0;
+  --green-bright: #3b82f6;
+  --green-soft: #e6eefc;
+  --red: #c2410c;
+  --red-soft: #fbe8df;
+  --amber: #a16207;
+  --transfer: var(--violet);
+  --transfer-soft: var(--violet-soft);
+}
+:root[data-mode='dark'][data-vision='safe'] {
+  --green: #5aa0ff;
+  --green-bright: #8ec0ff;
+  --green-soft: #13284a;
+  --red: #f08a3c;
+  --red-soft: #3a2314;
+  --amber: #f5c542;
+}
+
+/* ------------------------------------------------------------ less glass
+
+   The glass circles and bars drawn solid: no blur, and the surface
+   behind them rather than a tint of whatever scrolls under. UIKit's
+   own bar on the phone follows the phone's own setting. */
+html:root[data-transparency='reduce'] {
+  --glass-bg: var(--surface);
+  --glass-border: var(--line);
+  --glass-blur: none;
+}
+:root[data-transparency='reduce'] *,
+:root[data-transparency='reduce'] *::before,
+:root[data-transparency='reduce'] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ------------------------------------------------------------ less motion */
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ------------------------------------------------------------ page width (desktop) */
+@media (min-width: 761px) {
+  :root[data-width='compact'] .screen { max-width: 960px; }
+  :root[data-width='full'] .screen { max-width: none; }
+}

@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { Icon, SiriMark } from '../components/Icon';
 import { Button, Card, Empty, Field, Segmented, Select, Sheet, Switch, TextInput } from '../components/ui';
 import type { SelectOption } from '../components/ui';
-import { useStore } from '../lib/store';
+import { CAPTURE_AUTO, useStore } from '../lib/store';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import { dayKey, dayLabel, money, paiseToRupeeString, rupeesToPaise, timeLabel } from '../lib/format';
 import type { Capture, TransactionInput, TxKind } from '../lib/types';
@@ -130,9 +130,6 @@ function byDay(list: Capture[]) {
   }
   return days;
 }
-
-/** Where the capture auto mode switch is kept in the book. */
-const CAPTURE_AUTO = 'capture_auto';
 
 /**
  * What was said, and what it became.

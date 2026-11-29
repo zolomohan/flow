@@ -3,11 +3,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from './Icon';
 import { MerchantLogo } from './MerchantLogo';
 import { IconButton } from './ui';
-import { compactMoney, money, monthLabel, shiftMonth } from '../lib/format';
+import { compactMoney, money, monthLabel, shiftMonth, weekdayLabels, weekLead } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { PlanOccurrence } from '../lib/types';
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const tint = (o: PlanOccurrence) =>
   o.categoryColor ?? (o.kind === 'income' ? 'var(--green)' : 'var(--ink-3)');
@@ -49,8 +48,8 @@ export function PlanCalendar({
   const [year, monthNo] = month.split('-').map(Number);
   const first = new Date(year, monthNo - 1, 1);
   const days = new Date(year, monthNo, 0).getDate();
-  // Monday-first, like every calendar anybody actually keeps bills in.
-  const offset = (first.getDay() + 6) % 7;
+  // Monday-first unless Settings says Sunday.
+  const offset = weekLead(first);
 
   const out = occurrences
     .filter((o) => o.kind !== 'income' && !o.skipped)
@@ -94,8 +93,8 @@ export function PlanCalendar({
       </header>
 
       <div className="plan-cal-grid">
-        {WEEKDAYS.map((label) => (
-          <span key={label} className="plan-cal-weekday">{label}</span>
+        {weekdayLabels('short').map((label, i) => (
+          <span key={i} className="plan-cal-weekday">{label}</span>
         ))}
         {Array.from({ length: offset }).map((_, i) => (
           <span key={`pad-${i}`} className="plan-cal-pad" />

@@ -13,6 +13,7 @@ import { useStore } from '../lib/store';
 import {
   accountWorth, compactMoney, dayLabel, initials, money,
   monthLabel, percent, percentDelta, shortMonthLabel,
+  weekdayLabels, weekLead,
 } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import { cadenceLabel, dueLabel, isLive, monthlyTotal } from '../lib/plans';
@@ -870,21 +871,19 @@ function BreakdownRow({
   );
 }
 
-const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
 /** Calendar heat-map of the month: Monday-first, one cell per day, inked in
  *  proportion to that day's spend. */
 function RhythmCalendar({ days }: { days: FlowPoint[] }) {
   if (!days.length) return null;
   const peak = Math.max(1, ...days.map((d) => d.expense));
   const first = new Date(`${days[0].bucket}T00:00`);
-  const offset = (first.getDay() + 6) % 7;
+  const offset = weekLead(first);
   const today = new Date().toISOString().slice(0, 10);
 
   return (
     <>
       <div className="rhythm">
-        {WEEKDAYS.map((label, i) => (
+        {weekdayLabels('narrow').map((label, i) => (
           <span key={i} className="rhythm-weekday">{label}</span>
         ))}
         {Array.from({ length: offset }).map((_, i) => (

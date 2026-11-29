@@ -9,8 +9,13 @@ import {
   type ReactNode,
 } from 'react';
 import { listen } from '@tauri-apps/api/event';
+import { MotionConfig } from 'motion/react';
 import { api, isDesktop } from './api';
-import { monthKey, setAmountsHidden } from './format';
+import { monthKey, setAmountsHidden, setNumberStyle, setWeekStart } from './format';
+import {
+  applyDisplay, loadDisplay, MACHINE, msToNextFlip, resolveTheme, saveDisplay, SYSTEM_DARK,
+  type Display, type Theme,
+} from './display';
 import { isDeposit } from './types';
 import { setNativeGround } from './nativeTabs';
 import type {
@@ -76,25 +81,26 @@ export const HIDE_AMOUNTS = 'hide_amounts';
 export const OWNER_NAME = 'owner_name';
 export const OWNER_FALLBACK = 'flow';
 
-/** The looks Midas comes in: one light, and three darks of different colour. */
-export type Theme = 'light' | 'midnight' | 'graphite' | 'black';
+/**
+ * Whether the Inbox logs what Siri, Shortcuts and the share sheet send in on
+ * its own when Claude is sure of it. Read by the Rust side too
+ * (`capture::AUTO_SETTING`); unset counts as on.
+ */
+export const CAPTURE_AUTO = 'capture_auto';
 
-export const THEMES: { value: Theme; label: string; hint: string }[] = [
-  { value: 'light', label: 'Light', hint: 'Paper grey' },
-  { value: 'midnight', label: 'Midnight', hint: 'Deep navy' },
-  { value: 'graphite', label: 'Graphite', hint: 'Very dark grey' },
-  { value: 'black', label: 'Pitch black', hint: 'True black' },
-];
+/** Indian grouping (1,23,456 and L/Cr) or international (123,456 and K/M). */
+export const NUMBER_FORMAT = 'number_format';
+
+/** Which day a calendar's week starts on: `mon` (unset) or `sun`. */
+export const WEEK_START = 'week_start';
 
 /**
- * The theme as it was left. `dark` is what the two-way switch used to write,
- * and midnight is that same navy under its new name.
+ * Whether amounts start hidden every time flow opens, whatever they were
+ * left as. Hide amounts itself is then the switch for this sitting.
  */
-function storedTheme(): Theme {
-  const saved = localStorage.getItem('midas.theme');
-  if (saved === 'dark') return 'midnight';
-  return THEMES.some((t) => t.value === saved) ? (saved as Theme) : 'light';
-}
+export const HIDE_ON_OPEN = 'hide_on_open';
+
+export type { Theme } from './display';
 
 export interface Toast {
   id: number;
@@ -128,9 +134,12 @@ interface Store {
   /** How many months that period covers — 1 for a month, 12 for a year. */
   span: number;
   setSpan: (n: number) => void;
+  /** The theme drawn right now, worked out from `display`. */
   theme: Theme;
-  setTheme: (theme: Theme) => void;
-  /** Light ↔ whichever dark theme was last in use, for the sidebar switch. */
+  /** How this device draws the app; see `lib/display`. */
+  display: Display;
+  setDisplay: (patch: Partial<Display>) => void;
+  /** Light ↔ the chosen dark, for the sidebar switch. Leaves Auto. */
   toggleTheme: () => void;
   /** The book's own preferences, as they are stored: strings, keyed. */
   settings: Record<string, string>;
@@ -263,28 +272,64 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [span, setSpan] = useState(1);
   const [revision, setRevision] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [theme, setTheme] = useState<Theme>(storedTheme);
-  // Which dark the switch returns to, so leaving black for light and coming
-  // back does not land you in midnight.
-  const lastDark = useRef<Theme>(theme === 'light' ? 'midnight' : theme);
+  const [display, setDisplayState] = useState<Display>(loadDisplay);
+  const [theme, setTheme] = useState<Theme>(() => resolveTheme(display));
   const toastSeq = useRef(0);
+  const opened = useRef(false);
 
+  // Put on the root, and kept there as the device's own settings and the
+  // clock move under it: Auto follows the device's light or dark, or a pair
+  // of times; the three asks follow the device until turned on here.
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    setNativeGround();
-    localStorage.setItem('midas.theme', theme);
-    if (theme !== 'light') lastDark.current = theme;
-  }, [theme]);
+    let timer: number | undefined;
+    const apply = () => {
+      applyDisplay(display);
+      setTheme(resolveTheme(display));
+      setNativeGround();
+      window.clearTimeout(timer);
+      const wait = msToNextFlip(display);
+      if (wait !== null) timer = window.setTimeout(apply, wait);
+    };
+    apply();
+    const queries = [SYSTEM_DARK, MACHINE.contrast, MACHINE.motion, MACHINE.glass]
+      .map((q) => window.matchMedia?.(q))
+      .filter((q): q is MediaQueryList => !!q);
+    queries.forEach((q) => q.addEventListener('change', apply));
+    // A phone that slept through the switch-over wakes on the wrong side of it.
+    const onVisible = () => document.visibilityState === 'visible' && apply();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearTimeout(timer);
+      queries.forEach((q) => q.removeEventListener('change', apply));
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [display]);
+
+  const setDisplay = useCallback((patch: Partial<Display>) => {
+    setDisplayState((was) => {
+      const next = { ...was, ...patch };
+      saveDisplay(next);
+      return next;
+    });
+  }, []);
 
   // Whether figures print hidden, handed to the formatter as this renders
   // rather than in an effect: everything below reads it on this very pass,
   // and an effect would set it after the amounts had already been drawn.
+  // The number style and the week's first day go the same way.
   setAmountsHidden(settings[HIDE_AMOUNTS] === '1');
+  setNumberStyle(settings[NUMBER_FORMAT] === 'international' ? 'international' : 'indian');
+  setWeekStart(settings[WEEK_START] === 'sun' ? 0 : 1);
 
-  const toggleTheme = useCallback(
-    () => setTheme((t) => (t === 'light' ? lastDark.current : 'light')),
-    [],
-  );
+  // The sidebar's switch is a switch: it says light or dark outright, so
+  // Auto, which would only flip it back at the next boundary, is left.
+  const toggleTheme = useCallback(() => {
+    setDisplayState((was) => {
+      const next = { ...was, mode: (theme === 'light' ? 'dark' : 'light') as Display['mode'] };
+      saveDisplay(next);
+      return next;
+    });
+  }, [theme]);
 
   const dismissToast = useCallback((id: number) => {
     setToasts((list) => list.filter((t) => t.id !== id));
@@ -301,7 +346,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(
     async (forMonth: string, forSpan: number) => {
-      const [
+      // eslint-disable-next-line prefer-const
+      let [
         nextAccounts, nextCategories, nextUsage, nextDebts, nextHoldings, nextOverview,
         nextSettings, nextLabels, nextTemplates, nextPlans, nextCaptures, nextSpoken,
         nextFolders,
@@ -326,6 +372,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setDebts(nextDebts);
       setHoldings(nextHoldings);
       setOverview(nextOverview);
+      // Hidden on open: the first read of the book this launch puts the veil
+      // back on, whatever the last sitting left it as.
+      if (!opened.current) {
+        opened.current = true;
+        if (nextSettings[HIDE_ON_OPEN] === '1' && nextSettings[HIDE_AMOUNTS] !== '1') {
+          nextSettings = { ...nextSettings, [HIDE_AMOUNTS]: '1' };
+          api.setSetting(HIDE_AMOUNTS, '1').catch(() => {});
+        }
+      }
       setSettings(nextSettings);
       setLabels(nextLabels);
       setFolders(nextFolders);
@@ -498,7 +553,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       span,
       setSpan,
       theme,
-      setTheme,
+      display,
+      setDisplay,
       toggleTheme,
       settings,
       // Kept locally as well as written down, so a toggle answers at once
@@ -679,6 +735,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       month,
       span,
       theme,
+      display,
+      setDisplay,
       toggleTheme,
       settings,
       toasts,
@@ -695,5 +753,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  // Less motion turns off the springs motion draws as well as the CSS ones.
+  return (
+    <Ctx.Provider value={value}>
+      <MotionConfig reducedMotion={display.motion === 'on' ? 'always' : 'user'}>
+        {children}
+      </MotionConfig>
+    </Ctx.Provider>
+  );
 }

@@ -2,10 +2,9 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { AnimatePresence, motion } from 'motion/react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
-import { monthKey, monthName, shiftMonth, shortMonthLabel } from '../lib/format';
+import { monthKey, monthName, shiftMonth, shortMonthLabel, weekdayLabels, weekLead } from '../lib/format';
 import { itemVariants, popover, press, spring } from '../lib/motion';
 
-const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 /** Every day a month can land on, for the picker that has no month at all. */
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -30,8 +29,8 @@ function parseIso(iso: string) {
 function monthGrid(month: string) {
   const [y, m] = month.split('-').map(Number);
   const first = new Date(y, m - 1, 1);
-  // getDay() is Sunday-first; the calendar reads Monday-first.
-  const lead = (first.getDay() + 6) % 7;
+  // Monday-first unless Settings says Sunday.
+  const lead = weekLead(first);
   const start = new Date(y, m - 1, 1 - lead);
   return Array.from({ length: 42 }, (_, i) => {
     const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
@@ -132,7 +131,7 @@ export function DateField({
 
   const daysGrid = (
     <div className="date-grid">
-      {WEEKDAYS.map((day, i) => (
+      {weekdayLabels('narrow').map((day, i) => (
         <span key={i} className="date-weekday">{day}</span>
       ))}
       {cells.map((cell) => {

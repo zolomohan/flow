@@ -1,14 +1,50 @@
 import type { Account, Paise, Scaled } from './types';
 
-const inr = new Intl.NumberFormat('en-IN', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
+const whole = (locale: string) =>
+  new Intl.NumberFormat(locale, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const cents = (locale: string) =>
+  new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const inrPaise = new Intl.NumberFormat('en-IN', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+/**
+ * How the digits are grouped: Indian (₹1,23,456, and 1.2L / 2.4Cr when
+ * short) or international (₹123,456, and 123K / 2.4M). A setting in the
+ * book, set by the store as it renders, the same way `hidden` below is.
+ */
+export type NumberStyle = 'indian' | 'international';
+let numberStyle: NumberStyle = 'indian';
+let inr = whole('en-IN');
+let inrPaise = cents('en-IN');
+
+export function setNumberStyle(next: NumberStyle) {
+  if (next === numberStyle) return;
+  numberStyle = next;
+  const locale = next === 'indian' ? 'en-IN' : 'en-US';
+  inr = whole(locale);
+  inrPaise = cents(locale);
+}
+
+/**
+ * The day a week starts on, as `Date.getDay()` counts: 1 for Monday, 0 for
+ * Sunday. Every calendar in the app lays its grid out from this.
+ */
+let weekStart = 1;
+
+export function setWeekStart(day: 0 | 1) {
+  weekStart = day;
+}
+
+/** Blank cells before the 1st of a month whose first day is `date`. */
+export function weekLead(date: Date) {
+  return (date.getDay() - weekStart + 7) % 7;
+}
+
+/** The weekday headings in order, `M T W …` or `Mon Tue Wed …`. */
+export function weekdayLabels(style: 'narrow' | 'short') {
+  const names = style === 'narrow'
+    ? ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+    : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  return Array.from({ length: 7 }, (_, i) => names[(i + weekStart) % 7]);
+}
 
 /**
  * Whether figures come out hidden — the setting on the Settings screen, kept
@@ -83,8 +119,15 @@ export function moneyParts(paise: Paise) {
 export function compactMoney(paise: Paise) {
   const rupees = Math.abs(paise) / 100;
   const sign = paise < 0 ? '−' : '';
-  const out =
-    rupees >= 1e7
+  const out = numberStyle === 'international'
+    ? rupees >= 1e9
+      ? `${sign}₹${trim(rupees / 1e9)}B`
+      : rupees >= 1e6
+        ? `${sign}₹${trim(rupees / 1e6)}M`
+        : rupees >= 1e3
+          ? `${sign}₹${trim(rupees / 1e3)}K`
+          : `${sign}₹${Math.round(rupees)}`
+    : rupees >= 1e7
       ? `${sign}₹${trim(rupees / 1e7)}Cr`
       : rupees >= 1e5
         ? `${sign}₹${trim(rupees / 1e5)}L`
