@@ -1223,6 +1223,9 @@ fn book_path(app_data: std::path::PathBuf) -> std::io::Result<std::path::PathBuf
 /// screen in any theme wore a band of navy at the top. The page already keeps
 /// its own content clear of both, so the effect has nothing to do but tint.
 /// Older iOS has no such effect and nothing to hide.
+///
+/// The web view's own scroll view is also told not to bounce, here, while
+/// it is in hand.
 #[cfg(target_os = "ios")]
 fn hide_edge_blur(app: &tauri::App) {
     let Some(window) = app.get_webview_window("main") else { return };
@@ -1231,6 +1234,11 @@ fn hide_edge_blur(app: &tauri::App) {
         let Some(web) = (webview.inner() as *mut AnyObject).as_ref() else { return };
         let scroll: *mut AnyObject = msg_send![web, scrollView];
         let Some(scroll) = scroll.as_ref() else { return };
+        // The page never scrolls as a whole: every screen scrolls inside a
+        // pane of its own. The web view's own scroll view still rubber-banded
+        // when dragged, so a page with nothing to scroll moved anyway.
+        let _: () = msg_send![scroll, setBounces: false];
+        let _: () = msg_send![scroll, setAlwaysBounceVertical: false];
         for edge in [sel!(topEdgeEffect), sel!(bottomEdgeEffect)] {
             let has: bool = msg_send![scroll, respondsToSelector: edge];
             if !has {
