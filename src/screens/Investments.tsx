@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { PriceHistory } from '../components/PriceHistory';
-import { Button, Card, CardHead, Empty, Segmented, Sheet, type SegmentOption } from '../components/ui';
+import { Button, Card, CardHead, Empty, GlassMenu, Segmented, Sheet, type SegmentOption } from '../components/ui';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { dayLabel, money, percent, perUnit, quantity, shortDayLabel, unitPrice } from '../lib/format';
@@ -288,17 +288,24 @@ export function Investments({
         </div>
         <div className="head-actions">
           {!phone && refresh}
+          {/* On the phone, Refresh prices is the one thing on the ⋯ across
+              from the back button: a Liquid Glass circle UIKit draws, with a
+              native menu behind it, as on a holding's own page. */}
+          {phone && holdings.length > 0 && (
+            <GlassMenu
+              label="Price actions"
+              items={[{
+                icon: 'refresh-cw',
+                label: pricesRefreshing ? 'Fetching prices…' : 'Refresh prices',
+                onClick: () => { if (!pricesRefreshing) void refreshPrices(); },
+              }]}
+            />
+          )}
           <Button tone="primary" icon="plus" onClick={() => onNewHolding(newKind)}>
             {tab === 'gold' ? 'Add gold' : tab === 'deposit' ? 'Add a deposit' : 'Add a fund'}
           </Button>
         </div>
       </header>
-      {/* On the phone the refresh sits just under the pinned head rather
-          than in it, where the glass bar would blur it. The window is on the
-          value card, as a holding's page has it. */}
-      {phone && holdings.length > 0 && (
-        <div className="head-below">{refresh}</div>
-      )}
 
       {holdings.length === 0 ? (
         sleeveEmpty
