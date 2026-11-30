@@ -207,9 +207,8 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   /// The glass behind the pinned head, and the head's title drawn over it.
   private var bar: UIVisualEffectView?
   private var barTitle: UIImageView?
-  /// What of the glass is seen: the slab, clipping a pane of glass that
-  /// runs past it on every side, so the bright rim Liquid Glass draws round
-  /// its edges is cut away and the slab ends clean.
+  /// The slab the glass fills: it cuts the glass to its corners when they
+  /// are rounded.
   private var barClip: UIView?
   /// Whether the page wants the bar (`set_bar`), and whether it is up: a
   /// sheet or the drawer (`covered`) takes it down without the page asking.
@@ -872,11 +871,16 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     // above the screen's top edge: only its lower corners are seen.
     clip.frame = CGRect(x: 0, y: -corner, width: host.bounds.width, height: height + corner)
     clip.layer.cornerRadius = corner
-    // The glass runs `bleed` past the slab on every side, its rim and the
-    // bend of light at its edges with it, all cut off by the slab. The soft
+    // Only a rounded slab needs cutting to shape; square, the glass is left
+    // whole, since cropping it takes the rim and the bend of light at its
+    // edges, which are what make it read as glass.
+    clip.clipsToBounds = corner > 0
+    // The glass runs `bleed` past the top of the screen and its sides, so
+    // its rim shows only along the foot, where it meets the page. The soft
     // bar is a plain blur with no rim, and fades by its own mask.
     let bleed: CGFloat = soft ? 0 : 40
-    bar.frame = clip.bounds.insetBy(dx: -bleed, dy: -bleed)
+    bar.frame = CGRect(
+      x: -bleed, y: -bleed, width: clip.bounds.width + bleed * 2, height: clip.bounds.height + bleed)
     wash.frame = CGRect(x: 0, y: 0, width: host.bounds.width, height: height)
     guard soft, height > 0 else {
       bar.mask = nil
