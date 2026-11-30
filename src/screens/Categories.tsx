@@ -65,12 +65,12 @@ export function Categories({ onOpenCategory }: {
           <PageTitle>Categories</PageTitle>
           <p>Rename, group, and remove the categories behind your transactions.</p>
         </div>
-        {/* On the phone the switch sits level with the title and the + floats,
-            as on every page off the tab bar; the card keeps neither. */}
+        {/* On the phone the + floats, as on every page off the tab bar.
+            There is no kind switch: expense and income are the list's two
+            sections, and the new-category form picks its own kind. */}
         {phone && (
           <div className="head-actions">
-            <Segmented options={KINDS} value={kind} onChange={setKind} name="cat-kind-head" size="sm" />
-            <Button tone="primary" icon="plus" onClick={() => open({ category: null, kind, mode: 'form' })}>
+            <Button tone="primary" icon="plus" onClick={() => open({ category: null, kind: 'expense', mode: 'form' })}>
               New category
             </Button>
           </div>
@@ -110,9 +110,83 @@ function CategoriesPanel({ onOpen, onOpenCategory, kind, setKind }: {
 
   const newCategory = () => onOpen({ category: null, kind, mode: 'form' });
 
+  /** A kind's groups, each followed by its own sub-categories. */
+  const groupRows = (list: Category[]) =>
+    list.filter((c) => !c.parentId).map((group) => {
+      const children = list.filter((c) => c.parentId === group.id);
+      return (
+        <motion.div key={group.id} className="cat-row-group" variants={itemVariants}>
+          <CategoryRow
+            category={group}
+            count={count(group.id)}
+            subCount={children.length}
+            subTotal={children.reduce((sum, c) => sum + count(c.id), 0)}
+            onAddSub={() =>
+              onOpen({ category: null, kind: group.kind, mode: 'form', parentId: group.id })
+            }
+            onOpen={onOpen}
+            onOpenCategory={onOpenCategory}
+          />
+          {children.length > 0 && (
+            <div className="cat-subrows">
+              {children.map((child) => (
+                <CategoryRow
+                  key={child.id}
+                  category={child}
+                  count={count(child.id)}
+                  sub
+                  onOpen={onOpen}
+                  onOpenCategory={onOpenCategory}
+                />
+              ))}
+            </div>
+          )}
+        </motion.div>
+      );
+    });
+
+  /* The phone: one list, expense then income, each under its own band —
+     rather than a switch showing one kind at a time. */
+  if (phone) {
+    const sections = KINDS
+      .map((k) => ({ ...k, list: categories.filter((c) => c.kind === k.value) }))
+      .filter((section) => section.list.length > 0);
+    return (
+      <Card className="cat-card cat-card-sections">
+        {sections.length === 0 ? (
+          <Empty
+            art="tags"
+            tone="violet"
+            title="No categories yet"
+            body="Categories group your spending so totals and charts make sense."
+          />
+        ) : (
+          <motion.div className="cat-rows" variants={listVariants} initial="initial" animate="animate">
+            {sections.map((section) => {
+              const groups = section.list.filter((c) => !c.parentId).length;
+              return (
+                <section key={section.value} className="cat-section">
+                  <div className="band-head">
+                    {section.label}
+                    <span>
+                      {groups} {groups === 1 ? 'group' : 'groups'} · {plural(
+                        section.list.reduce((sum, c) => sum + count(c.id), 0),
+                      )}
+                    </span>
+                  </div>
+                  {groupRows(section.list)}
+                </section>
+              );
+            })}
+          </motion.div>
+        )}
+      </Card>
+    );
+  }
+
   return (
     <Card className="cat-card">
-      {!phone && <CardHead
+      <CardHead
         title={kind === 'expense' ? 'Expense categories' : 'Income categories'}
         hint={
           `${tops.length} ${tops.length === 1 ? 'group' : 'groups'} · ` +
@@ -134,7 +208,7 @@ function CategoriesPanel({ onOpen, onOpenCategory, kind, setKind }: {
             </Button>
           </div>
         }
-      />}
+      />
 
       {tops.length === 0 ? (
         <Empty
@@ -151,38 +225,7 @@ function CategoriesPanel({ onOpen, onOpenCategory, kind, setKind }: {
           animate="animate"
           key={kind}
         >
-          {tops.map((group) => {
-            const children = mine.filter((c) => c.parentId === group.id);
-            return (
-              <motion.div key={group.id} className="cat-row-group" variants={itemVariants}>
-                <CategoryRow
-                  category={group}
-                  count={count(group.id)}
-                  subCount={children.length}
-                  subTotal={children.reduce((sum, c) => sum + count(c.id), 0)}
-                  onAddSub={() =>
-                    onOpen({ category: null, kind, mode: 'form', parentId: group.id })
-                  }
-                  onOpen={onOpen}
-                  onOpenCategory={onOpenCategory}
-                />
-                {children.length > 0 && (
-                  <div className="cat-subrows">
-                    {children.map((child) => (
-                      <CategoryRow
-                        key={child.id}
-                        category={child}
-                        count={count(child.id)}
-                        sub
-                        onOpen={onOpen}
-                        onOpenCategory={onOpenCategory}
-                      />
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            );
-          })}
+          {groupRows(mine)}
         </motion.div>
       )}
 
