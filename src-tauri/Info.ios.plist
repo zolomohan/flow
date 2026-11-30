@@ -31,6 +31,17 @@
 		<true/>
 	</dict>
 
+	<!-- Wi-Fi sync: the phone reaches the Mac on the same network and finds
+	     it over Bonjour. iOS asks once before an app talks to the local
+	     network, with this sentence, and only lets it browse for the
+	     service types listed here. See docs/wifi-sync.md. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>flow syncs your book with your Mac when both are on the same Wi-Fi.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_flow-sync._tcp</string>
+	</array>
+
 	<!-- The book is the point of the app; a phone backup that skipped it
 	     would restore an empty one. -->
 	<key>ITSAppUsesNonExemptEncryption</key>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Merged into the Mac app's Info.plist at bundle time. Wi-Fi sync: the
+	     Mac listens for the phone on the local network and advertises itself
+	     over Bonjour, which macOS asks about once, with this sentence. See
+	     docs/wifi-sync.md. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>flow syncs your book with your iPhone when both are on the same Wi-Fi.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_flow-sync._tcp</string>
+	</array>
+</dict>
+</plist>

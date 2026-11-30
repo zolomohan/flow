@@ -279,6 +279,12 @@ fn read_ops(path: &Path) -> Result<Vec<Op>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(oops(e)),
     };
+    Ok(parse_ops(&text))
+}
+
+/// The whole ops in a queue file's text, up to the first line that isn't
+/// one yet.
+pub(crate) fn parse_ops(text: &str) -> Vec<Op> {
     let mut ops = Vec::new();
     for line in text.lines().filter(|l| !l.trim().is_empty()) {
         match serde_json::from_str::<Op>(line) {
@@ -288,7 +294,7 @@ fn read_ops(path: &Path) -> Result<Vec<Op>> {
             Err(_) => break,
         }
     }
-    Ok(ops)
+    ops
 }
 
 /// The companion's side: applies a command to its own copy and queues it
@@ -565,10 +571,17 @@ pub fn status(conn: &Connection) -> Result<Status> {
 
 /// One round: take in what the phone sent, then publish what the book now
 /// is. Nothing at all when no folder is set.
+///
+/// Every other change the owner makes is published as it is made, so a
+/// fresh snapshot is only needed when this round applied something, or when
+/// the folder has none yet. A round with nothing to apply leaves the
+/// snapshot alone, and a companion has nothing new to fetch.
 pub fn sync(conn: &Connection) -> Result<Option<Applied>> {
     let Some(dir) = publishes(conn)? else { return Ok(None) };
     let done = apply(conn, &dir)?;
-    publish(conn, &dir)?;
+    if done.applied + done.held > 0 || read_meta(&dir)?.is_none() {
+        publish(conn, &dir)?;
+    }
     Ok(Some(done))
 }
 
@@ -740,6 +753,17 @@ pub fn hand_over(conn: &Connection) -> Result<Snapshot> {
     let snap = publish(conn, &dir)?;
     db::set_setting(conn, ROLE_SETTING, "companion")?;
     Ok(snap)
+}
+
+/// This device stops holding a book of its own and becomes a companion of
+/// another's. Its version is set back to nothing, so the first snapshot from
+/// the owner is always newer than what is here and replaces it, whatever
+/// this device had published to its own folder before.
+pub fn become_companion(conn: &Connection) -> Result<()> {
+    device(conn)?;
+    db::set_setting(conn, ROLE_SETTING, "companion")?;
+    db::set_setting(conn, VERSION_SETTING, "0")?;
+    Ok(())
 }
 
 /// A companion takes the book: the folder's snapshot becomes this device's

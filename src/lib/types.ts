@@ -1344,3 +1344,57 @@ export interface CaptureIngested {
   /** One line saying what it became, or why it waits. */
   summary: string;
 }
+
+/* ------------------------------------------------------------ wifi sync */
+
+/** A device this one is paired with for Wi-Fi sync. */
+export interface WifiPeer {
+  id: string;
+  name: string;
+  /** The Mac's `.local` name, on the phone. */
+  host: string | null;
+  /** Its address when last reached. */
+  addr: string | null;
+  port: number;
+  pairedAt: string;
+  lastSync: string | null;
+  lastError: string | null;
+}
+
+/** Wi-Fi sync, as this device sees it. */
+export interface WifiStatus {
+  /** This device's name, as the other one shows it. */
+  name: string;
+  /** Where the Mac listens. Null on the phone, which only calls. */
+  listening: { host: string | null; addr: string | null; port: number } | null;
+  /** An open pairing window on the Mac. */
+  pairing: { code: string; secondsLeft: number } | null;
+  peers: WifiPeer[];
+  auto: boolean;
+  syncing: boolean;
+}
+
+/** A Mac found on this Wi-Fi. */
+export interface WifiFound {
+  name: string;
+  host: string;
+  port: number;
+  id: string | null;
+}
+
+/** What one Wi-Fi round did. */
+export interface WifiReport {
+  peer: string;
+  applied: number;
+  held: number;
+  caughtUp: boolean;
+  at: string;
+}
+
+/** Which book to keep the first time two devices that each hold one sync:
+ *  `there` keeps the Mac's and works on a copy of it here; `move` brings the
+ *  Mac's book here to hold. */
+export type WifiKeep = 'there' | 'move';
+
+/** The error a round gives when both devices hold a book of their own. */
+export const WIFI_BOTH_OWNERS = 'both-hold-a-book';

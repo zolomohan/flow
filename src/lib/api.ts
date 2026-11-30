@@ -18,6 +18,10 @@ import type {
   CompanionConflict,
   CompanionSnapshot,
   CompanionStatus,
+  WifiFound,
+  WifiKeep,
+  WifiReport,
+  WifiStatus,
   CardsOverview,
   CardTerm,
   CardTermChange,
@@ -229,6 +233,20 @@ export const api = {
   /** Applies a held change over the row as it is now, or drops it. */
   companionResolve: (id: string, accept: boolean) =>
     call<void>('companion_resolve', { id, accept }),
+  /** Wi-Fi sync: who this device is paired with, and where the Mac listens.
+   *  See docs/wifi-sync.md. */
+  wifiStatus: () => call<WifiStatus>('wifi_status'),
+  /** On the Mac: opens a five-minute pairing window and returns its code. */
+  wifiStartPairing: () => call<{ code: string; secondsLeft: number }>('wifi_start_pairing'),
+  wifiStopPairing: () => call<void>('wifi_stop_pairing'),
+  /** On the phone: Macs running flow on this Wi-Fi. Takes a few seconds. */
+  wifiBrowse: () => call<WifiFound[]>('wifi_browse'),
+  /** On the phone: pairs with the Mac at `target` using its code. */
+  wifiPair: (target: string, code: string) => call<string>('wifi_pair', { target, code }),
+  /** One round with the paired Mac. */
+  wifiSync: (keep?: WifiKeep) => call<WifiReport>('wifi_sync', { keep: keep ?? null }),
+  wifiForget: (id: string) => call<void>('wifi_forget', { id }),
+  wifiSetAuto: (on: boolean) => call<void>('wifi_set_auto', { on }),
   /** The captures still waiting for a person, newest first. */
   listCaptures: () => call<Capture[]>('list_captures'),
   /** Everything said out loud that made it into the ledger, newest first.

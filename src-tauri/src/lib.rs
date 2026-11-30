@@ -7,6 +7,7 @@ mod chat_actions;
 mod chat_files;
 mod cards;
 mod companion;
+mod wifi;
 mod cashback;
 mod db;
 mod demo;
@@ -684,6 +685,110 @@ fn companion_resolve(db: State<Db>, id: String, accept: bool) -> R<()> {
     with_db(&db, |c| companion::resolve(c, &id, accept))
 }
 
+/* ------------------------------------------------------------ wifi sync */
+
+/// The book as Wi-Fi sync reaches it: through `with_db` and `swap_book`,
+/// the same doors every screen goes through, so cashback is settled and the
+/// owner's snapshot published exactly as after any other change.
+struct AppHost(tauri::AppHandle);
+
+impl wifi::Host for AppHost {
+    fn folder(&self) -> R<std::path::PathBuf> {
+        let db = self.0.state::<Db>();
+        let fallback = self.0.path().app_data_dir().map_err(|e| e.to_string())?.join("wifi-sync");
+        with_db(&db, |c| {
+            if companion::dir(c)?.is_none() {
+                std::fs::create_dir_all(&fallback).map_err(|e| e.to_string())?;
+                db::set_setting(c, companion::DIR_SETTING, &fallback.to_string_lossy())?;
+            }
+            companion::dir(c)?.ok_or_else(|| "No shared folder.".into())
+        })
+    }
+    fn role(&self) -> R<companion::Role> {
+        with_db(&self.0.state::<Db>(), companion::role)
+    }
+    fn round(&self) -> R<wifi::Round> {
+        let db = self.0.state::<Db>();
+        let book = self.0.state::<chat::BookPath>();
+        let caught = swap_book(&db, &book, companion::catch_up)?;
+        let applied = with_db(&db, companion::sync)?.unwrap_or_default();
+        Ok(wifi::Round { applied: applied.applied, held: applied.held, caught_up: caught.map(|c| c.version) })
+    }
+    fn hand_over(&self) -> R<()> {
+        with_db(&self.0.state::<Db>(), companion::hand_over).map(|_| ())
+    }
+    fn take_over(&self) -> R<()> {
+        let db = self.0.state::<Db>();
+        let book = self.0.state::<chat::BookPath>();
+        swap_book(&db, &book, companion::take_over).map(|_| ())
+    }
+    fn become_companion(&self) -> R<()> {
+        with_db(&self.0.state::<Db>(), companion::become_companion)
+    }
+    fn changed(&self) {
+        use tauri::Emitter;
+        let _ = self.0.emit("book-changed", ());
+    }
+}
+
+/// Wi-Fi sync as Settings shows it: who this device is paired with, the
+/// Mac's address while it listens, and a pairing code while one is open.
+#[tauri::command]
+fn wifi_status(wifi: State<std::sync::Arc<wifi::Wifi>>) -> R<wifi::Status> {
+    Ok(wifi.status())
+}
+
+/// On the Mac: opens a pairing window and returns its six digits.
+#[tauri::command]
+fn wifi_start_pairing(wifi: State<std::sync::Arc<wifi::Wifi>>) -> R<wifi::PairingView> {
+    wifi.start_pairing()
+}
+
+#[tauri::command]
+fn wifi_stop_pairing(wifi: State<std::sync::Arc<wifi::Wifi>>) -> R<()> {
+    wifi.stop_pairing();
+    Ok(())
+}
+
+/// On the phone: Macs running flow on this Wi-Fi.
+#[tauri::command]
+async fn wifi_browse() -> R<Vec<wifi::Found>> {
+    tauri::async_runtime::spawn_blocking(wifi::browse).await.map_err(|e| e.to_string())
+}
+
+/// On the phone: pairs with the Mac at `target` using the code it shows.
+#[tauri::command]
+async fn wifi_pair(wifi: State<'_, std::sync::Arc<wifi::Wifi>>, target: String, code: String) -> R<String> {
+    let wifi = wifi.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || wifi::pair(&wifi, &target, &code))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// One round with the paired device. `keep` answers the question the first
+/// round asks when both devices hold a book of their own.
+#[tauri::command]
+async fn wifi_sync(
+    app: tauri::AppHandle,
+    wifi: State<'_, std::sync::Arc<wifi::Wifi>>,
+    keep: Option<wifi::Keep>,
+) -> R<wifi::Report> {
+    let wifi = wifi.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || wifi::sync(&wifi, &AppHost(app), None, keep))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn wifi_forget(wifi: State<std::sync::Arc<wifi::Wifi>>, id: String) -> R<()> {
+    wifi.forget(&id)
+}
+
+#[tauri::command]
+fn wifi_set_auto(wifi: State<std::sync::Arc<wifi::Wifi>>, on: bool) -> R<()> {
+    wifi.set_auto(on)
+}
+
 #[tauri::command]
 fn list_captures(db: State<Db>) -> R<Vec<Capture>> {
     with_db(&db, capture::pending)
@@ -1186,6 +1291,18 @@ pub fn run() {
             // checked for every minute the app stays open.
             app.manage(backup::BackupDir(app.path().app_data_dir()?.join("backups")));
             backup::start(app.handle().clone());
+
+            // Wi-Fi sync. The Mac listens for the phone for as long as the
+            // app is open; the phone never listens, it only calls.
+            let wifi = std::sync::Arc::new(wifi::Wifi::open(
+                app.path().app_data_dir()?.join(wifi::STORE_FILE),
+                wifi::device_name(),
+            ));
+            app.manage(wifi.clone());
+            #[cfg(desktop)]
+            if let Err(e) = wifi::listen(wifi, std::sync::Arc::new(AppHost(app.handle().clone()))) {
+                eprintln!("wifi sync could not listen: {e}");
+            }
             #[cfg(target_os = "ios")]
             hide_edge_blur(app);
             Ok(())
@@ -1254,6 +1371,14 @@ pub fn run() {
             companion_take_over,
             companion_conflicts,
             companion_resolve,
+            wifi_status,
+            wifi_start_pairing,
+            wifi_stop_pairing,
+            wifi_browse,
+            wifi_pair,
+            wifi_sync,
+            wifi_forget,
+            wifi_set_auto,
             list_captures,
             capture_history,
             known_merchants,

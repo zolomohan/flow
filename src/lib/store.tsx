@@ -18,6 +18,7 @@ import {
 } from './display';
 import { isDeposit } from './types';
 import { setNativeGround } from './nativeTabs';
+import { nudgeWifiSync, useWifiAutoSync } from './wifiSync';
 import type {
   Account,
   BulkResult,
@@ -429,6 +430,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const result = await run();
         setRevision((r) => r + 1);
+        // On the phone, a change goes to the Mac once things go quiet.
+        nudgeWifiSync();
         if (success) toast(success);
         return result;
       } catch (err) {
@@ -500,6 +503,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [ready, syncCaptures]);
+
+  // Wi-Fi sync with the Mac, on the phone: on open, on coming back to the
+  // front, and every few minutes. Does nothing on the Mac or until paired.
+  useWifiAutoSync(ready);
 
   // Today's backup, if it hasn't been taken. The app takes it itself at
   // launch and checks every minute while open, but iOS freezes that check

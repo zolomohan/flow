@@ -3950,6 +3950,20 @@ kbd {
   padding: 13px 0;
 }
 .data-row + .data-row { border-top: 1px solid var(--line-soft); }
+
+/* Wi-Fi sync: the Mac's pairing code, the phone's pairing form. */
+.data-row p.wifi-code {
+  margin: 6px 0 4px;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.wifi-form { display: grid; gap: 8px; padding: 4px 0 8px; }
+.wifi-found, .wifi-choices { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.wifi-choices { margin-top: 10px; }
+.data-row.wifi-ask { align-items: flex-start; }
 .data-row strong { display: block; font-size: 13.5px; font-weight: 600; }
 .data-row p { margin-top: 2px; font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
 
