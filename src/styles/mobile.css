@@ -2961,7 +2961,10 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
 @media (max-width: 760px) {
   .screen-head.phone-ledger-head {
     position: sticky;
-    top: 0;
+    /* Pinned where it already sits — the screen's 14px top, less the 8px
+       the margin takes back — so it is held from the first pixel of scroll
+       rather than riding up 6px first and then stopping. */
+    top: 6px;
     z-index: 6;
     /* As much room under the range row as there is between the title and
        it (the head's 6px gap): the screen's own 14px gap is taken back. */
