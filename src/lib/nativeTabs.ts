@@ -155,6 +155,12 @@ export interface GlassBarArgs {
   titleHeight?: number;
   scale?: number;
   animated?: boolean;
+  /** How round its lower corners are; square when left out. */
+  radius?: number;
+  /** A wash over the glass, `#rrggbbaa`; none when left out or empty. */
+  tint?: string;
+  /** `clear` for the clearer glass; regular when left out. */
+  style?: 'regular' | 'clear';
 }
 export function setGlassBar(args: GlassBarArgs): Promise<void> {
   if (!onIOS) return Promise.resolve();

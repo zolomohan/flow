@@ -85,6 +85,12 @@ struct BarArgs: Decodable {
   let scale: Double?
   /// False: in or out at once, for a page that has just moved under it.
   let animated: Bool?
+  /// How round its lower corners are. Left out, square.
+  let radius: Double?
+  /// A wash over the glass, as `#rrggbbaa`. Left out or empty, none.
+  let tint: String?
+  /// `clear` for the clearer glass; anything else, the regular.
+  let style: String?
 }
 
 /// The app's one Liquid Glass look, taken from the page's floating + (the
@@ -194,6 +200,9 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   /// Counts every change, so a fade that finishes after the bar was called
   /// back up does not take it down.
   private var barTurn = 0
+  /// How the bar's glass is drawn: the last `tint` and `style` sent.
+  private var barTint: UIColor?
+  private var barClear = false
 
   /// Ids are the page's routes. Icons only: the four are few enough to be
   /// told apart by shape. The page sends its own list with `show`, so a
@@ -744,14 +753,20 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         invoke.resolve()
         return
       }
+      if let tint = args.tint { self.barTint = tint.isEmpty ? nil : UIColor(rgba: tint) }
+      if let style = args.style { self.barClear = style == "clear" }
       if let bottom = args.bottom {
         let bar = self.bar ?? self.makeBar(in: host, over: webview)
         let edge = webview.convert(CGPoint(x: 0, y: bottom), to: host).y
         // Taller than it shows by its own rounding, which sits above the
         // screen's top edge: only the lower corners are seen rounded.
-        let corner: CGFloat = 26
+        let corner = CGFloat(max(0, args.radius ?? 0))
         bar.frame = CGRect(x: 0, y: -corner, width: host.bounds.width, height: max(0, edge) + corner)
         bar.layer.cornerRadius = corner
+      }
+      // A change of look while the bar is up shows at once.
+      if (args.tint != nil || args.style != nil), self.barUp, let bar = self.bar {
+        bar.effect = self.barEffect()
       }
       if let title = args.title {
         self.setBarTitle(title, args, webview: webview, host: host)
@@ -799,12 +814,13 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       height: CGFloat(args.titleHeight ?? Double(image.size.height)))
   }
 
-  /// The glass the bar is made of: the same washed glass as the app's
-  /// buttons, not one that answers a touch, since nothing on it is tapped.
+  /// The glass the bar is made of: plain glass, washed only if the page
+  /// asks (`tint`), and not one that answers a touch, since nothing on it
+  /// is tapped.
   private func barEffect() -> UIVisualEffect {
     if #available(iOS 26.0, *) {
-      let glass = UIGlassEffect()
-      glass.tintColor = GlassStyle.wash
+      let glass = UIGlassEffect(style: barClear ? .clear : .regular)
+      glass.tintColor = barTint
       return glass
     }
     return UIBlurEffect(style: .systemChromeMaterial)
@@ -903,6 +919,18 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
 }
 
 extension UIColor {
+  /// `#rrggbbaa`, or `#rrggbb` taken as opaque.
+  convenience init?(rgba: String) {
+    let digits = rgba.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+    guard digits.count == 6 || digits.count == 8, let value = UInt64(digits, radix: 16) else { return nil }
+    let full = digits.count == 6 ? (value << 8) | 0xff : value
+    self.init(
+      red: CGFloat((full >> 24) & 0xff) / 255,
+      green: CGFloat((full >> 16) & 0xff) / 255,
+      blue: CGFloat((full >> 8) & 0xff) / 255,
+      alpha: CGFloat(full & 0xff) / 255)
+  }
+
   convenience init?(hex: String) {
     let digits = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
     guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
