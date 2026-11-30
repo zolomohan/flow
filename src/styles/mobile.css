@@ -2561,6 +2561,13 @@ html:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-avatar).has-logo {
   background: #fff;
   box-shadow: inset 0 0 0 1px rgba(32, 41, 76, 0.14);
 }
+/* After dark the tile is a lifted dark chip rather than a white one, so a
+   card of logos doesn't read as a row of lit squares on a dark page. The
+   marks are bare (no baked-in white ground), so they sit on it as they are. */
+html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-avatar).has-logo {
+  background: color-mix(in srgb, var(--ink) 9%, var(--surface));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
 .account-logo {
   display: block;
   width: 68%;
