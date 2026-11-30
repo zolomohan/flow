@@ -49,7 +49,7 @@ import { Labels } from './screens/Labels';
 import { Templates } from './screens/Templates';
 import { Settings } from './screens/Settings';
 import { StoreProvider, useStore } from './lib/store';
-import { usePhone } from './lib/media';
+import { PHONE, usePhone } from './lib/media';
 import { popStackPage, useOverlayUp, useStacked } from './lib/stack';
 import { PageBackContext } from './components/GlassBack';
 import { screenVariants } from './lib/motion';
@@ -723,9 +723,20 @@ function Shell() {
     const vv = window.visualViewport;
     if (!vv) return;
     const root = document.documentElement;
+    // iOS scrolls the whole page up to show a field the keyboard is about to
+    // cover — which, at the moment it decides, is every field near the
+    // bottom, since the layout has not been lifted yet. Once it has, the page
+    // goes back to the top: on a phone only the panes inside it scroll, and
+    // a page left scrolled carries the header off the top of the screen.
+    let settle: number | undefined;
     const sync = () => {
       const covered = window.innerHeight - vv.height - vv.offsetTop;
       root.style.setProperty('--kb', `${Math.max(0, Math.round(covered))}px`);
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => {
+        if (!window.matchMedia(PHONE).matches) return;
+        if (window.scrollY !== 0 || vv.offsetTop !== 0) window.scrollTo(0, 0);
+      }, 60);
     };
     sync();
     vv.addEventListener('resize', sync);
@@ -733,6 +744,7 @@ function Shell() {
     return () => {
       vv.removeEventListener('resize', sync);
       vv.removeEventListener('scroll', sync);
+      window.clearTimeout(settle);
       root.style.removeProperty('--kb');
     };
   }, []);
