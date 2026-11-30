@@ -35,8 +35,36 @@
         try {
           saved = JSON.parse(localStorage.getItem('flow.display') || '{}') || {};
         } catch (e) {}
+        // In dark (Appearance: Dark, or Auto when it is dark now) the ground
+        // is the dark theme's own and the wordmark takes the accent, in its
+        // dark-side colour (`--accent-d`, and `--blue` for flow blue).
+        var darkAccents = {
+          default: '#3b9dfb', navy: '#9aa8e0', green: '#42c251', teal: '#2dd4bf',
+          violet: '#a78bfa', rose: '#f472b6', amber: '#f0b429'
+        };
+        var grounds = { midnight: '#0d1122', graphite: '#131315', black: '#000000' };
+        var minutes = function (t) {
+          var p = String(t || '').split(':');
+          return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0);
+        };
+        var dark = saved.mode === 'dark';
+        if (saved.mode === 'auto') {
+          if (saved.follow === 'hours') {
+            var hours = saved.hours || { from: '19:00', to: '07:00' };
+            var from = minutes(hours.from), to = minutes(hours.to);
+            var now = new Date(), at = now.getHours() * 60 + now.getMinutes();
+            dark = from !== to && (from < to ? at >= from && at < to : at >= from || at < to);
+          } else {
+            dark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          }
+        }
         var root = document.documentElement.style;
-        root.setProperty('--splash', accents[saved.accent] || accents['default']);
+        if (dark) {
+          root.setProperty('--splash', grounds[saved.dark] || grounds.midnight);
+          root.setProperty('--splash-ink', darkAccents[saved.accent] || darkAccents['default']);
+        } else {
+          root.setProperty('--splash', accents[saved.accent] || accents['default']);
+        }
         // Textured (Appearance), on unless turned off: the light specks, as on
         // the dark grounds, since the splash is a deep colour under white.
         if (saved.grain !== false) root.setProperty('--splash-grain', "url('/textures/grain-light.png')");
@@ -69,7 +97,7 @@
         font-size: 84px;
         line-height: 1.3;
         padding: 0 0.14em;
-        color: #f0f1f5;
+        color: var(--splash-ink, #f0f1f5);
 
         /* The wordmark is laid down left to right, the way it would be
            written. A soft-edged mask sweeping across reads as ink arriving;
