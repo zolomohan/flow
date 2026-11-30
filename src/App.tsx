@@ -728,14 +728,24 @@ function Shell() {
     // bottom, since the layout has not been lifted yet. Once it has, the page
     // goes back to the top: on a phone only the panes inside it scroll, and
     // a page left scrolled carries the header off the top of the screen.
+    // So on a phone the keyboard's height is measured as if the page were at
+    // the top, which is where it is about to be put: measured against where
+    // iOS had scrolled it, the keyboard came out as nothing at all. And it is
+    // measured again once the page is there, since putting it there is not
+    // always reported as a move of the viewport.
     let settle: number | undefined;
-    const sync = () => {
-      const covered = window.innerHeight - vv.height - vv.offsetTop;
+    const measure = () => {
+      const phoneNow = window.matchMedia(PHONE).matches;
+      const covered = window.innerHeight - vv.height - (phoneNow ? 0 : vv.offsetTop);
       root.style.setProperty('--kb', `${Math.max(0, Math.round(covered))}px`);
+      return phoneNow;
+    };
+    const sync = () => {
+      if (!measure()) return;
       window.clearTimeout(settle);
       settle = window.setTimeout(() => {
-        if (!window.matchMedia(PHONE).matches) return;
         if (window.scrollY !== 0 || vv.offsetTop !== 0) window.scrollTo(0, 0);
+        requestAnimationFrame(() => measure());
       }, 60);
     };
     sync();
