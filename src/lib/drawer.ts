@@ -18,7 +18,7 @@
  * render per frame would be the whole shell redrawn to follow a thumb.
  */
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { animate, motionValue, type MotionValue, type Transition } from 'motion/react';
 import { hideTopOverlay } from './stack';
 
@@ -94,8 +94,10 @@ export function useDrawer({
 
   const setOpen = useCallback((next: boolean) => {
     openNow.current = next;
-    setOpenState(next);
+    // The slide starts first; the redraw that follows from it waits its turn
+    // rather than holding up the first frames.
     animate(drawerProgress, next ? 1 : 0, DRAWER_SPRING);
+    startTransition(() => setOpenState(next));
   }, []);
 
   // Read from listeners bound once.

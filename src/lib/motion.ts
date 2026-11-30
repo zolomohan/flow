@@ -80,8 +80,23 @@ export const sheetPhone: Variants = {
   initial: { transform: 'translateY(100%)' },
   // Settled, no transform at all, so the fixed things inside the sheet (a
   // menu, a date picker) are placed against the screen, not the sheet.
-  animate: { transform: 'translateY(0%)', transition: springSoft, transitionEnd: { transform: 'none' } },
-  exit: { transform: 'translateY(100%)', transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } },
+  animate: {
+    transform: 'translateY(0%)',
+    transition: { duration: 0.42, ease: [0.32, 0.72, 0, 1] },
+    transitionEnd: { transform: 'none' },
+  },
+  /* Away on the same curve iOS's own sheets use: it leaves at speed and is
+     seen to go the whole way down, where an ease-in sat still for its first
+     half and then was simply gone. */
+  exit: { transform: 'translateY(100%)', transition: { duration: 0.32, ease: [0.32, 0.72, 0, 1] } },
+};
+
+/** The tint behind a phone's sheet: it fades on its own, under the sheet,
+ *  so the sheet itself is never faded out on its way down. */
+export const sheetTint: Variants = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: { duration: 0.3 } },
+  exit: { opacity: 0, transition: { duration: 0.3 } },
 };
 
 /**

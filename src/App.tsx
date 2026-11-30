@@ -954,7 +954,7 @@ function Shell() {
       <PageBackContext.Provider value={pageBack}>
       <motion.main
         ref={mainRef}
-        className="main"
+        className={`main ${phone && drawerMoving ? 'is-moving' : ''}`}
         style={
           phone
             ? ({

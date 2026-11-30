@@ -10,7 +10,7 @@ import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import { EmptyArt, type EmptyArtName } from './EmptyArt';
 import { Icon } from './Icon';
 import {
-  emptyArt, emptyLine, emptyStack, popover, press, sheetBackdrop, sheetPanel, sheetPhone,
+  emptyArt, emptyLine, emptyStack, popover, press, sheetBackdrop, sheetPanel, sheetPhone, sheetTint,
   spring, springSoft,
 } from '../lib/motion';
 import { usePhone } from '../lib/media';
@@ -756,13 +756,28 @@ export function Sheet({
         <SheetCtx.Provider value={onClose}>
           <motion.div
             ref={scrimRef}
-            className={`scrim ${full ? 'is-full' : ''}`}
-            variants={sheetBackdrop}
-            initial="initial"
-            animate="animate"
-            exit="exit"
+            className={`scrim ${full ? 'is-full' : ''} ${slide ? 'is-sliding' : ''}`}
+            /* On a phone the scrim itself never fades: a parent's fade takes
+               the sheet with it, and a sheet faded out over the first part
+               of its slide reads as one that vanished. The tint is a layer
+               of its own instead. */
+            variants={slide ? undefined : sheetBackdrop}
+            initial={slide ? undefined : 'initial'}
+            animate={slide ? undefined : 'animate'}
+            exit={slide ? undefined : 'exit'}
             onMouseDown={(e) => e.target === e.currentTarget && onClose()}
           >
+            {slide && (
+              <motion.div
+                className="scrim-tint"
+                variants={sheetTint}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                onMouseDown={onClose}
+                aria-hidden
+              />
+            )}
             {/* On a phone the sheet rides up inside a carrier of its own.
                 The carrier's slide is a plain transform, which the browser
                 runs off the main thread — so it keeps moving while the form

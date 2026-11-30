@@ -454,6 +454,15 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
+  /* A sliding sheet's tint is a layer under it (`.scrim-tint`), so the
+     sheet is never faded along with it; the scrim is only the frame. */
+  .scrim.is-sliding { background: transparent; }
+  .scrim-tint {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--ink) 40%, transparent);
+  }
+  .scrim.is-sliding > .sheet-slide { position: relative; }
   .scrim-top {
     align-items: start;
     justify-items: center;
@@ -1700,6 +1709,16 @@
   .has-native-glass .glass-back {
     opacity: 0;
     pointer-events: none;
+    /* Unseen, but a blur is still worked out behind it on every frame the
+       screen moves. */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  /* While the screen slides off the drawer, nothing on it re-blurs what is
+     behind it on every frame; the glass is solid for the length of the move. */
+  .main.is-moving :is(.glass-single, .screen-head .btn, .glass-back) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
   :root:not([data-theme='light']) .app.is-tabless .screen-head .btn:has(> svg.lucide-plus) {
     border-color: var(--glass-border);
