@@ -2321,6 +2321,151 @@
   .fd-slice-name > span { display: flex; flex-direction: column; min-width: 0; }
   .fd-slice-name small { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
   .fd-ledger { margin-top: 4px; }
+
+  /* The redesign: the head keeps only the way back; the folder itself is
+     the hero, in its own colour. */
+  .folder-screen > .detail-head .detail-id > :not(.glass-back),
+  .folder-screen > .detail-head .head-actions { display: none; }
+  .folder-screen > .detail-head { min-height: 0; margin-bottom: -4px; }
+
+  .fd-hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 18px 16px;
+    border-radius: 24px;
+    color: #fff;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 120% at 90% -10%, rgba(255, 255, 255, 0.18) 0%, transparent 55%),
+      radial-gradient(100% 120% at 0% 110%, rgba(0, 0, 0, 0.3) 0%, transparent 60%),
+      linear-gradient(155deg,
+        color-mix(in srgb, var(--hero-tint) 82%, #000) 0%,
+        color-mix(in srgb, var(--hero-tint) 55%, #000) 100%);
+    box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--hero-tint) 70%, #000);
+  }
+  .fd-hero-id { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .fd-hero-glyph {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  }
+  .fd-hero-id h2 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
+  .fd-hero-id p { margin: 2px 0 0; font-size: 13px; color: rgba(255, 255, 255, 0.75); }
+  .fd-hero-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.7);
+  }
+  .fd-hero-total {
+    margin-top: 2px;
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .fd-hero-sub { margin-top: 4px; font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.78); }
+  .fd-hero-split { margin-top: 14px; }
+  .fd-hero-split-bar {
+    display: flex;
+    gap: 3px;
+    height: 6px;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .fd-hero-split-bar i:first-child { background: #8ff0a4; }
+  .fd-hero-split-bar i:last-child { background: rgba(255, 255, 255, 0.55); }
+  .fd-hero-split-keys {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.8);
+    font-variant-numeric: tabular-nums;
+  }
+  .fd-hero-actions { display: flex; gap: 8px; margin-top: 18px; }
+  .fd-hero-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 99px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  }
+  .fd-hero-actions button:first-child {
+    flex: 1;
+    color: color-mix(in srgb, var(--hero-tint) 70%, #000);
+    background: #fff;
+    box-shadow: none;
+  }
+  .fd-hero-actions button.is-icon { width: 38px; padding: 0; }
+  .fd-hero-actions button:active { transform: scale(0.97); }
+
+  .fd-stack {
+    display: flex;
+    gap: 2px;
+    height: 12px;
+    border-radius: 99px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+  .fd-stack i { min-width: 3px; }
+  .fd-cats { margin: 0 0 -4px; padding: 0; list-style: none; }
+  .fd-cats li {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 10px;
+    padding-block: 10px;
+    border-top: 1px solid var(--line-soft);
+    font-size: 15px;
+  }
+  .fd-cats li:first-child { border-top: 0; }
+  .fd-cats li > i { width: 10px; height: 10px; border-radius: 3px; }
+  .fd-cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .fd-cat-pct { font-size: 12.5px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .fd-cats strong { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 72px; text-align: right; }
+
+  .fd-owed-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .fd-owed-figures div { display: flex; flex-direction: column; gap: 2px; }
+  .fd-owed-figures span { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+  .fd-owed-figures strong { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .fd-owed-figures strong.is-owed { color: var(--amber); }
+  .fd-owed-bar {
+    height: 6px;
+    margin-top: 12px;
+    border-radius: 99px;
+    background: var(--line-soft);
+    overflow: hidden;
+  }
+  .fd-owed-bar i { display: block; height: 100%; border-radius: inherit; background: var(--green); }
+
+  .fd-list-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 6px 4px -4px;
+  }
+  .fd-list-head h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.015em; }
+  .fd-list-head span { font-size: 14px; font-weight: 600; color: var(--ink-3); }
 }
 
 /* Spending on the phone: what was spent and where it went as one card, the

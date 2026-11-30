@@ -186,73 +186,124 @@ export function FolderDetail({
         </div>
       </header>
 
-      {/* On the phone the summary is cards the way the Dashboard draws them:
-          a heading ruled off, one headline figure, then rows with the amount
-          on the right. The Mac keeps its grid of tiles and the donut. */}
-      {phone && folder.count > 0 && (
-        <>
-          <Card className="fd-card">
-            <CardHead title={outward ? 'Spent' : 'Received'} />
-            <div className="fd-figure">
-              <strong>{money(total)}</strong>
-              <span>
-                {folder.income > 0 && folder.expense > 0
-                  ? `${money(Math.abs(net))} ${net >= 0 ? 'ahead' : 'out of pocket'}`
-                  : span}
-              </span>
+      {/* On the phone the folder opens on a hero of its own colour: what it
+          is, what it came to and over how long, with its actions on it.
+          Then where the money went as one bar and its rows, then what was
+          paid for other people, then everything in it. */}
+      {phone && (
+        <section className="fd-hero" style={{ ['--hero-tint' as any]: folder.color }}>
+          <div className="fd-hero-id">
+            <span className="fd-hero-glyph">
+              <Icon name={folder.icon} size={20} strokeWidth={2} />
+            </span>
+            <div>
+              <h2>{folder.name}</h2>
+              {folder.note && <p>{folder.note}</p>}
             </div>
-            {folder.income > 0 && folder.expense > 0 && (
-              <div className="fd-split">
-                <SplitBar income={folder.income} expense={folder.expense} />
-                <div className="folder-split-legend">
-                  <span><i className="is-in" />In {money(folder.income)}</span>
-                  <span><i className="is-out" />Out {money(folder.expense)}</span>
-                </div>
-              </div>
-            )}
-            <ul className="fd-rows">
-              <li>
-                <span>Entries</span>
-                <strong>{folder.count}</strong>
-              </li>
-              {stats.forOthers > 0 && (
-                <li>
-                  <span>For others</span>
-                  <strong>{money(stats.forOthers)}</strong>
-                </li>
-              )}
-              {stats.forOthers > 0 && (
-                <li>
-                  <span>Repaid</span>
-                  <strong>{money(stats.repaid)}</strong>
-                </li>
-              )}
-              <li>
-                <span>{perMonth ? 'A month' : 'Span'}</span>
-                <strong>{perMonth ? money(perMonth) : days ? `${days} ${days === 1 ? 'day' : 'days'}` : '—'}</strong>
-              </li>
-            </ul>
-          </Card>
-          {stats.slices.length > 0 && (
-            <Card className="fd-card">
-              <CardHead title="Where it went" />
-              <ul className="fd-rows fd-slices">
-                {stats.slices.slice(0, 6).map((slice) => (
-                  <li key={slice.id}>
-                    <span className="fd-slice-name">
-                      <i style={{ background: slice.color }} />
-                      <span>
-                        {slice.label}
-                        <small>{total ? Math.round((slice.value / total) * 100) : 0}%</small>
-                      </span>
+          </div>
+          {folder.count > 0 ? (
+            <>
+              <span className="fd-hero-label">{outward ? 'Spent' : 'Received'}</span>
+              <strong className="fd-hero-total">{money(total)}</strong>
+              <span className="fd-hero-sub">
+                {[
+                  `${folder.count} ${folder.count === 1 ? 'entry' : 'entries'}`,
+                  span,
+                  perMonth ? `${money(perMonth)} a month` : null,
+                ].filter(Boolean).join(' · ')}
+              </span>
+              {folder.income > 0 && folder.expense > 0 && (
+                <div className="fd-hero-split">
+                  <div className="fd-hero-split-bar">
+                    <i style={{ flex: folder.income }} />
+                    <i style={{ flex: folder.expense }} />
+                  </div>
+                  <div className="fd-hero-split-keys">
+                    <span>In {money(folder.income)}</span>
+                    <span>
+                      {money(Math.abs(net))} {net >= 0 ? 'ahead' : 'out of pocket'}
                     </span>
-                    <strong>{money(slice.value)}</strong>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+                    <span>Out {money(folder.expense)}</span>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <span className="fd-hero-sub">Nothing in it yet</span>
           )}
-        </>
+          <div className="fd-hero-actions">
+            <button type="button" onClick={() => setAdding(true)}>
+              <Icon name="plus" size={16} /> Add entries
+            </button>
+            <button type="button" onClick={onEdit}>
+              <Icon name="pencil" size={15} /> Edit
+            </button>
+            <button type="button" className="is-icon" aria-label="Delete folder" onClick={() => setConfirming(true)}>
+              <Icon name="trash-2" size={15} />
+            </button>
+          </div>
+        </section>
+      )}
+
+      {phone && stats.slices.length > 0 && (
+        <Card className="fd-card">
+          <CardHead title="Where it went" hint={`${stats.slices.length} ${stats.slices.length === 1 ? 'category' : 'categories'}`} />
+          <div className="fd-stack" aria-hidden>
+            {stats.slices.map((slice) => (
+              <i key={slice.id} style={{ flex: Math.max(slice.value, 1), background: slice.color }} />
+            ))}
+          </div>
+          <ul className="fd-cats">
+            {stats.slices.slice(0, 6).map((slice) => {
+              const pct = total ? Math.round((slice.value / total) * 100) : 0;
+              return (
+                <li key={slice.id}>
+                  <i style={{ background: slice.color }} />
+                  <span className="fd-cat-name">{slice.label}</span>
+                  <span className="fd-cat-pct">{pct}%</span>
+                  <strong>{money(slice.value)}</strong>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+
+      {phone && stats.forOthers > 0 && (
+        <Card className="fd-card">
+          <CardHead
+            title="Paid for others"
+            hint={`${stats.people} ${stats.people === 1 ? 'person' : 'people'}`}
+          />
+          <div className="fd-owed">
+            <div className="fd-owed-figures">
+              <div>
+                <span>Lent</span>
+                <strong>{money(stats.forOthers)}</strong>
+              </div>
+              <div>
+                <span>Back</span>
+                <strong>{money(stats.repaid)}</strong>
+              </div>
+              <div>
+                <span>Still owed</span>
+                <strong className={stats.forOthers - stats.repaid > 0 ? 'is-owed' : ''}>
+                  {money(Math.max(0, stats.forOthers - stats.repaid))}
+                </strong>
+              </div>
+            </div>
+            <div className="fd-owed-bar">
+              <i style={{ width: `${Math.min(100, (stats.repaid / stats.forOthers) * 100)}%` }} />
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {phone && rows && rows.length > 0 && (
+        <div className="fd-list-head">
+          <h3>Entries</h3>
+          <span>{rows.length}</span>
+        </div>
       )}
 
       {!phone && folder.count > 0 && (
