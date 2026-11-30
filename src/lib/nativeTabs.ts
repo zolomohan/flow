@@ -29,7 +29,7 @@ export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id));
  *  route change can take down whichever outlived it. */
 const KNOWN_GLASS = ['back', 'add', 'more', 'tools', 'switch', 'ledger-select', 'ledger-find'];
 
-const onIOS = isDesktop && /iPhone|iPad|iPod/.test(navigator.userAgent);
+export const onIOS = isDesktop && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
 /** Known before the bar is up: on iOS the page never draws a bar of its own,
  *  not even for the moment before UIKit's arrives. */
@@ -101,12 +101,15 @@ export function glassTint(): string {
  *  `scheme` is the app's own light or dark, which UIKit's glass (the tab
  *  bar, the buttons, the bar behind the head) is drawn in rather than the
  *  phone's; `system` when the app follows the phone (Auto). The tab bar's
- *  glass is tinted as the header's is (`glassTint`). */
+ *  glass is tinted as the header's is (`glassTint`). `glass` is the
+ *  Liquid Glass chosen in Settings → Accessibility (`data-liquid`), for the
+ *  buttons, the switch and their capsules. */
 export function setNativeGround(scheme: 'light' | 'dark' | 'system') {
   if (!onIOS) return;
   const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   if (!/^#[0-9a-f]{6}$/i.test(color)) return;
-  invoke(`plugin:${PLUGIN}|set_ground`, { color, scheme, tint: glassTint() }).catch(() => {});
+  const glass = document.documentElement.dataset.liquid === 'regular' ? 'regular' : 'clear';
+  invoke(`plugin:${PLUGIN}|set_ground`, { color, scheme, tint: glassTint(), glass }).catch(() => {});
 }
 
 export function selectNativeTab(tab: NativeTab | 'none') {

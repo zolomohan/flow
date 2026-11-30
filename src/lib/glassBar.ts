@@ -29,7 +29,8 @@ const HEADS = '.app.is-phone .screen > .screen-head';
  * `clear` or `regular`: a slab of UIKit's Liquid Glass down to `edge` points
  * from the head's foot, square (`radius` 0). Clear is the lighter of the two:
  * the page shows through it far more, and is what Raj settled on in every
- * theme (`styleByTheme` can set one apart). Untinted in the light theme; in a dark
+ * theme (`styleByTheme` can set one apart), unless Settings → Accessibility
+ * asks for Regular (`data-liquid`). Untinted in the light theme; in a dark
  * one tinted with the page's own ground, as the tab bar is (`glassTint`), so
  * it reads as dark glass rather than a pale pane over a dark page.
  *
@@ -52,7 +53,9 @@ const hexAlpha = (a: number) => Math.round(a * 255).toString(16).padStart(2, '0'
 function lookArgs(): GlassBarArgs {
   const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   const known = /^#[0-9a-f]{6}$/i.test(ground);
-  const style = LOOK.styleByTheme[document.documentElement.dataset.theme ?? ''] ?? LOOK.style;
+  const root = document.documentElement;
+  const chosen: Style = root.dataset.liquid === 'regular' ? 'regular' : LOOK.style;
+  const style = LOOK.styleByTheme[root.dataset.theme ?? ''] ?? chosen;
   const soft = style === 'soft';
   // The soft bar fades from the page's ground; the glass is tinted with it
   // only in a dark theme, as the tab bar's is (`glassTint`).
@@ -139,6 +142,7 @@ export function useGlassBar(on: boolean, routeKey: string) {
         h.getBoundingClientRect().left.toFixed(1),
         box.top.toFixed(1), box.width.toFixed(1), box.height.toFixed(1),
         document.documentElement.dataset.theme ?? '',
+        document.documentElement.dataset.liquid ?? '',
         matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
       ].join('|');
     const pictureOf = (h: HTMLElement, box: DOMRect, key: string) => {

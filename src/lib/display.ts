@@ -27,6 +27,8 @@ export type Scale = 90 | 100 | 110 | 125;
 export type Width = 'compact' | 'comfortable' | 'full';
 /** On, or left to whatever the device says. */
 export type Ask = 'auto' | 'on';
+/** The native glass on iOS. */
+export type Liquid = 'regular' | 'clear';
 
 export interface Display {
   mode: ModeChoice;
@@ -44,6 +46,8 @@ export interface Display {
   contrast: Ask;
   motion: Ask;
   glass: Ask;
+  /** The native Liquid Glass on iOS: frosted (regular) or see-through (clear). */
+  liquid: Liquid;
 }
 
 export const DEFAULT_DISPLAY: Display = {
@@ -60,6 +64,7 @@ export const DEFAULT_DISPLAY: Display = {
   contrast: 'auto',
   motion: 'auto',
   glass: 'auto',
+  liquid: 'clear',
 };
 
 export const DARK_THEMES: { value: DarkTheme; label: string; hint: string }[] = [
@@ -95,6 +100,11 @@ export const WIDTHS: { value: Width; label: string; hint: string }[] = [
   { value: 'compact', label: 'Compact', hint: 'A narrow column' },
   { value: 'comfortable', label: 'Comfortable', hint: 'The usual' },
   { value: 'full', label: 'Full width', hint: 'The whole window' },
+];
+
+export const LIQUIDS: { value: Liquid; label: string }[] = [
+  { value: 'regular', label: 'Regular' },
+  { value: 'clear', label: 'Clear' },
 ];
 
 const KEY = 'flow.display';
@@ -138,6 +148,7 @@ export function loadDisplay(): Display {
     contrast: oneOf(saved.contrast, ['auto', 'on'] as const, d.contrast),
     motion: oneOf(saved.motion, ['auto', 'on'] as const, d.motion),
     glass: oneOf(saved.glass, ['auto', 'on'] as const, d.glass),
+    liquid: oneOf(saved.liquid, LIQUIDS.map((l) => l.value), d.liquid),
   };
 }
 
@@ -231,6 +242,7 @@ export function applyDisplay(display: Display, now = new Date()) {
   set('contrast', asks.contrast ? 'more' : null);
   set('motion', asks.motion ? 'reduce' : null);
   set('transparency', asks.glass ? 'reduce' : null);
+  set('liquid', display.liquid);
   const zoom = display.scale === 100 ? '' : String(display.scale / 100);
   if (root.style.zoom !== zoom) root.style.zoom = zoom;
 }

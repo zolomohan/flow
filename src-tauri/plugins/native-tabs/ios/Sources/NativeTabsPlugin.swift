@@ -34,6 +34,10 @@ struct GroundArgs: Decodable {
   /// What the tab bar's glass is tinted with, as `#rrggbbaa`: the header
   /// glass's tint, so the two match. Empty for none; left out, unchanged.
   let tint: String?
+  /// The Liquid Glass the app draws its own glass in, `regular` or `clear`
+  /// (Settings, Accessibility): the buttons, capsules and switches on a head.
+  /// The bar behind the head is told with `set_bar`. Left out, unchanged.
+  let glass: String?
 }
 
 /// A glass button laid over the page at a place the page measured: its id,
@@ -105,10 +109,14 @@ final class SegmentSwitch: UIControl {
   /// A choice made here, by its place.
   var picked: ((Int) -> Void)?
 
-  init() {
+  /// Clear Liquid Glass rather than regular (Settings, Accessibility).
+  private var clear = false
+
+  init(clear: Bool) {
+    self.clear = clear
     if #available(iOS 26.0, *) {
-      track = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
-      let glass = UIGlassEffect(style: .regular)
+      track = UIVisualEffectView(effect: UIGlassEffect(style: clear ? .clear : .regular))
+      let glass = UIGlassEffect(style: clear ? .clear : .regular)
       glass.isInteractive = true
       pill = UIVisualEffectView(effect: glass)
     } else {
@@ -155,6 +163,17 @@ final class SegmentSwitch: UIControl {
     setNeedsLayout()
   }
 
+  /// Regular or clear glass, for the track and the pill alike.
+  func setClear(_ clear: Bool) {
+    guard clear != self.clear else { return }
+    self.clear = clear
+    if #available(iOS 26.0, *) {
+      track.effect = UIGlassEffect(style: clear ? .clear : .regular)
+    }
+    washed = nil
+    restyle()
+  }
+
   private static func weight(_ css: Double) -> UIFont.Weight {
     if css >= 700 { return .bold }
     if css >= 600 { return .semibold }
@@ -172,7 +191,7 @@ final class SegmentSwitch: UIControl {
       washed = look.pill
       let colour = UIColor(rgba: look.pill)
       if #available(iOS 26.0, *) {
-        let glass = UIGlassEffect(style: .regular)
+        let glass = UIGlassEffect(style: clear ? .clear : .regular)
         glass.isInteractive = true
         glass.tintColor = colour?.withAlphaComponent(0.6)
         pill.effect = glass
@@ -619,6 +638,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         self.tabTint = tint.isEmpty ? nil : UIColor(rgba: tint)
       }
       self.tintTabBar()
+      if let glass = args.glass, (glass == "clear") != self.clearGlass {
+        self.clearGlass = glass == "clear"
+        self.reglass()
+      }
       if let webview = self.webview {
         webview.backgroundColor = color
         webview.scrollView.backgroundColor = color
@@ -638,6 +661,37 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   private func applyAppearance() {
     guard let window = webview?.window, window.overrideUserInterfaceStyle != appearance else { return }
     window.overrideUserInterfaceStyle = appearance
+  }
+
+  /// Whether the app's own glass is clear rather than regular (`set_ground`).
+  private var clearGlass = true
+
+  /// Every piece of glass the app has up drawn again in the glass chosen:
+  /// the buttons, the capsules, the switches.
+  private func reglass() {
+    for button in buttons.values { glassButton(button) }
+    for view in groups.values {
+      if let control = view as? SegmentSwitch {
+        control.setClear(clearGlass)
+      } else if #available(iOS 26.0, *), let capsule = view as? UIVisualEffectView,
+        capsule.effect is UIGlassEffect
+      {
+        let glass = UIGlassEffect(style: clearGlass ? .clear : .regular)
+        glass.isInteractive = true
+        capsule.effect = glass
+      }
+    }
+  }
+
+  /// A glass button's look in the glass chosen, keeping its symbol.
+  private func glassButton(_ button: UIButton) {
+    guard #available(iOS 26.0, *) else { return }
+    var config: UIButton.Configuration = clearGlass ? .clearGlass() : .glass()
+    config.image = button.configuration?.image
+    config.cornerStyle = .capsule
+    // No insets of its own: the frame decides the size, so it stays round.
+    config.contentInsets = .zero
+    button.configuration = config
   }
 
   /// The tab bar's glass tinted as the header's is (`set_ground`). UIKit
@@ -1037,7 +1091,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         fresh = false
       } else {
         self.groups.removeValue(forKey: args.id)?.removeFromSuperview()
-        control = SegmentSwitch()
+        control = SegmentSwitch(clear: self.clearGlass)
         let id = args.id
         control.picked = { [weak self] place in
           guard let self = self, let ids = self.segmentIds[id], place < ids.count else { return }
@@ -1079,7 +1133,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       let origin = webview.convert(CGPoint(x: args.x, y: args.y), to: host)
       let capsule: UIVisualEffectView
       if #available(iOS 26.0, *) {
-        let glass = UIGlassEffect()
+        let glass = UIGlassEffect(style: self.clearGlass ? .clear : .regular)
         glass.isInteractive = true
         capsule = UIVisualEffectView(effect: glass)
       } else {
@@ -1364,7 +1418,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       systemName: symbol,
       withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
     if #available(iOS 26.0, *) {
-      var config = UIButton.Configuration.glass()
+      var config: UIButton.Configuration = clearGlass ? .clearGlass() : .glass()
       config.image = image
       config.cornerStyle = .capsule
       // No insets of its own: the frame decides the size, so it stays round.

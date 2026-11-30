@@ -18,10 +18,11 @@ import {
   REQUIRE_NOTE, WEEK_START, useStore,
 } from '../lib/store';
 import {
-  ACCENTS, DARK_THEMES, DEFAULT_DISPLAY, FONTS, SCALES, WIDTHS,
-  type Accent, type DarkTheme, type Follow, type Font, type ModeChoice, type Scale,
+  ACCENTS, DARK_THEMES, DEFAULT_DISPLAY, FONTS, LIQUIDS, SCALES, WIDTHS,
+  type Accent, type DarkTheme, type Follow, type Font, type Liquid, type ModeChoice, type Scale,
   type Width,
 } from '../lib/display';
+import { onIOS } from '../lib/nativeTabs';
 import { spring } from '../lib/motion';
 import { PHONE, useMediaQuery } from '../lib/media';
 
@@ -728,6 +729,23 @@ function AccessibilityPanel() {
             preview={<span className="access-preview is-glass"><i /><b /></span>}
           />
         </div>
+        {onIOS && (
+          // The phone's own Liquid Glass: the bar behind the head, the
+          // buttons and the Dashboard's switch. The tab bar's is UIKit's.
+          <div className="settings-sub">
+            <span className="settings-sub-label">
+              <Icon name="sparkles" size={16} />
+              Liquid Glass
+            </span>
+            <Segmented<Liquid>
+              options={LIQUIDS}
+              value={display.liquid}
+              onChange={(liquid) => setDisplay({ liquid })}
+              name="liquid-glass"
+              size="sm"
+            />
+          </div>
+        )}
       </Card>
     </>
   );
