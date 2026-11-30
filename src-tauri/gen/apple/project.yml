@@ -108,3 +108,4 @@ targets:
         ENABLE_BITCODE: false
         ARCHS: [arm64]
         APPLICATION_EXTENSION_API_ONLY: true
+        DEVELOPMENT_TEAM: UV3UK25NGU

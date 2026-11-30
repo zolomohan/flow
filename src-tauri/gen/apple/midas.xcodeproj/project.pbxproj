@@ -394,6 +394,7 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
+				DEVELOPMENT_TEAM = "UV3UK25NGU";
 			};
 			name = debug;
 		};
@@ -481,6 +482,7 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
+				DEVELOPMENT_TEAM = "UV3UK25NGU";
 			};
 			name = release;
 		};
@@ -569,6 +571,7 @@
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				DEVELOPMENT_TEAM = "UV3UK25NGU";
 			};
 			name = debug;
 		};
@@ -594,6 +597,7 @@
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				DEVELOPMENT_TEAM = "UV3UK25NGU";
 			};
 			name = release;
 		};
