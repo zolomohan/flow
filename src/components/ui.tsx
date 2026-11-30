@@ -129,6 +129,7 @@ export function Segmented<T extends string>({
             key={option.value}
             role="tab"
             aria-selected={active}
+            data-value={option.value}
             className={`segment ${active ? 'is-active' : ''}`}
             style={active && option.accent ? ({ '--seg-accent': option.accent } as any) : undefined}
             onClick={() => onChange(option.value)}

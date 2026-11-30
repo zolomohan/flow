@@ -20,7 +20,7 @@
  * Sheets and the drawer take both down at once through `holdNativeTabs`.
  */
 import { useEffect } from 'react';
-import { backProgress } from './drawer';
+import { backProgress, drawerProgress } from './drawer';
 import {
   GLASS_PICK, allowGlassButtons, onGlassButton, placeGlassButton, removeGlassButton,
   type GlassMenuItem,
@@ -136,17 +136,41 @@ function findGroup(): GroupSpot | null {
   return null;
 }
 
+interface SwitchSpot { el: HTMLElement; x: number; y: number; width: number; height: number;
+  segments: { id: string; title: string }[]; selected: string }
+
+/** A head's switch of views (`.glass-segmented[data-glass-id]`, the
+ *  Dashboard's Wealth and Spending), at the right of its title: drawn by
+ *  UIKit as its own segmented control. Gone while the page is moving. */
+function findSwitch(): SwitchSpot | null {
+  if (backProgress.get() > 0.001 || drawerProgress.get() > 0.001) return null;
+  const all = Array.from(document.querySelectorAll<HTMLElement>('.glass-segmented[data-glass-id]'))
+    .filter((g) => g.getClientRects().length > 0);
+  for (const el of all.reverse()) {
+    const control = el.querySelector<HTMLElement>('.segmented') ?? el;
+    const r = control.getBoundingClientRect();
+    if (r.width < 40 || r.top < 0 || r.top > 200 || r.left < 0 || r.right > innerWidth + 1) continue;
+    if (!uncovered(el, r.left + r.width / 2, r.top + r.height / 2)) continue;
+    const buttons = Array.from(control.querySelectorAll<HTMLElement>('.segment[data-value]'));
+    const segments = buttons.map((b) => ({ id: b.dataset.value ?? '', title: b.textContent?.trim() ?? '' }));
+    const selected = buttons.find((b) => b.classList.contains('is-active'))?.dataset.value ?? '';
+    return { el: control, x: r.left, y: r.top, width: r.width, height: r.height, segments, selected };
+  }
+  return null;
+}
+
 /** Keeps the native buttons over the page's while `on` (the phone, on iOS). */
 export function useNativeGlass(on: boolean, routeKey: string) {
   useEffect(() => {
     if (!on) return;
     document.documentElement.classList.add(CLASS);
-    allowGlassButtons(['add', 'back', 'more', 'tools']);
+    allowGlassButtons(['add', 'back', 'more', 'tools', 'switch']);
     const last: Record<string, string> = {};
     let add: Spot | null = null;
     let back: Spot | null = null;
     let more: ReturnType<typeof findMore> = null;
     let tools: GroupSpot | null = null;
+    let views: SwitchSpot | null = null;
     const show = (id: string, spot: Spot | null, symbol: string, menu?: GlassMenuItem[]) => {
       const key = spot
         ? `${Math.round(spot.x)},${Math.round(spot.y)},${Math.round(spot.size)},${menu ? JSON.stringify(menu) : ''}`
@@ -176,6 +200,19 @@ export function useNativeGlass(on: boolean, routeKey: string) {
           });
         } else removeGlassButton('tools');
       }
+      views = findSwitch();
+      const viewsKey = views
+        ? `${Math.round(views.x)},${Math.round(views.y)},${Math.round(views.width)},${JSON.stringify(views.segments)},${views.selected}`
+        : 'none';
+      if (viewsKey !== last.switch) {
+        last.switch = viewsKey;
+        if (views) {
+          placeGlassButton({
+            id: 'switch', symbol: '', x: views.x, y: views.y, size: views.height, width: views.width,
+            visible: true, segments: views.segments, selected: views.selected,
+          });
+        } else removeGlassButton('switch');
+      }
     };
     tick();
     // Pages slide in over about a third of a second.
@@ -191,10 +228,24 @@ export function useNativeGlass(on: boolean, routeKey: string) {
         last.more = 'none';
         removeGlassButton('more');
       }
+      if (v > 0.001 && last.switch !== 'none') {
+        last.switch = 'none';
+        removeGlassButton('switch');
+      }
+    });
+    // The drawer slides the page aside: the switch goes the moment it does.
+    const undrawer = drawerProgress.on('change', (v) => {
+      if (v > 0.001 && last.switch !== 'none') {
+        last.switch = 'none';
+        removeGlassButton('switch');
+      } else if (v <= 0.001) tick();
     });
     const off = onGlassButton((id, action) => {
       if (id === 'add') (add ?? findAdd())?.el.click();
       if (id === 'back') (back ?? findBack())?.el.click();
+      if (id === 'switch' && action) {
+        (views ?? findSwitch())?.el.querySelector<HTMLElement>(`.segment[data-value="${action}"]`)?.click();
+      }
       if (id === 'tools' && action) {
         (tools ?? findGroup())?.el
           .querySelector<HTMLElement>(`[data-glass-item="${action}"] button`)?.click();
@@ -209,11 +260,13 @@ export function useNativeGlass(on: boolean, routeKey: string) {
       window.clearTimeout(settle);
       window.clearInterval(every);
       unswipe();
+      undrawer();
       off.then((x) => x.unregister()).catch(() => {});
       removeGlassButton('add');
       removeGlassButton('back');
       removeGlassButton('more');
       removeGlassButton('tools');
+      removeGlassButton('switch');
       allowGlassButtons([]);
       document.documentElement.classList.remove(CLASS);
     };

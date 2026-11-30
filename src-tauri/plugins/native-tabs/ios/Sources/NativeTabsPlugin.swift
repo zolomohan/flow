@@ -53,6 +53,16 @@ struct ButtonArgs: Decodable {
   /// and `size` tall; a tap reports the item's id as the `action`.
   let items: [GroupItemArg]?
   let width: Double?
+  /// Given, a native segmented control of these, `width` wide and `size`
+  /// tall, with `selected` lit; a change reports the segment's id as the
+  /// `action`.
+  let segments: [SegmentArg]?
+  let selected: String?
+}
+
+struct SegmentArg: Decodable {
+  let id: String
+  let title: String
 }
 
 struct GroupItemArg: Decodable {
@@ -700,6 +710,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       placeGroup(invoke, args, items)
       return
     }
+    if let segments = args.segments, !segments.isEmpty {
+      placeSegments(invoke, args, segments)
+      return
+    }
     DispatchQueue.main.async {
       guard let webview = self.webview, let host = webview.superview else {
         invoke.reject("The web view isn't in a window yet.")
@@ -758,6 +772,71 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   /// A capsule of buttons that belong together (the ledger's search and
   /// filters), drawn afresh whenever what it holds or where it sits changes,
   /// which the page only asks for when it does.
+  /// The segment ids of each segmented control up (`placeSegments`), in order.
+  private var segmentIds: [String: [String]] = [:]
+
+  /// A switch of views on a page's head (the Dashboard's Wealth and
+  /// Spending) as UIKit's own segmented control, which iOS draws in its
+  /// Liquid Glass look. Kept, not remade, while its segments stay the same,
+  /// so a change the page makes slides its pill across as a tap would.
+  private func placeSegments(_ invoke: Invoke, _ args: ButtonArgs, _ segments: [SegmentArg]) {
+    DispatchQueue.main.async {
+      guard let webview = self.webview, let host = webview.superview else {
+        invoke.reject("The web view isn't in a window yet.")
+        return
+      }
+      let ids = segments.map { $0.id }
+      let titles = segments.map { $0.title }
+      var control = self.groups[args.id] as? UISegmentedControl
+      if control == nil || self.segmentIds[args.id] != ids {
+        self.groups.removeValue(forKey: args.id)?.removeFromSuperview()
+        let made = UISegmentedControl(items: titles)
+        made.setTitleTextAttributes(
+          [.font: UIFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: GlassStyle.icon],
+          for: .normal)
+        made.setTitleTextAttributes(
+          [.font: UIFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: GlassStyle.icon],
+          for: .selected)
+        let id = args.id
+        made.addAction(
+          UIAction { [weak self, weak made] _ in
+            guard let self = self, let made = made, let ids = self.segmentIds[id],
+              made.selectedSegmentIndex >= 0, made.selectedSegmentIndex < ids.count
+            else { return }
+            self.trigger("button", data: ["id": id, "action": ids[made.selectedSegmentIndex]])
+          }, for: .valueChanged)
+        // Under the tab bar's layer, as the glass buttons are.
+        if let container = self.container {
+          host.insertSubview(made, belowSubview: container)
+        } else {
+          host.addSubview(made)
+        }
+        self.groups[args.id] = made
+        control = made
+      } else if let control = control {
+        for (index, title) in titles.enumerated() where control.titleForSegment(at: index) != title {
+          control.setTitle(title, forSegmentAt: index)
+        }
+      }
+      self.segmentIds[args.id] = ids
+      guard let control = control else {
+        invoke.resolve()
+        return
+      }
+      let origin = webview.convert(CGPoint(x: args.x, y: args.y), to: host)
+      control.frame = CGRect(
+        x: origin.x, y: origin.y,
+        width: CGFloat(args.width ?? args.size * Double(segments.count)), height: CGFloat(args.size))
+      if let selected = args.selected, let index = ids.firstIndex(of: selected),
+        control.selectedSegmentIndex != index
+      {
+        control.selectedSegmentIndex = index
+      }
+      control.isHidden = self.covered || args.visible == false
+      invoke.resolve()
+    }
+  }
+
   private func placeGroup(_ invoke: Invoke, _ args: ButtonArgs, _ items: [GroupItemArg]) {
     DispatchQueue.main.async {
       guard let webview = self.webview, let host = webview.superview else {

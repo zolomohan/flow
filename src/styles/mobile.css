@@ -3013,7 +3013,8 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   }
   /* The filter count sits on the capsule's edge, not inside a button. */
   .glass-group .head-filter-count { top: -2px; right: -2px; }
-  /* On iOS a head's capsule is UIKit's glass, laid over this one. */
+  /* On iOS a head's capsule, or its switch, is UIKit's, laid over this one. */
+  .has-native-glass .glass-segmented[data-glass-id],
   .has-native-glass .glass-group[data-glass-id] {
     opacity: 0;
     pointer-events: none;
@@ -3950,6 +3951,10 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
 @media (max-width: 760px) {
   /* The Dashboard head sits 8px in from the cards edge (6px). */
   .ov-screen .ov-head { margin-left: 6px; }
+  /* Its switch of views on the title's line, at the right. */
+  html:not(#_) .ov-screen .ov-head { flex-direction: row; align-items: center; justify-content: space-between; }
+  .ov-head > .glass-segmented { flex: none; margin-left: auto; }
+  .ov-head > .glass-segmented > .segmented { display: flex; }
 }
 @media (max-width: 760px) {
   /* The tabs' heads sit 8px in from the cards' edge, as the Dashboard's. */

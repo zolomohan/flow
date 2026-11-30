@@ -27,7 +27,7 @@ export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id));
 
 /** Every glass button or group the page has ever put up, so a reload or a
  *  route change can take down whichever outlived it. */
-const KNOWN_GLASS = ['back', 'add', 'more', 'tools', 'ledger-select', 'ledger-find'];
+const KNOWN_GLASS = ['back', 'add', 'more', 'tools', 'switch', 'ledger-select', 'ledger-find'];
 
 const onIOS = isDesktop && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
@@ -158,6 +158,10 @@ export function placeGlassButton(b: {
    *  tall, each reporting its own id as the tap's `action`. */
   items?: { id: string; symbol: string; on: boolean }[];
   width?: number;
+  /** Given, a native segmented control of these, `width` wide and `size`
+   *  tall, `selected` lit; a change reports the segment's id as `action`. */
+  segments?: { id: string; title: string }[];
+  selected?: string;
 }) {
   if (!onIOS || !allowed.has(b.id)) return;
   invoke(`plugin:${PLUGIN}|place_button`, b).catch(() => {});

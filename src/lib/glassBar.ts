@@ -67,7 +67,7 @@ function lookArgs(): GlassBarArgs {
   };
 }
 /** What UIKit draws on the head itself, so isn't in its picture. */
-const NATIVE = '.glass-back, .glass-menu, .glass-group[data-glass-id]';
+const NATIVE = '.glass-back, .glass-menu, .glass-group[data-glass-id], .glass-segmented[data-glass-id]';
 
 const skip = (el: Element) => {
   if (el.matches(NATIVE)) return true;

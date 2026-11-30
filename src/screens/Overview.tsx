@@ -227,15 +227,15 @@ export function Overview({
       <header className="screen-head ov-head">
         <h1>Dashboard</h1>
         {!phone && <MonthNav month={month} onChange={setMonth} span={span} onSpanChange={setSpan} />}
+        {/* On the phone the switch sits on the title's line at the right.
+            On iOS it is UIKit's own segmented control laid over this one
+            (lib/nativeGlass), so it stays sharp above the glass bar. */}
+        {phone && (
+          <div className="glass-segmented" data-glass-id="views">
+            <Segmented options={VIEWS} value={view} onChange={setView} name="ov-view" size="sm" />
+          </div>
+        )}
       </header>
-      {/* On the phone the head is pinned under the glass bar, which would
-          blur a switch of the page's: it sits just under the head instead,
-          and scrolls with the page. */}
-      {phone && (
-        <div className="head-below">
-          <Segmented options={VIEWS} value={view} onChange={setView} name="ov-view" size="sm" />
-        </div>
-      )}
 
       {/* ================================================== wealth centre */}
       {showWealth && (
