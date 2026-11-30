@@ -59,3 +59,13 @@ getrandom = "0.2"
 # inside it: iOS 26's blur over the status bar. See `hide_edge_blur`.
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
+
+# tao 0.35.3, the window layer tauri 2.11 uses, with one line changed. With the
+# scene manifest in Info.ios.plist, tao answers UIKit's request for a scene
+# configuration with one it has already released. A debug build gets away with
+# it (the autorelease pool still holds it); the optimized release build drops
+# the autorelease, so UIKit retains a freed object and the app crashes as it
+# opens (objc_retain under _connectUISceneFromFBSScene). Fixed upstream in tao
+# 0.36, which needs tauri 2.12; drop this once tauri is moved there.
+[patch.crates-io]
+tao = { path = "patches/tao" }
