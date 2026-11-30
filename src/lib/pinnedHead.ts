@@ -1,42 +1,57 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+
+const HEADS = '.screen > .screen-head';
 
 /**
- * A page head pinned at the top while its list scrolls under it (the phone's
- * `.pinned-head`). The page is told how tall the head is (`--pinned-head-h`
- * on its `.screen`), so the list's own section bands stick just below it
- * rather than behind it; and how far down its ground the head sits
- * (`--pinned-head-y`), so its paper, and theirs, line up with the page's.
+ * Every page's head is pinned at the top on the phone while its page
+ * scrolls under it (`mobile.css`). Section bands further down the page stick
+ * just under it, so each screen is told how tall its head is
+ * (`--pinned-head-h`), whichever page it is and whenever it appears: one
+ * watcher for the whole app, rather than a hook every page has to remember.
  */
-export function usePinnedHead<T extends HTMLElement>(on: boolean) {
-  const ref = useRef<T>(null);
+export function usePinnedHeads(on: boolean) {
   useEffect(() => {
-    const head = ref.current;
-    const screen = head?.closest<HTMLElement>('.screen');
-    if (!on || !head || !screen) return;
-    /* Where the head sits on the page's ground (a pushed page's card, or
-       the screen behind the tabs): its paper is drawn from that same point,
-       so the specks run on across it rather than stopping at a flat band. */
-    const ground = head.closest<HTMLElement>('.stack-card-inner') ?? head.closest<HTMLElement>('.main');
-    const set = () => {
-      // To the fraction: rounded, a band held under it sat half a pixel off
-      // where it rests, and so moved as the page began to scroll.
-      screen.style.setProperty('--pinned-head-h', `${head.getBoundingClientRect().height}px`);
-      if (ground) {
-        const y = head.getBoundingClientRect().top - ground.getBoundingClientRect().top;
-        screen.style.setProperty('--pinned-head-y', `${Math.round(y)}px`);
+    if (!on) return;
+    const root = document.querySelector<HTMLElement>('.app') ?? document.body;
+    const watched = new Set<HTMLElement>();
+    // To the fraction, from the box itself: a band held under the head sat
+    // half a pixel off where it rests when rounded, and moved as the page
+    // began to scroll; and a head sliding in is not a head changing size.
+    const sizes = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const head = entry.target as HTMLElement;
+        const height = entry.borderBoxSize?.[0]?.blockSize ?? head.offsetHeight;
+        head.parentElement?.style.setProperty('--pinned-head-h', `${height}px`);
+      }
+    });
+    let frame = 0;
+    const scan = () => {
+      frame = 0;
+      const now = new Set(root.querySelectorAll<HTMLElement>(HEADS));
+      for (const head of now) {
+        if (!watched.has(head)) {
+          watched.add(head);
+          sizes.observe(head);
+        }
+      }
+      for (const head of watched) {
+        if (!now.has(head)) {
+          watched.delete(head);
+          sizes.unobserve(head);
+        }
       }
     };
-    set();
-    const ro = new ResizeObserver(set);
-    ro.observe(head);
-    // Once more after the page has slid in, in case it measured mid-way.
-    const later = window.setTimeout(set, 450);
+    // Pages come and go (a push, a layer, a tab's first visit): look again,
+    // once a frame at most, whenever the tree changes.
+    const changes = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(scan);
+    });
+    changes.observe(root, { childList: true, subtree: true });
+    scan();
     return () => {
-      ro.disconnect();
-      window.clearTimeout(later);
-      screen.style.removeProperty('--pinned-head-h');
-      screen.style.removeProperty('--pinned-head-y');
+      changes.disconnect();
+      sizes.disconnect();
+      cancelAnimationFrame(frame);
     };
   }, [on]);
-  return ref;
 }

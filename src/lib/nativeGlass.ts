@@ -34,12 +34,12 @@ interface Spot { el: HTMLElement; x: number; y: number; size: number }
 const paneOf = (el: Element) => el.closest<HTMLElement>('.main-scroll, .stack-overlay-inner');
 
 /** How far the page has scrolled `el` from where it sits at the top: nothing
- *  for a button in a head that stays put (`.pinned-head`, the ledger's),
- *  which is already where it sits at the top. Adding the scroll back to one
- *  of those carried the native button down the page and then took it away
- *  past 200px, as the list scrolled. */
+ *  for a button in a page's head, which is pinned and already where it sits
+ *  at the top. Adding the scroll back to one of those carried the native
+ *  button down the page and then took it away past 200px, as the list
+ *  scrolled. */
 const scrolledBy = (el: Element) =>
-  el.closest('.pinned-head, .phone-ledger-head') ? 0 : paneOf(el)?.scrollTop ?? 0;
+  el.closest('.screen > .screen-head') ? 0 : paneOf(el)?.scrollTop ?? 0;
 
 /** Whether a finger at (x, y) would land on `el`'s page rather than on
  *  something laid over it. A tab that isn't the one on show is still laid

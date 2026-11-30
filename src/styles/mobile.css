@@ -2571,13 +2571,13 @@
      row going under; the face inside is the card's top, edge and all. */
   .cat-band {
     position: sticky;
-    /* Held exactly where it rests: the head's 6px top and its -6px foot
-       cancel, which leaves its height and the screen's 14px gap. Any less,
-       and the band rode up those few pixels before it stopped. */
-    top: calc(var(--pinned-head-h, 0px) + 14px);
+    /* Held exactly where it rests: under the head (pinned 14px down) and
+       the screen's 14px gap. Any less, and the band rode up those few
+       pixels before it stopped. */
+    top: calc(var(--pinned-head-h, 0px) + 28px);
     z-index: 3;
     background: var(--grain) var(--bg);
-    background-position: 0 calc(-1 * (var(--pinned-head-y, 0px) + var(--pinned-head-h, 0px) + 8px));
+    background-position: 0 calc(-1 * (var(--safe-t) + var(--pinned-head-h, 0px) + 28px));
   }
   /* The strip between the title and the held band is paper too, so a row
      going up under the band does not show again above it. At rest it is
@@ -2586,9 +2586,9 @@
     content: '';
     position: absolute;
     inset: auto 0 100% 0;
-    height: 10px;
+    height: 16px;
     background: var(--grain) var(--bg);
-    background-position: 0 calc(-1 * (var(--pinned-head-y, 0px) + var(--pinned-head-h, 0px) - 2px));
+    background-position: 0 calc(-1 * (var(--safe-t) + var(--pinned-head-h, 0px) + 12px));
     pointer-events: none;
   }
   .cat-band-face {
@@ -3035,22 +3035,18 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
        it (the head's 6px gap): the screen's own 14px gap is taken back. */
     margin: -8px -16px -14px;
     padding: 8px 16px 6px;
-    background: var(--bg);
   }
+  /* Its ground, as every pinned head's (below): the page's paper from the
+     top of the screen down to its foot, lined up with the paper around it. */
   .screen-head.phone-ledger-head::before {
     content: '';
     position: absolute;
-    inset: auto 0 100% 0;
-    height: calc(var(--safe-t) + 14px);
-    background: var(--bg);
-    pointer-events: none;
-  }
-  .screen-head.phone-ledger-head::after {
-    content: '';
-    position: absolute;
-    inset: 100% 0 auto 0;
-    height: 8px;
-    background: linear-gradient(to bottom, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent));
+    z-index: -1;
+    /* From the very top of the pane: the head is pinned 6px under the
+       status bar's band. */
+    inset: calc(-1 * (var(--safe-t) + 6px)) 0 0 0;
+    background: var(--grain) var(--bg);
+    background-position: 0 0;
     pointer-events: none;
   }
   /* Just under the head, which is pinned 6px down (above). */
@@ -3060,50 +3056,73 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   .screen-head.phone-ledger-head { margin-inline: -13px; padding-inline: 13px; }
 }
 
-/* Any other page whose title stays put over its list (`.pinned-head`,
-   Categories): pinned the way the ledger's is, from the first pixel, on the
-   page's own ground carried up over the status bar and faded into the list
-   at its foot. Its list's bands stick just under it (`--pinned-head-h`,
-   set by `usePinnedHead`). */
+/* Every page's head stays put while the page scrolls under it, the way
+   the ledger's does: pinned at the very place it rests (the screen's 14px
+   top), so it never rides up first. Its ground is laid under it rather
+   than painted on it, so no head's own margins or padding change: the
+   page's paper, grain and all, from the top of the screen (over the status
+   bar) to just under the head, edge to edge, with its specks lined up with
+   the paper around it — a flat fill read as a band across the page.
+
+   The paper is the screen's own ground: a pushed page's card, a layer's
+   pane, both still, or on a tab the ground behind the tabs, which drifts
+   up at a third of the page's speed (`ground-drift`), and the head's
+   paper drifts with it.
+
+   The list's own section bands stick just under it: `--pinned-head-h` is
+   the head's height, kept on its screen by `usePinnedHeads`. Not the
+   ledger opened in a sheet to pick from (`.is-picking`): that head is the
+   sheet's, on the sheet's ground. */
 @media (max-width: 760px) {
-  /* Its ground is the page's paper, grain and all, drawn from where the
-     head sits on the page (`--pinned-head-y`, from `usePinnedHead`) so the
-     specks line up with the ones around it: a flat fill read as a band. */
-  .screen-head.pinned-head {
+  .app.is-phone .screen:not(.is-picking) > .screen-head:not(.phone-ledger-head):not(.ask-head) {
+    --bleed-l: 16px;
+    --bleed-r: 16px;
     position: sticky;
-    top: 6px;
+    top: 14px;
     z-index: 6;
-    /* The 8px taken back above is padding inside; the 6px added below is
-       taken back again, so the page sits where it did unpinned. */
-    margin: -8px -16px -6px;
-    padding: 8px 16px 6px;
-    background: var(--grain) var(--bg);
-    background-position: 0 calc(-1 * var(--pinned-head-y, 0px));
   }
-  .screen-head.pinned-head::before {
+  .app.is-phone .screen:not(.is-picking) > .screen-head:not(.phone-ledger-head):not(.ask-head)::before {
     content: '';
     position: absolute;
-    inset: auto 0 100% 0;
-    height: calc(var(--safe-t) + 14px);
+    z-index: -1;
+    top: calc(-1 * (var(--safe-t) + 14px));
+    bottom: -6px;
+    left: calc(-1 * var(--bleed-l));
+    right: calc(-1 * var(--bleed-r));
     background: var(--grain) var(--bg);
-    background-position: 0 calc(var(--safe-t) + 14px - var(--pinned-head-y, 0px));
+    background-position: 0 0;
     pointer-events: none;
   }
-  .screen-head.pinned-head::after {
-    content: '';
-    position: absolute;
-    inset: 100% 0 auto 0;
-    height: 8px;
-    background: var(--grain) var(--bg);
-    background-position: 0 calc(-1 * (var(--pinned-head-y, 0px) + var(--pinned-head-h, 0px)));
-    -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
-    mask-image: linear-gradient(to bottom, #000, transparent);
-    pointer-events: none;
+  /* Heads set in from the screen's edge reach back to it all the same. */
+  .app.is-phone .ov-screen > .ov-head,
+  .app.is-phone .is-phone-portfolio > .cards-head,
+  .app.is-phone .is-phone-cards > .cards-head { --bleed-l: 22px; }
+
+  /* Bands down the page — days, groups, years, months — stop under it. */
+  .app.is-phone .screen:not(.is-picking):has(> .screen-head):not(:has(> .phone-ledger-head)):not(:has(> .ask-head))
+    :is(.band-head, .day-head, .account-group > .group-title, .folder-section-head) {
+    top: calc(14px + var(--pinned-head-h, 0px));
   }
-  .screen:has(> .pinned-head) .band-head { top: calc(var(--pinned-head-h, 0px) + 4px); }
 }
 @media (max-width: 400px) {
-  .screen-head.pinned-head { margin-inline: -13px; padding-inline: 13px; }
+  .app.is-phone .screen:not(.is-picking) > .screen-head:not(.phone-ledger-head):not(.ask-head) { --bleed-l: 13px; --bleed-r: 13px; }
+  .app.is-phone .ov-screen > .ov-head,
+  .app.is-phone .is-phone-portfolio > .cards-head,
+  .app.is-phone .is-phone-cards > .cards-head { --bleed-l: 19px; }
+}
+/* On a tab the ground drifts with the scroll, and so does the paper under
+   a head, on the same timeline. */
+@media (max-width: 760px) {
+  @supports (animation-timeline: scroll()) {
+    .app.is-phone .tab-pane .screen:not(.is-picking) > .screen-head:not(.ask-head)::before {
+      animation: head-ground-drift linear both;
+      animation-timeline: --page;
+    }
+  }
+}
+@keyframes head-ground-drift {
+  from { background-position: 0 0; }
+  to { background-position: 0 calc(var(--ground-max, 0px) * -0.35); }
 }
 
 /* The ledger's range row: search a square at its start, filters a square at
@@ -4097,7 +4116,8 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    background: var(--bg);
+    /* The same paper as any page, still behind the scroll as a card's is. */
+    background: var(--grain) var(--bg);
     padding-top: var(--safe-t);
     box-shadow: -12px 0 32px -12px rgba(16, 24, 48, 0.25);
   }
