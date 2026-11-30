@@ -104,6 +104,10 @@
     display: block;
     height: var(--tabs-h);
   }
+  /* A screen fills its pane (`.screen { min-height: 100% }`); with the
+     spacer added under it, a short page was always the spacer's height too
+     tall. The two together fill the pane instead. */
+  .has-native-tabs .main-scroll > .screen { min-height: calc(100% - var(--tabs-h, 0px)); }
 
   /* ------------------------------------------------------------- drawer */
 
