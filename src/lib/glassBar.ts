@@ -27,8 +27,10 @@ const HEADS = '.app.is-phone .screen > .screen-head';
  * How the bar is drawn, tunable here without rebuilding the app.
  *
  * `clear` or `regular`: a slab of UIKit's Liquid Glass down to `edge` points
- * from the head's foot, square (`radius` 0), untinted. Clear is the lighter
- * of the two: the page shows through it far more.
+ * from the head's foot, square (`radius` 0). Clear is the lighter of the two:
+ * the page shows through it far more. Untinted in the light theme; in a dark
+ * one tinted with the page's own ground at `dark` strength, so it reads as
+ * dark glass rather than a pale pane over a dark page.
  *
  * `soft`: not glass but a plain blur (`blur`) washed in the page's own ground
  * (`wash`, its strength), fading out over `fade` points under the head. Tried
@@ -36,22 +38,34 @@ const HEADS = '.app.is-phone .screen > .screen-head';
  */
 const LOOK: {
   style: 'clear' | 'regular' | 'soft'; blur: GlassBarArgs['blur']; wash: number; edge: number; fade: number;
-  radius: number;
-} = { style: 'clear', blur: 'ultraThin', wash: 0.7, edge: 6, fade: 20, radius: 0 };
+  radius: number; dark: number;
+} = { style: 'clear', blur: 'ultraThin', wash: 0.7, edge: 6, fade: 20, radius: 0, dark: 0.55 };
+
+/** Whether a `#rrggbb` is a dark theme's ground. */
+const isDark = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  const luma = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  return luma < 0.4;
+};
+const hexAlpha = (a: number) => Math.round(a * 255).toString(16).padStart(2, '0');
 
 /** What the native bar is told of `LOOK`, with the theme's ground. */
 function lookArgs(): GlassBarArgs {
   const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-  const alpha = Math.round(LOOK.wash * 255).toString(16).padStart(2, '0');
+  const known = /^#[0-9a-f]{6}$/i.test(ground);
   const soft = LOOK.style === 'soft';
+  // The soft bar fades from the page's ground; the glass is tinted with it
+  // only in a dark theme.
+  const tint = !known ? ''
+    : soft ? `${ground}${hexAlpha(LOOK.wash)}`
+      : isDark(ground) ? `${ground}${hexAlpha(LOOK.dark)}` : '';
   return {
     shown: true,
     style: LOOK.style,
     blur: LOOK.blur,
     fade: LOOK.fade,
     radius: LOOK.radius,
-    // The soft bar fades from the page's ground; the glass has no tint.
-    tint: soft && /^#[0-9a-f]{6}$/i.test(ground) ? `${ground}${alpha}` : '',
+    tint,
   };
 }
 /** What UIKit draws on the head itself, so isn't in its picture. */
