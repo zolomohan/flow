@@ -11,6 +11,7 @@ import { usePhone } from '../lib/media';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Category, CategoryKind } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
+import { MerchantLogo } from '../components/MerchantLogo';
 
 const KINDS: SegmentOption<CategoryKind>[] = [
   { value: 'expense', label: 'Expense' },
@@ -163,25 +164,58 @@ function CategoriesPanel({ onOpen, onOpenCategory, kind, setKind }: {
         </Card>
       );
     }
-    /* Each kind is a card of its own, its name the card's top. That top
-       stays as the card's top while it is held under the title: rounded,
-       with the page's paper in the corners, rather than a square band
-       laid across whatever row is passing under it. */
+    /* Set like the ledger: one plain list edge to edge, each kind under a
+       band held at the top as its rows scroll, the way a day heads its
+       postings. A group is a row set like a posting, what is filed under
+       it where the amount sits, and its sub-categories follow it, stepped
+       in under its name. */
     return (
-      <div className="cat-sections">
-        {sections.map((section) => (
-          <section key={section.value} className="cat-section">
-            <div className="cat-band">
-              <div className="cat-band-face" role="heading" aria-level={2}>{section.label}</div>
-            </div>
-            <Card className="cat-card cat-card-body">
-              <motion.div className="cat-rows" variants={listVariants} initial="initial" animate="animate">
-                {groupRows(section.list)}
-              </motion.div>
-            </Card>
-          </section>
-        ))}
-      </div>
+      <Card padded={false} className="ledger cat-ledger">
+        <motion.div className="ledger-days" variants={listVariants} initial="initial" animate="animate">
+          {sections.map((section) => {
+            const filedHere = section.list.reduce((sum, c) => sum + count(c.id), 0);
+            return (
+              <section key={section.value} className="day-group">
+                <header className="day-head">
+                  <span>{section.label}</span>
+                  <span className="day-net">{plural(filedHere)}</span>
+                </header>
+                <div className="tx-list">
+                  {section.list.filter((c) => !c.parentId).map((group) => {
+                    const children = section.list.filter((c) => c.parentId === group.id);
+                    return (
+                      <div key={group.id} className="cat-ledger-group">
+                        <CategoryRow
+                          category={group}
+                          count={count(group.id)}
+                          subCount={children.length}
+                          subTotal={children.reduce((sum, c) => sum + count(c.id), 0)}
+                          childNames={children.map((c) => c.name)}
+                          onAddSub={() =>
+                            onOpen({ category: null, kind: group.kind, mode: 'form', parentId: group.id })
+                          }
+                          onOpen={onOpen}
+                          onOpenCategory={onOpenCategory}
+                        />
+                        {children.map((child) => (
+                          <CategoryRow
+                            key={child.id}
+                            category={child}
+                            count={count(child.id)}
+                            sub
+                            onOpen={onOpen}
+                            onOpenCategory={onOpenCategory}
+                          />
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </motion.div>
+      </Card>
     );
   }
 
@@ -236,11 +270,13 @@ function CategoriesPanel({ onOpen, onOpenCategory, kind, setKind }: {
 }
 
 function CategoryRow({
-  category, count, subCount = 0, subTotal = 0, sub = false, onAddSub, onOpen, onOpenCategory,
+  category, count, subCount = 0, subTotal = 0, sub = false, childNames = [], onAddSub, onOpen, onOpenCategory,
 }: {
   category: Category;
   count: number;
   subCount?: number;
+  /** A group's sub-categories by name, which the phone's row lists under it. */
+  childNames?: string[];
   /** Transactions sitting in this group's sub-categories, which a move can sweep up too. */
   subTotal?: number;
   sub?: boolean;
@@ -261,6 +297,35 @@ function CategoryRow({
       ? plural(count)
       : 'nothing filed here yet';
 
+  const total = count + subTotal;
+  /* The phone's row is set like a posting in the ledger: the glyph, the
+     name and what sits inside it, and the count where the amount goes. */
+  const ledgerRow = (
+    <button
+      type="button"
+      className={`tx-row cat-ledger-row ${sub ? 'is-sub' : ''}`}
+      title={`Show everything filed under ${category.name}`}
+      onClick={() => onOpenCategory(category.id)}
+    >
+      <MerchantLogo
+        merchant={null}
+        icon={category.icon}
+        tint={category.color}
+        size={sub ? 30 : 36}
+        glyphSize={sub ? 15 : 17}
+      />
+      <span className="tx-main">
+        <span className="tx-title">{category.name}</span>
+        {childNames.length > 0 && <span className="tx-sub">{childNames.join(', ')}</span>}
+      </span>
+      <span className="tx-right">
+        <span className={`amount ${total ? '' : 'is-none'}`}>
+          {total ? total.toLocaleString('en-IN') : '—'}
+        </span>
+        <span className="tx-time">{total === 1 ? 'transaction' : total ? 'transactions' : 'none yet'}</span>
+      </span>
+    </button>
+  );
   const row = (
     <div className={`cat-row ${sub ? 'is-sub' : ''}`} style={{ ['--cat' as any]: category.color }}>
       {/* The row itself goes to what is filed under it — the pencil beside it
@@ -323,7 +388,7 @@ function CategoryRow({
         { icon: 'trash-2', label: 'Delete', tone: 'red' as const, onClick: go('delete') },
       ]}
     >
-      {row}
+      {ledgerRow}
     </SwipeRow>
   ) : (
     row

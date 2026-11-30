@@ -4304,3 +4304,26 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   .inbox-auto-text span { font-size: 13px; line-height: 1.35; color: var(--ink-3); }
   .inbox-auto-card .switch { flex: none; }
 }
+
+/* ───────────────── Categories, set like the ledger: each kind a band, each
+   group a row set like a posting with its count where the amount goes, and
+   its sub-categories stepped in under its name, a smaller glyph each. */
+@media (max-width: 760px) {
+  .cat-ledger .cat-ledger-row { align-items: center; grid-template-areas: 'avatar main right'; }
+  html:not(#_) .cat-ledger .cat-ledger-row > :is(.tx-avatar, .tx-main, .tx-right) { align-self: center; margin-top: 0; }
+  .cat-ledger .cat-ledger-row .tx-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cat-ledger .cat-ledger-row .amount { font-variant-numeric: tabular-nums; }
+  .cat-ledger .cat-ledger-row .amount.is-none { color: var(--ink-4, var(--ink-3)); }
+  /* A sub-category starts where its group's name does. */
+  .cat-ledger .cat-ledger-row.is-sub { padding-left: 62px; padding-block: 9px; }
+  .cat-ledger .cat-ledger-row.is-sub .tx-title { font-size: 15px; font-weight: 550; }
+  .cat-ledger .cat-ledger-row.is-sub::after { left: 102px; }
+  /* A group's last line runs the full inset, as between two days' postings;
+     the very last row in a band has none, the band under it is the line. */
+  .cat-ledger .cat-ledger-group > :last-child .cat-ledger-row::after { left: var(--ledger-indent, 62px); }
+  .cat-ledger .tx-list > .cat-ledger-group:last-child > :last-child .cat-ledger-row::after { display: none; }
+}
