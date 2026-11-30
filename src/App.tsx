@@ -4,7 +4,7 @@ import {
 } from 'react';
 import type { CSSProperties } from 'react';
 import {
-  AnimatePresence, motion, useMotionValue, useTransform,
+  AnimatePresence, motion, useIsPresent, useMotionValue, useTransform,
   type MotionValue, type Transition, type Variants,
 } from 'motion/react';
 import { INVESTMENT_TABS, Sidebar, isInvestmentRoute, type Route } from './components/Sidebar';
@@ -1207,6 +1207,13 @@ const cardVariants: Variants = {
  * in from the right, the page beneath easing left under it, and off to the
  * right again on the way back. The back swipe drags the top card itself.
  */
+/** A card's page is the one on screen only while its card is on top and
+ *  staying: under another, or on its way out, nothing in it is up. */
+function CardPresence({ top, children }: { top: boolean; children: ReactNode }) {
+  const present = useIsPresent();
+  return <UnderContext.Provider value={!top || !present}>{children}</UnderContext.Provider>;
+}
+
 function PhoneStack({
   route, stop, prev, tab, marks, move, pageFor, pageX,
 }: {
@@ -1256,8 +1263,19 @@ function PhoneStack({
      before anything is painted, with the transforms put home by hand so no
      frame shows the old offset against the new place, or the other way. */
   useLayoutEffect(() => {
-    if (move !== 'swipe' || backProgress.get() === 0) return;
-    backProgress.set(0);
+    if (backProgress.get() === 0 && pageX.get() === 0) return;
+    /* Any other move with the swipe's offset still standing (a swipe that
+       went nowhere, cut short by a tap on back) clears it at once: it
+       belongs to no page now. */
+    const home = (v: MotionValue<number>) => (move === 'swipe' ? v.set(0) : v.jump(0));
+    home(backProgress);
+    /* `pageX` follows the swipe through a subscription the shell takes again
+       on every render, and the shell's is taken after this one runs: the
+       change above, made during the commit, never reached it. The tabs
+       stayed drawn where the swipe had left them, a quarter of the screen
+       right of home, until something else happened to redraw the shell. */
+    home(pageX);
+    if (move !== 'swipe') return;
     const root = track.current;
     if (!root) return;
     const settled = stacked
@@ -1315,11 +1333,11 @@ function PhoneStack({
             aria-hidden={!card.top}
           >
             <motion.div className="stack-card-inner" style={{ x: card.top ? cardX : swipeX }}>
-              <UnderContext.Provider value={!card.top}>
+              <CardPresence top={card.top}>
                 <ScrollPane stop={card.id} marks={marks} still>
                   {pageFor(card.route)}
                 </ScrollPane>
-              </UnderContext.Provider>
+              </CardPresence>
               {!card.top && (
                 <motion.div className="tab-shade-fill stack-card-shade" style={{ opacity: swipeShade }} />
               )}

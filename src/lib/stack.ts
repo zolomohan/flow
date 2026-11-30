@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useIsPresent } from 'motion/react';
 
 /** True inside a page held under the one on top (`PhoneStack`): it keeps
  *  what it had open, but none of it counts as up until it is on top again —
@@ -37,6 +38,11 @@ export function useStacked(): boolean {
    it ever touches the history. */
 const backs: { current: () => void }[] = [];
 
+/** Whether back would step off a stacked page rather than the screen's own. */
+export function hasStackPage(): boolean {
+  return backs.length > 0;
+}
+
 /** Steps back off the innermost stacked page. False when none is open. */
 export function popStackPage(): boolean {
   const top = backs[backs.length - 1];
@@ -49,7 +55,13 @@ export function popStackPage(): boolean {
  *  `onBack` is how it is left; the edge swipe uses it. */
 export function useStackPage(wanted = true, onBack?: () => void) {
   const under = useContext(UnderContext);
-  const active = wanted && !under;
+  /* A page sliding out (its layer closed, the back swipe or button already
+     taken) is no longer the page back steps off. Counted until its slide
+     ended, it took the next back swipe for itself: the swipe hid the page
+     it had carried off, stepped "back" off one already gone, and left that
+     page hidden over the tab, the swipe's offset still on the tab under it. */
+  const present = useIsPresent();
+  const active = wanted && !under && present;
   const handler = useRef(onBack ?? (() => {}));
   handler.current = onBack ?? (() => {});
   useEffect(() => {

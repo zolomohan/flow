@@ -20,7 +20,7 @@
 
 import { startTransition, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { animate, motionValue, type MotionValue, type Transition } from 'motion/react';
-import { hideTopCard, hideTopOverlay } from './stack';
+import { hasStackPage, hideTopCard, hideTopOverlay } from './stack';
 
 /** How far the screen slides right, and the width of the panel behind it.
  *  Must agree with `.phone-drawer` in `mobile.css`. */
@@ -145,7 +145,10 @@ export function useDrawer({
       const target = e.target as HTMLElement | null;
       if (target?.closest(IGNORE)) return;
 
-      const shut = drawerProgress.get() === 0;
+      /* Shut, or on its way shut: the screen still easing home after a
+         pick in the drawer is not a drawer to drag. Read as open, a back
+         swipe begun in that moment took the drawer out again instead. */
+      const shut = drawerProgress.get() === 0 || !openNow.current;
       if (shut && e.clientX <= BACK_EDGE && back.current.canBack) {
         mode = 'back';
         width = page.current?.clientWidth || window.innerWidth;
@@ -182,6 +185,9 @@ export function useDrawer({
           if (from === 0 && dx < 0) return release();
         }
         claimed = true;
+        // The finger has it now: whatever spring was moving it lets go,
+        // rather than the two taking turns at the value every frame.
+        (mode === 'back' ? backProgress : drawerProgress).stop();
       }
 
       const elapsed = e.timeStamp - lastAt;
@@ -233,7 +239,7 @@ export function useDrawer({
           /* What was uncovered is where back goes: hide the page that was
              dragged off and go back. The shell puts the swipe's offset back
              as it draws the page arriving (`PhoneStack`), so nothing moves. */
-          if (back.current.seamless && hideTopCard()) {
+          if (back.current.seamless && !hasStackPage() && hideTopCard()) {
             back.current.onBack();
             busy = false;
             return;
