@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../components/Icon';
 import { Sparkline } from '../components/charts';
-import { Button, Card, Chip, Empty, IconButton, Meter, Select, Sheet } from '../components/ui';
+import { Button, Card, Chip, Empty, GlassMenu, IconButton, Meter, Select, Sheet } from '../components/ui';
+import { MerchantLogo } from '../components/MerchantLogo';
 import { TransactionRow } from '../components/TransactionRow';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
@@ -324,7 +325,23 @@ export function Taxes({ onOpenTransaction }: { onOpenTransaction: (tx: Transacti
             what it costs. flow will not guess a liability.
           </p>
         </div>
-        {!phone && yearNav}
+        {phone ? (
+          /* Filing and the CSV are the ⋯'s, as a page's other actions are
+             on the phone, rather than a row of buttons on the summary. */
+          data && (
+            <div className="head-actions">
+              <GlassMenu
+                label="Tax actions"
+                items={[
+                  { icon: 'tags', label: 'File categories', onClick: () => setTagging(true) },
+                  { icon: 'copy', label: 'Copy as CSV', onClick: exportYear },
+                ]}
+              />
+            </div>
+          )
+        ) : (
+          yearNav
+        )}
       </header>
       {/* On the phone, just under the pinned head: in it, the glass bar
           would blur it. */}
@@ -337,6 +354,23 @@ export function Taxes({ onOpenTransaction }: { onOpenTransaction: (tx: Transacti
           title={`Nothing came in during ${data.label}`}
           body="Income for this year appears here, grouped by head."
         />
+      ) : phone ? (
+        data && (
+          <PhoneYear
+            data={data}
+            heads={heads}
+            open={open}
+            setOpen={setOpen}
+            sheltered={sheltered}
+            forfeit={forfeit}
+            lens={lens}
+            setLens={setLens}
+            professional={professional}
+            gifts={gifts}
+            onFile={() => setTagging(true)}
+            onOpenTransaction={onOpenTransaction}
+          />
+        )
       ) : (
         data && (
           <>
@@ -581,5 +615,371 @@ export function Taxes({ onOpenTransaction }: { onOpenTransaction: (tx: Transacti
         onSet={setTag}
       />
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ phone */
+
+/**
+ * The year on a phone. One card says what came in and how much of it is
+ * filed, as a bar of the two; everything under it is set like the ledger,
+ * each part of the return a band held at the top and its lines rows set
+ * like postings, the figure where a posting's amount sits. A head opens in
+ * place to show its working.
+ */
+function PhoneYear({
+  data, heads, open, setOpen, sheltered, forfeit, lens, setLens, professional, gifts, onFile,
+  onOpenTransaction,
+}: {
+  data: TaxYear;
+  heads: TaxHead[];
+  open: string | null;
+  setOpen: (key: string | null) => void;
+  sheltered: number;
+  forfeit: number;
+  lens: boolean;
+  setLens: (on: boolean) => void;
+  professional?: TaxHead;
+  gifts?: TaxHead;
+  onFile: () => void;
+  onOpenTransaction: (tx: Transaction) => void;
+}) {
+  const delta = data.prevIncome > 0 ? percentDelta(data.income, data.prevIncome) : null;
+  const filedShare = data.income > 0 ? data.classified / data.income : 0;
+  const filedHeads = data.heads.filter((h) => h.tag).length;
+  const prevLabel = `FY ${data.fy - 1}-${String(data.fy % 100).padStart(2, '0')}`;
+  const interestTop = Math.max(1, ...data.interest.map((i) => i.total));
+
+  return (
+    <>
+      <Card className="tax-hero">
+        <span className="tax-hero-label">Earned · {data.label}</span>
+        <strong className="tax-hero-total">{money(data.income)}</strong>
+        <p className="tax-hero-sub">
+          {data.closed ? '1 April to 31 March' : 'Running total, the year is still open'}
+          {delta !== null && (
+            <>
+              {' · '}
+              <b className={delta >= 0 ? 'is-up' : 'is-down'}>
+                {delta >= 0 ? 'up' : 'down'} {percent(Math.abs(delta))}
+              </b>{' '}
+              on {prevLabel}
+            </>
+          )}
+        </p>
+
+        <div className="tax-hero-bar" aria-hidden>
+          <motion.i
+            className="is-filed"
+            initial={{ flexGrow: 0 }}
+            animate={{ flexGrow: Math.max(filedShare, 0.0001) }}
+            transition={spring}
+          />
+          {data.unclassified > 0 && (
+            <motion.i
+              className="is-unfiled"
+              initial={{ flexGrow: 0 }}
+              animate={{ flexGrow: 1 - filedShare }}
+              transition={spring}
+            />
+          )}
+        </div>
+        <div className="tax-hero-keys">
+          <span>
+            <em><i className="is-filed" />Filed</em>
+            <b>{money(data.classified)}</b>
+            <small>{filedHeads} {filedHeads === 1 ? 'head' : 'heads'}</small>
+          </span>
+          <span>
+            <em><i className="is-unfiled" />Not yet filed</em>
+            <b className={data.unclassified > 0 ? 'is-warn' : ''}>{money(data.unclassified)}</b>
+            <small>
+              {data.unclassified === 0
+                ? 'every rupee has a head'
+                : `${data.unclassifiedCount} ${data.unclassifiedCount === 1 ? 'transaction' : 'transactions'}`}
+            </small>
+          </span>
+        </div>
+
+        {data.unclassified > 0 && (
+          <button type="button" className="tax-hero-cta" onClick={onFile}>
+            <span className="tax-hero-cta-glyph"><Icon name="tags" size={16} /></span>
+            <span className="tax-hero-cta-text">
+              <b>
+                File {data.untaggedCategories}{' '}
+                {data.untaggedCategories === 1 ? 'category' : 'categories'}
+              </b>
+              <em>Every figure here is short until this is done</em>
+            </span>
+            <Icon name="chevron-right" size={16} />
+          </button>
+        )}
+      </Card>
+
+      <Card padded={false} className="ledger tax-ledger">
+        <section className="day-group">
+          <header className="day-head">
+            <span>What came in</span>
+            <span className="day-net">{heads.length} {heads.length === 1 ? 'head' : 'heads'}</span>
+          </header>
+          <motion.div className="tx-list" variants={listVariants} initial="initial" animate="animate">
+            {heads.map((head) => {
+              const key = head.tag || 'unfiled';
+              return (
+                <PhoneHead
+                  key={key}
+                  head={head}
+                  share={data.income > 0 ? head.total / data.income : 0}
+                  expanded={open === key}
+                  onToggle={() => setOpen(open === key ? null : key)}
+                />
+              );
+            })}
+          </motion.div>
+        </section>
+
+        {((professional && professional.total > 0) || (gifts && gifts.total > 0)) && (
+          <section className="day-group">
+            <header className="day-head">
+              <span>Limits</span>
+              <span className="day-net">reference lines, not verdicts</span>
+            </header>
+            <div className="tx-list">
+              {professional && professional.total > 0 && (
+                <div className="tax-limit-row">
+                  <div className="tax-limit-top">
+                    <span>
+                      <b>Presumptive ceiling</b>
+                      <em>44ADA · gross receipts</em>
+                    </span>
+                    <strong>{money(professional.total)}</strong>
+                  </div>
+                  <Meter
+                    value={professional.total / PRESUMPTIVE['44ADA'].base}
+                    color={tagOf('professional').color}
+                  />
+                  <p>
+                    {compactMoney(PRESUMPTIVE['44ADA'].base - professional.total)} of headroom
+                    under ₹50 lakh, or{' '}
+                    {compactMoney(PRESUMPTIVE['44ADA'].extended - professional.total)} if cash
+                    receipts stayed within 5% of the total.
+                  </p>
+                </div>
+              )}
+              {gifts && gifts.total > 0 && (
+                <div className="tax-limit-row">
+                  <div className="tax-limit-top">
+                    <span>
+                      <b>Gifts received</b>
+                      <em>s.56(2)(x) · ₹50,000 a year</em>
+                    </span>
+                    <strong className={gifts.total > GIFT_LIMIT ? 'is-down' : ''}>{money(gifts.total)}</strong>
+                  </div>
+                  <Meter
+                    value={gifts.total / GIFT_LIMIT}
+                    color={gifts.total > GIFT_LIMIT ? 'var(--red)' : tagOf('gift').color}
+                  />
+                  <p>
+                    {gifts.total > GIFT_LIMIT
+                      ? 'Past ₹50,000, so the whole amount is taxable, not just the excess. Gifts from close relatives are exempt.'
+                      : `${money(GIFT_LIMIT - gifts.total)} before the year crosses ₹50,000, when the whole of it becomes taxable.`}
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {data.interest.length > 0 && (
+          <section className="day-group">
+            <header className="day-head">
+              <span>Interest</span>
+              <span className="day-net">by account, as AIS has it</span>
+            </header>
+            <div className="tx-list">
+              {data.interest.map((row) => (
+                <div key={row.id} className="tx-row tax-ledger-row is-static">
+                  <MerchantLogo
+                    merchant={null}
+                    icon={row.icon ?? 'landmark'}
+                    tint={row.color ?? tagOf('interest').color}
+                  />
+                  <span className="tx-main">
+                    <span className="tx-title">{row.label}</span>
+                    <span className="tax-row-meter">
+                      <Meter value={row.total / interestTop} color={row.color ?? tagOf('interest').color} />
+                    </span>
+                  </span>
+                  <span className="tx-right">
+                    <span className="amount">{money(row.total)}</span>
+                    <span className="tx-time">
+                      {row.count} {row.count === 1 ? 'credit' : 'credits'}
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="day-group">
+          <header className="day-head">
+            <span>Advance tax</span>
+            <span className="day-net">income in by each date</span>
+          </header>
+          <div className="tx-list">
+            {data.quarters.map((q) => (
+              <div key={q.dueOn} className={`tx-row tax-ledger-row is-static tax-quarter-row ${q.past ? 'is-past' : ''}`}>
+                <span className="tax-quarter-badge">{q.share}%</span>
+                <span className="tx-main">
+                  <span className="tx-title">{shortDayLabel(q.dueOn)}</span>
+                  <span className="tx-sub">
+                    {q.label} · {q.past ? 'passed' : 'ahead'}
+                  </span>
+                </span>
+                <span className="tx-right">
+                  <span className="amount">{money(q.income)}</span>
+                  {q.past && <Icon name="check" size={14} />}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {data.deductions.length > 0 && (
+          <section className="day-group">
+            <header className="day-head">
+              <span>Sheltered</span>
+              <span className="day-net">{money(sheltered)}</span>
+            </header>
+            <div className="tx-list">
+              <div className="tax-lens">
+                <Chip active={lens} onClick={() => setLens(!lens)}>
+                  What the new regime takes back
+                </Chip>
+                {forfeit > 0 && <em>{money(forfeit)} is old-regime only</em>}
+              </div>
+              {data.deductions.map((d) => {
+                const tag = tagOf(d.tag);
+                const lost = lens && tag.oldRegimeOnly;
+                return (
+                  <div key={d.tag} className={`tx-row tax-ledger-row is-static ${lost ? 'is-lost' : ''}`}>
+                    <MerchantLogo merchant={null} icon={tag.icon} tint={tag.color} />
+                    <span className="tx-main">
+                      <span className="tx-title">{tag.label}</span>
+                      <span className="tx-sub">
+                        {lost ? 'forfeited under the new regime' : tag.oldRegimeOnly ? 'old regime only' : 'either regime'}
+                      </span>
+                    </span>
+                    <span className="tx-right">
+                      <span className="amount">{money(d.total)}</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {data.unfiled.length > 0 && (
+          <section className="day-group">
+            <header className="day-head">
+              <span>Waiting on a decision</span>
+              <span className="day-net">
+                {data.unfiled.length < data.unclassifiedCount
+                  ? `newest ${data.unfiled.length} of ${data.unclassifiedCount}`
+                  : `${data.unclassifiedCount}`}
+              </span>
+            </header>
+            <div className="tx-list">
+              {data.unfiled.map((tx) => (
+                <TransactionRow
+                  key={tx.id}
+                  tx={tx}
+                  onClick={() => onOpenTransaction(tx)}
+                  showDate={shortDayLabel(tx.occurredAt)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+      </Card>
+
+      <p className="tax-footnote">
+        Your ledger, grouped the way a return asks its questions. This is not a tax
+        computation, and it is not advice.
+      </p>
+    </>
+  );
+}
+
+/** One head on the phone: a row set like a posting, opening in place. */
+function PhoneHead({
+  head, share, expanded, onToggle,
+}: { head: TaxHead; share: number; expanded: boolean; onToggle: () => void }) {
+  const tag = tagOf(head.tag);
+  const unfiled = head.tag === '';
+  const delta = head.prevTotal > 0 ? percentDelta(head.total, head.prevTotal) : null;
+
+  return (
+    <motion.div variants={itemVariants} className={`tax-phone-head ${expanded ? 'is-open' : ''}`}>
+      <button type="button" className="tx-row tax-ledger-row" onClick={onToggle} aria-expanded={expanded}>
+        <MerchantLogo merchant={null} icon={tag.icon} tint={unfiled ? 'var(--amber)' : tag.color} />
+        <span className="tx-main">
+          <span className="tx-title">{tag.label}</span>
+          <span className="tx-sub">
+            {head.count} {head.count === 1 ? 'transaction' : 'transactions'} · {percent(share * 100)}
+          </span>
+        </span>
+        <span className="tx-right">
+          <span className={`amount ${unfiled ? 'is-warn' : ''}`}>{money(head.total)}</span>
+          {delta !== null && (
+            <span className="tx-time">
+              {delta > 0 ? '+' : ''}{percent(delta)} on last
+            </span>
+          )}
+        </span>
+        <motion.span className="tax-head-caret" animate={{ rotate: expanded ? 90 : 0 }} transition={spring}>
+          <Icon name="chevron-right" size={15} />
+        </motion.span>
+      </button>
+
+      {expanded && (
+        <motion.div
+          className="tax-phone-body"
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={spring}
+        >
+          <p className="tax-head-note">{tag.note}</p>
+          {worthCharting(head.monthly) && (
+            <div className="tax-head-chart">
+              <Sparkline values={head.monthly} height={56} stroke={tag.color} />
+              <div className="tax-head-months">
+                {FY_MONTHS.map((m, i) => (
+                  <span key={m}>{i % 3 === 0 ? m : ''}</span>
+                ))}
+              </div>
+            </div>
+          )}
+          {head.categories.length > 0 && (
+            <div className="tax-phone-split">
+              <h5>Filed under</h5>
+              {head.categories.map((c) => (
+                <Line key={c.id || c.label} slice={c} of={head.total} color={tag.color} />
+              ))}
+            </div>
+          )}
+          {head.sources.length > 0 && (
+            <div className="tax-phone-split">
+              <h5>Came from</h5>
+              {head.sources.map((src) => (
+                <Line key={src.label} slice={src} of={head.total} color={tag.color} />
+              ))}
+            </div>
+          )}
+        </motion.div>
+      )}
+    </motion.div>
   );
 }

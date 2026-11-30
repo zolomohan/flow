@@ -4393,3 +4393,175 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   .plan-ledger .day-group.is-late .day-head > span:first-child { color: var(--red); }
   .plan-ledger .tx-list > :last-child .tx-row::after { display: none; }
 }
+
+/* ───────────────── Taxes on the phone: one card for the year (what came in,
+   and how much of it is filed, as a bar of the two), then the return's parts
+   set like the ledger, each a band with its lines as rows. */
+@media (max-width: 760px) {
+  .card.tax-hero { display: grid; gap: 4px; padding: 18px 18px 16px; }
+  .tax-hero-label {
+    font-size: 11.5px;
+    font-weight: 650;
+    letter-spacing: var(--wide);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  html:not(#_) .tax-hero-total {
+    font-size: 34px;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .tax-hero-sub { font-size: 13px; line-height: 1.4; color: var(--ink-3); }
+  .tax-hero-sub b { font-weight: 600; }
+  .tax-hero-sub b.is-up { color: var(--green); }
+  .tax-hero-sub b.is-down { color: var(--red); }
+
+  .tax-hero-bar {
+    display: flex;
+    gap: 3px;
+    height: 10px;
+    margin-top: 14px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .tax-hero-bar i { display: block; min-width: 0; border-radius: 999px; }
+  .tax-hero-bar i.is-filed,
+  .tax-hero-keys i.is-filed { background: var(--green); }
+  .tax-hero-bar i.is-unfiled,
+  .tax-hero-keys i.is-unfiled { background: var(--amber); }
+
+  .tax-hero-keys { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; }
+  .tax-hero-keys > span { display: grid; gap: 1px; }
+  .tax-hero-keys > span:last-child { text-align: right; justify-items: end; }
+  .tax-hero-keys em {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-style: normal;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .tax-hero-keys em i { width: 7px; height: 7px; border-radius: 999px; }
+  html:not(#_) .tax-hero-keys b {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  html:not(#_) .tax-hero-keys b.is-warn { color: var(--amber); }
+  .tax-hero-keys small { font-size: 12px; color: var(--ink-3); }
+
+  .tax-hero-cta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--amber) 11%, transparent);
+    color: var(--ink);
+    text-align: left;
+  }
+  .tax-hero-cta:active { transform: scale(0.985); }
+  .tax-hero-cta-glyph {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--amber);
+    color: #fff;
+  }
+  .tax-hero-cta-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
+  .tax-hero-cta-text b { font-size: 14.5px; font-weight: 650; }
+  .tax-hero-cta-text em { font-style: normal; font-size: 12.5px; color: var(--ink-3); }
+  .tax-hero-cta > svg { color: var(--ink-3); flex: none; }
+
+  /* The list. */
+  .tax-ledger .tax-ledger-row { grid-template-areas: 'avatar main right'; align-items: center; }
+  .tax-ledger .tax-ledger-row .tx-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tax-ledger .tx-right { display: grid; justify-items: end; gap: 2px; }
+  .tax-ledger .tx-time { font-size: 12.5px; color: var(--ink-3); }
+  .tax-ledger .amount.is-warn { color: var(--amber); }
+  .tax-ledger .tx-row.is-static { cursor: default; }
+  .tax-ledger .tx-row.is-static:active { background: transparent; }
+  .tax-ledger .day-head .day-net { font-size: 12.5px; }
+  .tax-ledger .tx-list > :last-child .tx-row::after,
+  .tax-ledger .tx-list > :last-child.tx-row::after { display: none; }
+
+  /* A head: its caret after the figure, and the working opened under it. */
+  .tax-phone-head .tax-ledger-row { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: 'avatar main right caret'; }
+  .tax-head-caret { grid-area: caret; display: grid; place-items: center; color: var(--ink-4, var(--ink-3)); margin-left: -4px; }
+  .tax-phone-head.is-open .tax-ledger-row::after { display: none; }
+  .tax-phone-body {
+    padding: 0 16px 14px 62px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .tax-phone-body .tax-head-note { margin-top: 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+  .tax-phone-body .tax-head-months { font-size: 9.5px; }
+  .tax-phone-split { margin-top: 14px; }
+  .tax-phone-split h5 {
+    margin-bottom: 4px;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: var(--wide);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  html:not(#_) .tax-phone-split .tax-line { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 6px 0; }
+  html:not(#_) .tax-phone-split .tax-line-meter { grid-column: 1 / -1; grid-row: 2; }
+  .tax-phone-split .tax-line-name { font-size: 14px; }
+
+  /* Interest: the account's share of it as a thin bar under its name. */
+  .tax-row-meter { display: block; margin-top: 6px; max-width: 160px; }
+
+  /* Advance tax: each date's statutory share in the glyph's place. */
+  .tax-quarter-badge {
+    grid-area: avatar;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-md);
+    background: color-mix(in srgb, var(--blue) 12%, transparent);
+    color: var(--blue);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .tax-quarter-row.is-past .tax-quarter-badge { background: var(--surface-2); color: var(--ink-3); }
+  .tax-quarter-row .tx-right { grid-auto-flow: column; align-items: center; gap: 6px; }
+  .tax-quarter-row .tx-right > svg { color: var(--green); }
+
+  /* Sheltered: the regime lens as a line above the rows. */
+  html:not(#_) .tax-ledger .tax-lens {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 16px 4px;
+  }
+  .tax-ledger .tax-lens em { font-style: normal; font-size: 12.5px; color: var(--ink-3); }
+  .tax-ledger .tax-ledger-row.is-lost { opacity: 0.55; }
+  .tax-ledger .tax-ledger-row.is-lost .amount { text-decoration: line-through; }
+
+  /* Limits: a figure, its meter and a sentence, inset like a row. */
+  .tax-limit-row { display: grid; gap: 8px; padding: 14px 16px; }
+  .tax-limit-row + .tax-limit-row { border-top: 1px solid var(--line-soft); }
+  .tax-limit-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .tax-limit-top span { display: grid; gap: 1px; }
+  .tax-limit-top b { font-size: 15.5px; font-weight: 650; color: var(--ink); }
+  .tax-limit-top em { font-style: normal; font-size: 12.5px; color: var(--ink-3); }
+  html:not(#_) .tax-limit-top strong { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+  html:not(#_) .tax-limit-top strong.is-down { color: var(--red); }
+  .tax-limit-row p { font-size: 12.5px; line-height: 1.45; color: var(--ink-3); }
+
+  .tax-screen .tax-footnote { padding-inline: 4px; }
+}
