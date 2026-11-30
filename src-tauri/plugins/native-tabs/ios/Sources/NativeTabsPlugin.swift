@@ -87,27 +87,46 @@ struct SegmentLookArg: Decodable {
 }
 
 /// The page's own switch of views, drawn by UIKit so it can sit above the
-/// header glass: the inset track with its fine rim, a white pill that glides
-/// to the lit choice, the labels at the page's size and weights in its ink.
+/// header glass, in the page's style but made of Liquid Glass: a clear glass
+/// track the page shows through, with the page's fine rim; a pill of glass
+/// that reacts to the finger, washed in the page's pill colour, which follows
+/// a drag and springs to the nearest choice; and over both, the labels at the
+/// page's size and weights in its ink.
 final class SegmentSwitch: UIControl {
-  private let pill = UIView()
+  private let track: UIVisualEffectView
+  private let pill: UIVisualEffectView
   private var labels: [UILabel] = []
   private var look: SegmentLookArg?
+  /// The pill colour the pill's glass was last washed in.
+  private var washed: String?
   private(set) var index = 0
+  /// The label drawn lit: the chosen one, or the one under a dragged pill.
+  private var lit = 0
   /// A choice made here, by its place.
   var picked: ((Int) -> Void)?
 
   init() {
+    if #available(iOS 26.0, *) {
+      track = UIVisualEffectView(effect: UIGlassEffect(style: .clear))
+      let glass = UIGlassEffect(style: .regular)
+      glass.isInteractive = true
+      pill = UIVisualEffectView(effect: glass)
+    } else {
+      track = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+      pill = UIVisualEffectView(effect: nil)
+    }
     super.init(frame: .zero)
-    layer.cornerCurve = .continuous
-    pill.isUserInteractionEnabled = false
+    backgroundColor = .clear
+    track.isUserInteractionEnabled = false
+    track.layer.cornerCurve = .continuous
+    addSubview(track)
+    // Touched, so its glass answers the finger; the labels over it let
+    // touches through to it.
+    pill.isUserInteractionEnabled = true
     pill.layer.cornerCurve = .continuous
-    // `--shadow-sm`, near enough.
-    pill.layer.shadowColor = UIColor(red: 16 / 255, green: 24 / 255, blue: 48 / 255, alpha: 1).cgColor
-    pill.layer.shadowOpacity = 0.1
-    pill.layer.shadowRadius = 2
-    pill.layer.shadowOffset = CGSize(width: 0, height: 1)
     addSubview(pill)
+    addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+    addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragged(_:))))
   }
 
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -125,6 +144,7 @@ final class SegmentSwitch: UIControl {
       return label
     }
     index = min(index, max(0, labels.count - 1))
+    lit = index
     restyle()
     setNeedsLayout()
   }
@@ -144,24 +164,35 @@ final class SegmentSwitch: UIControl {
 
   private func restyle() {
     guard let look = look else { return }
-    backgroundColor = UIColor(rgba: look.track)
-    layer.borderWidth = 1
-    layer.borderColor = UIColor(rgba: look.rim)?.cgColor
-    layer.cornerRadius = CGFloat(look.radius)
-    pill.backgroundColor = UIColor(rgba: look.pill)
+    track.layer.cornerRadius = CGFloat(look.radius)
+    track.layer.borderWidth = 1
+    track.layer.borderColor = UIColor(rgba: look.rim)?.cgColor
     pill.layer.cornerRadius = CGFloat(look.pillRadius)
+    if washed != look.pill {
+      washed = look.pill
+      let colour = UIColor(rgba: look.pill)
+      if #available(iOS 26.0, *) {
+        let glass = UIGlassEffect(style: .regular)
+        glass.isInteractive = true
+        glass.tintColor = colour?.withAlphaComponent(0.6)
+        pill.effect = glass
+      } else {
+        pill.backgroundColor = colour
+      }
+    }
     for (place, label) in labels.enumerated() {
-      let lit = place == index
-      label.font = .systemFont(ofSize: CGFloat(look.size), weight: Self.weight(lit ? look.litWeight : look.weight))
-      label.textColor = UIColor(rgba: lit ? look.ink : look.dim)
-      label.accessibilityTraits = lit ? [.button, .selected] : [.button]
+      let on = place == lit
+      label.font = .systemFont(ofSize: CGFloat(look.size), weight: Self.weight(on ? look.litWeight : look.weight))
+      label.textColor = UIColor(rgba: on ? look.ink : look.dim)
+      label.accessibilityTraits = place == index ? [.button, .selected] : [.button]
     }
   }
+
+  private var inset: CGFloat { CGFloat(look?.inset ?? 4) }
 
   /// Where the segment at `place` sits: the segments share the inside of the
   /// track evenly, as the page's do.
   private func slot(_ place: Int) -> CGRect {
-    let inset = CGFloat(look?.inset ?? 4)
     let gap = CGFloat(look?.gap ?? 2)
     let inner = bounds.insetBy(dx: inset, dy: inset)
     let count = CGFloat(max(labels.count, 1))
@@ -169,40 +200,112 @@ final class SegmentSwitch: UIControl {
     return CGRect(x: inner.minX + CGFloat(place) * (width + gap), y: inner.minY, width: width, height: inner.height)
   }
 
-  override func layoutSubviews() {
-    super.layoutSubviews()
-    for (place, label) in labels.enumerated() { label.frame = slot(place) }
-    pill.frame = slot(index)
+  /// The segment nearest `x`.
+  private func place(at x: CGFloat) -> Int {
+    var best = 0
+    var distance = CGFloat.greatestFiniteMagnitude
+    for place in labels.indices where abs(slot(place).midX - x) < distance {
+      distance = abs(slot(place).midX - x)
+      best = place
+    }
+    return best
   }
 
-  func select(_ place: Int, animated: Bool) {
-    guard place >= 0, place < labels.count, place != index else { return }
-    index = place
-    let target = slot(place)
+  /// The pill on a slot: by its size and centre, since it may be scaled.
+  private func rest(on frame: CGRect) {
+    pill.bounds = CGRect(origin: .zero, size: frame.size)
+    pill.center = CGPoint(x: frame.midX, y: frame.midY)
+  }
+
+  private var dragging = false
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    track.frame = bounds
+    for (place, label) in labels.enumerated() { label.frame = slot(place) }
+    if !dragging { rest(on: slot(index)) }
+  }
+
+  private func spring(_ moves: @escaping () -> Void) {
+    UIView.animate(
+      withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: 0,
+      options: [.beginFromCurrentState, .allowUserInteraction], animations: moves)
+  }
+
+  /// Lights `place` among the labels, cross-fading them.
+  private func light(_ place: Int, animated: Bool) {
+    guard place != lit else { return }
+    lit = place
     if animated {
-      UIView.animate(
-        withDuration: 0.38, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0,
-        options: [.beginFromCurrentState, .allowUserInteraction]
-      ) { self.pill.frame = target }
       for label in labels {
-        UIView.transition(with: label, duration: 0.18, options: [.transitionCrossDissolve], animations: nil)
+        UIView.transition(with: label, duration: 0.16, options: [.transitionCrossDissolve], animations: nil)
       }
-    } else {
-      pill.frame = target
     }
     restyle()
   }
 
-  override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
-    super.endTracking(touch, with: event)
-    guard let point = touch?.location(in: self), bounds.insetBy(dx: -8, dy: -8).contains(point) else { return }
-    let hit = (0..<labels.count).first { slot($0).insetBy(dx: -1, dy: -8).contains(point) }
-      ?? (point.x < bounds.midX ? 0 : labels.count - 1)
-    guard hit != index else { return }
-    select(hit, animated: true)
+  func select(_ place: Int, animated: Bool) {
+    guard place >= 0, place < labels.count, place != index, !dragging else { return }
+    index = place
+    let target = slot(place)
+    if animated { spring { self.rest(on: target) } } else { rest(on: target) }
+    light(place, animated: animated)
+    restyle()
+  }
+
+  private func choose(_ place: Int) {
+    guard place != index else {
+      spring { self.rest(on: self.slot(self.index)) }
+      light(index, animated: true)
+      return
+    }
+    select(place, animated: true)
     UISelectionFeedbackGenerator().selectionChanged()
-    picked?(hit)
+    picked?(place)
     sendActions(for: .valueChanged)
+  }
+
+  @objc private func tapped(_ tap: UITapGestureRecognizer) {
+    choose(place(at: tap.location(in: self).x))
+  }
+
+  /// The pill follows the finger along the track, a little lifted, lighting
+  /// the label it is over; let go, it springs to the nearest.
+  @objc private func dragged(_ pan: UIPanGestureRecognizer) {
+    let home = slot(index)
+    let inner = bounds.insetBy(dx: inset, dy: inset)
+    let half = home.width / 2
+    let x = min(max(pan.location(in: self).x, inner.minX + half), inner.maxX - half)
+    switch pan.state {
+    case .began:
+      dragging = true
+      spring {
+        self.pill.transform = CGAffineTransform(scaleX: 1.06, y: 1.14)
+        self.pill.center = CGPoint(x: x, y: home.midY)
+      }
+    case .changed:
+      pill.center = CGPoint(x: x, y: home.midY)
+      let over = place(at: x)
+      if over != lit {
+        light(over, animated: true)
+        UISelectionFeedbackGenerator().selectionChanged()
+      }
+    default:
+      dragging = false
+      let target = place(at: pill.center.x)
+      spring { self.pill.transform = .identity }
+      if target != index {
+        index = target
+        spring { self.rest(on: self.slot(target)) }
+        light(target, animated: true)
+        restyle()
+        picked?(target)
+        sendActions(for: .valueChanged)
+      } else {
+        spring { self.rest(on: home) }
+        light(index, animated: true)
+      }
+    }
   }
 }
 
