@@ -28,7 +28,7 @@ const HEADS = '.app.is-phone .screen > .screen-head';
  *
  * `clear` or `regular`: a slab of UIKit's Liquid Glass down to `edge` points
  * from the head's foot, square (`radius` 0). Clear is the lighter of the two:
- * the page shows through it far more. Untinted in the light theme; in a dark
+ * the page shows through it far more; Raj prefers the regular. Untinted in the light theme; in a dark
  * one tinted with the page's own ground at `dark` strength, so it reads as
  * dark glass rather than a pale pane over a dark page.
  *
@@ -39,7 +39,7 @@ const HEADS = '.app.is-phone .screen > .screen-head';
 const LOOK: {
   style: 'clear' | 'regular' | 'soft'; blur: GlassBarArgs['blur']; wash: number; edge: number; fade: number;
   radius: number; dark: number;
-} = { style: 'clear', blur: 'ultraThin', wash: 0.7, edge: 6, fade: 20, radius: 0, dark: 0.55 };
+} = { style: 'regular', blur: 'ultraThin', wash: 0.7, edge: 6, fade: 20, radius: 0, dark: 0.55 };
 
 /** Whether a `#rrggbb` is a dark theme's ground. */
 const isDark = (hex: string) => {
