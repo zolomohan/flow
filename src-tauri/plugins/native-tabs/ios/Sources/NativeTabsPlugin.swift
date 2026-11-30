@@ -31,6 +31,9 @@ struct GroundArgs: Decodable {
   /// The app's own `light` or `dark`, which UIKit's glass is drawn in, or
   /// `system` to follow the phone's. Left out, nothing changes.
   let scheme: String?
+  /// What the tab bar's glass is tinted with, as `#rrggbbaa`: the header
+  /// glass's tint, so the two match. Empty for none; left out, unchanged.
+  let tint: String?
 }
 
 /// A glass button laid over the page at a place the page measured: its id,
@@ -358,6 +361,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         self.appearance = scheme == "dark" ? .dark : scheme == "light" ? .light : .unspecified
         self.applyAppearance()
       }
+      if let tint = args.tint {
+        self.tabTint = tint.isEmpty ? nil : UIColor(rgba: tint)
+      }
+      self.tintTabBar()
       if let webview = self.webview {
         webview.backgroundColor = color
         webview.scrollView.backgroundColor = color
@@ -377,6 +384,37 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   private func applyAppearance() {
     guard let window = webview?.window, window.overrideUserInterfaceStyle != appearance else { return }
     window.overrideUserInterfaceStyle = appearance
+  }
+
+  /// The tab bar's glass tinted as the header's is (`set_ground`). UIKit
+  /// gives a tab bar no tint of its own for its glass, so every piece of
+  /// Liquid Glass inside it (the bar, the add circle) is handed a copy of its
+  /// effect with the tint; UIKit can rebuild them when the look changes, so
+  /// it is done again then, and once more a moment later.
+  private var tabTint: UIColor?
+  private func tintTabBar() {
+    guard #available(iOS 26.0, *), let bar = controller?.tabBar else { return }
+    let apply = { [weak self] in
+      guard let self = self else { return }
+      var count = 0
+      var stack: [UIView] = [bar]
+      while let view = stack.popLast() {
+        if let effectView = view as? UIVisualEffectView, let glass = effectView.effect as? UIGlassEffect,
+          glass.tintColor != self.tabTint
+        {
+          // A copy keeps the effect's own style and liveliness.
+          if let copy = glass.copy() as? UIGlassEffect {
+            copy.tintColor = self.tabTint
+            effectView.effect = copy
+            count += 1
+          }
+        }
+        stack.append(contentsOf: view.subviews)
+      }
+      if count > 0 { NSLog("[flow] tab bar glass tinted: %d", count) }
+    }
+    apply()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: apply)
   }
 
   private func emptyPage() -> UIViewController {
@@ -509,6 +547,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   ) {
     guard !(selectedTab is UISearchTab) else { return }
     trigger("select", data: ["id": selectedTab.identifier])
+    tintTabBar()
   }
 
   // MARK: - Commands
@@ -548,6 +587,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       for group in self.groups.values { group.isHidden = false }
       self.applyBar(animated: false)
       self.applyAppearance()
+      self.tintTabBar()
       host.bringSubviewToFront(container)
       host.layoutIfNeeded()
       let bar = controller.tabBar

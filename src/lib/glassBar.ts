@@ -18,7 +18,7 @@
 import { useEffect } from 'react';
 import { backProgress, drawerProgress } from './drawer';
 import { paneOf, uncovered } from './nativeGlass';
-import { GLASS_RESTORE, setGlassBar, type GlassBarArgs } from './nativeTabs';
+import { GLASS_RESTORE, glassTint, setGlassBar, type GlassBarArgs } from './nativeTabs';
 import { paintRegion } from './paintHead';
 
 const UNDER = 'is-under-glass';
@@ -28,40 +28,38 @@ const HEADS = '.app.is-phone .screen > .screen-head';
  *
  * `clear` or `regular`: a slab of UIKit's Liquid Glass down to `edge` points
  * from the head's foot, square (`radius` 0). Clear is the lighter of the two:
- * the page shows through it far more; Raj prefers the regular. Untinted in the light theme; in a dark
- * one tinted with the page's own ground at `dark` strength, so it reads as
- * dark glass rather than a pale pane over a dark page.
+ * the page shows through it far more; Raj prefers the regular, and the clear
+ * on Pitch black alone (`styleByTheme`). Untinted in the light theme; in a dark
+ * one tinted with the page's own ground, as the tab bar is (`glassTint`), so
+ * it reads as dark glass rather than a pale pane over a dark page.
  *
  * `soft`: not glass but a plain blur (`blur`) washed in the page's own ground
  * (`wash`, its strength), fading out over `fade` points under the head. Tried
  * and turned down: it read as a blur, not Liquid Glass.
  */
+type Style = 'clear' | 'regular' | 'soft';
 const LOOK: {
-  style: 'clear' | 'regular' | 'soft'; blur: GlassBarArgs['blur']; wash: number; edge: number; fade: number;
-  radius: number; dark: number;
-} = { style: 'regular', blur: 'ultraThin', wash: 0.7, edge: 6, fade: 20, radius: 0, dark: 0.55 };
-
-/** Whether a `#rrggbb` is a dark theme's ground. */
-const isDark = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
-  const luma = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-  return luma < 0.4;
+  style: Style; styleByTheme: Record<string, Style>; blur: GlassBarArgs['blur']; wash: number; edge: number;
+  fade: number; radius: number;
+} = {
+  style: 'regular', styleByTheme: { black: 'clear' },
+  blur: 'ultraThin', wash: 0.7, edge: 6, fade: 20, radius: 0,
 };
+
 const hexAlpha = (a: number) => Math.round(a * 255).toString(16).padStart(2, '0');
 
 /** What the native bar is told of `LOOK`, with the theme's ground. */
 function lookArgs(): GlassBarArgs {
   const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   const known = /^#[0-9a-f]{6}$/i.test(ground);
-  const soft = LOOK.style === 'soft';
+  const style = LOOK.styleByTheme[document.documentElement.dataset.theme ?? ''] ?? LOOK.style;
+  const soft = style === 'soft';
   // The soft bar fades from the page's ground; the glass is tinted with it
-  // only in a dark theme.
-  const tint = !known ? ''
-    : soft ? `${ground}${hexAlpha(LOOK.wash)}`
-      : isDark(ground) ? `${ground}${hexAlpha(LOOK.dark)}` : '';
+  // only in a dark theme, as the tab bar's is (`glassTint`).
+  const tint = soft ? (known ? `${ground}${hexAlpha(LOOK.wash)}` : '') : glassTint();
   return {
     shown: true,
-    style: LOOK.style,
+    style,
     blur: LOOK.blur,
     fade: LOOK.fade,
     radius: LOOK.radius,
@@ -132,9 +130,13 @@ export function useGlassBar(on: boolean, routeKey: string) {
       const r = h.getBoundingClientRect();
       return { r, box: new DOMRect(0, r.top - 2, innerWidth, r.height + 4) };
     };
+    // Where the head itself stands across the screen too: a head slid aside
+    // (the drawer open, a page coming in) is pictured where it is then, and
+    // that picture is not the one for the head at rest.
     const keyOf = (h: HTMLElement, box: DOMRect) =>
       [
         h.textContent ?? '',
+        h.getBoundingClientRect().left.toFixed(1),
         box.top.toFixed(1), box.width.toFixed(1), box.height.toFixed(1),
         document.documentElement.dataset.theme ?? '',
         matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
@@ -207,6 +209,8 @@ export function useGlassBar(on: boolean, routeKey: string) {
       h.classList.add(UNDER);
     };
 
+    /** Puts the bar up or down for what is on screen; answers with the
+     *  head that may have a bar now, if any. */
     const decide = (animated = true) => {
       const found = findHead();
       const wanted = !!found && scrolled(found.pane);
@@ -216,7 +220,7 @@ export function useGlassBar(on: boolean, routeKey: string) {
           head = found.head;
           pane = found.pane;
         }
-        return;
+        return found;
       }
       const moved = found.head !== head;
       head = found.head;
@@ -228,18 +232,20 @@ export function useGlassBar(on: boolean, routeKey: string) {
         want = true;
         void raise(found.head, animated && !swap);
       }
+      return found;
     };
 
     /** Every 300ms: what is on screen, and whether its head changed. */
     const tick = () => {
-      decide();
+      const found = decide();
       if (want && up && head) {
         const { box } = boxOf(head);
         if (keyOf(head, box) !== sentTitle) void raise(head, true);
-      } else if (!want && head) {
-        // Taken ahead of time, so the bar's first coming in waits on nothing.
-        const { box } = boxOf(head);
-        void pictureOf(head, box, keyOf(head, box));
+      } else if (!want && found) {
+        // Taken ahead of time, so the bar's first coming in waits on nothing;
+        // only of a head at rest, never one the drawer has slid aside.
+        const { box } = boxOf(found.head);
+        void pictureOf(found.head, box, keyOf(found.head, box));
       }
     };
 

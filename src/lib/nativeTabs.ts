@@ -78,18 +78,35 @@ export function onNativeAddLong(handler: () => void) {
 }
 
 /** Lights a tab, or none when the page is one the drawer holds. */
+/**
+ * What UIKit's glass is tinted with, the header's and the tab bar's alike:
+ * nothing in the light theme; in a dark one the page's own ground at
+ * `DARK_GLASS_TINT`, so the glass reads as dark glass rather than a pale pane
+ * over a dark page. As `#rrggbbaa`, or empty for none.
+ */
+const DARK_GLASS_TINT = 0.55;
+export function glassTint(): string {
+  const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  if (!/^#[0-9a-f]{6}$/i.test(ground)) return '';
+  const n = parseInt(ground.slice(1), 16);
+  const luma = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  if (luma >= 0.4) return '';
+  return `${ground}${Math.round(DARK_GLASS_TINT * 255).toString(16).padStart(2, '0')}`;
+}
+
 /** The theme's ground (`--bg`), for what UIKit draws around the page: the
  *  web view itself and the band the keyboard pushes up, which otherwise
  *  stay the splash's navy. Read once the theme has been applied.
  *
  *  `scheme` is the app's own light or dark, which UIKit's glass (the tab
  *  bar, the buttons, the bar behind the head) is drawn in rather than the
- *  phone's; `system` when the app follows the phone (Auto). */
+ *  phone's; `system` when the app follows the phone (Auto). The tab bar's
+ *  glass is tinted as the header's is (`glassTint`). */
 export function setNativeGround(scheme: 'light' | 'dark' | 'system') {
   if (!onIOS) return;
   const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   if (!/^#[0-9a-f]{6}$/i.test(color)) return;
-  invoke(`plugin:${PLUGIN}|set_ground`, { color, scheme }).catch(() => {});
+  invoke(`plugin:${PLUGIN}|set_ground`, { color, scheme, tint: glassTint() }).catch(() => {});
 }
 
 export function selectNativeTab(tab: NativeTab | 'none') {
