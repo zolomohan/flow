@@ -2371,6 +2371,7 @@
 
   .fd-hero {
     position: relative;
+    margin-top: 12px;
     display: flex;
     flex-direction: column;
     padding: 18px 18px 16px;
