@@ -8,6 +8,7 @@ import {
 } from '../components/ui';
 import { useStore } from '../lib/store';
 import { usePhone } from '../lib/media';
+import { usePinnedHead } from '../lib/pinnedHead';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Category, CategoryKind } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
@@ -52,6 +53,8 @@ export function Categories({ onOpenCategory }: {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [kind, setKind] = useState<CategoryKind>('expense');
   const phone = usePhone();
+  // On the phone the title stays put while the list scrolls under it.
+  const head = usePinnedHead<HTMLElement>(phone);
 
   const open = (next: SheetRequest) => {
     setRequest(next);
@@ -60,7 +63,7 @@ export function Categories({ onOpenCategory }: {
 
   return (
     <div className="screen">
-      <header className="screen-head">
+      <header className={`screen-head ${phone ? 'pinned-head' : ''}`} ref={head}>
         <div>
           <PageTitle>Categories</PageTitle>
           <p>Rename, group, and remove the categories behind your transactions.</p>
@@ -162,22 +165,12 @@ function CategoriesPanel({ onOpen, onOpenCategory, kind, setKind }: {
           />
         ) : (
           <motion.div className="cat-rows" variants={listVariants} initial="initial" animate="animate">
-            {sections.map((section) => {
-              const groups = section.list.filter((c) => !c.parentId).length;
-              return (
-                <section key={section.value} className="cat-section">
-                  <div className="band-head">
-                    {section.label}
-                    <span>
-                      {groups} {groups === 1 ? 'group' : 'groups'} · {plural(
-                        section.list.reduce((sum, c) => sum + count(c.id), 0),
-                      )}
-                    </span>
-                  </div>
-                  {groupRows(section.list)}
-                </section>
-              );
-            })}
+            {sections.map((section) => (
+              <section key={section.value} className="cat-section">
+                <div className="band-head">{section.label}</div>
+                {groupRows(section.list)}
+              </section>
+            ))}
           </motion.div>
         )}
       </Card>
