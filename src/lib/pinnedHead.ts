@@ -4,8 +4,8 @@ import { useEffect, useRef } from 'react';
  * A page head pinned at the top while its list scrolls under it (the phone's
  * `.pinned-head`). The page is told how tall the head is (`--pinned-head-h`
  * on its `.screen`), so the list's own section bands stick just below it
- * rather than behind it; and the head how far down its ground it sits
- * (`--pinned-head-y`), so its paper lines up with the page's.
+ * rather than behind it; and how far down its ground the head sits
+ * (`--pinned-head-y`), so its paper, and theirs, line up with the page's.
  */
 export function usePinnedHead<T extends HTMLElement>(on: boolean) {
   const ref = useRef<T>(null);
@@ -21,7 +21,7 @@ export function usePinnedHead<T extends HTMLElement>(on: boolean) {
       screen.style.setProperty('--pinned-head-h', `${head.offsetHeight}px`);
       if (ground) {
         const y = head.getBoundingClientRect().top - ground.getBoundingClientRect().top;
-        head.style.setProperty('--pinned-head-y', `${Math.round(y)}px`);
+        screen.style.setProperty('--pinned-head-y', `${Math.round(y)}px`);
       }
     };
     set();
@@ -33,6 +33,7 @@ export function usePinnedHead<T extends HTMLElement>(on: boolean) {
       ro.disconnect();
       window.clearTimeout(later);
       screen.style.removeProperty('--pinned-head-h');
+      screen.style.removeProperty('--pinned-head-y');
     };
   }, [on]);
   return ref;

@@ -154,26 +154,37 @@ function CategoriesPanel({ onOpen, onOpenCategory, kind, setKind }: {
     const sections = KINDS
       .map((k) => ({ ...k, list: categories.filter((c) => c.kind === k.value) }))
       .filter((section) => section.list.length > 0);
-    return (
-      <Card className="cat-card cat-card-sections">
-        {sections.length === 0 ? (
+    if (sections.length === 0) {
+      return (
+        <Card className="cat-card">
           <Empty
             art="tags"
             tone="violet"
             title="No categories yet"
             body="Categories group your spending so totals and charts make sense."
           />
-        ) : (
-          <motion.div className="cat-rows" variants={listVariants} initial="initial" animate="animate">
-            {sections.map((section) => (
-              <section key={section.value} className="cat-section">
-                <div className="band-head">{section.label}</div>
+        </Card>
+      );
+    }
+    /* Each kind is a card of its own, its name the card's top. That top
+       stays as the card's top while it is held under the title: rounded,
+       with the page's paper in the corners, rather than a square band
+       laid across whatever row is passing under it. */
+    return (
+      <div className="cat-sections">
+        {sections.map((section) => (
+          <section key={section.value} className="cat-section">
+            <div className="cat-band">
+              <div className="cat-band-face" role="heading" aria-level={2}>{section.label}</div>
+            </div>
+            <Card className="cat-card cat-card-body">
+              <motion.div className="cat-rows" variants={listVariants} initial="initial" animate="animate">
                 {groupRows(section.list)}
-              </section>
-            ))}
-          </motion.div>
-        )}
-      </Card>
+              </motion.div>
+            </Card>
+          </section>
+        ))}
+      </div>
     );
   }
 

@@ -2563,26 +2563,49 @@
   .card:has(> .tpl-list),
   .cat-card { overflow: clip; }
 
-  /* Categories: expense and income as one list, each under a band across
-     the card's width, the first flush with the card's top. */
-  .cat-card-sections .cat-rows { gap: 0; }
-  .cat-section { display: grid; gap: 3px; }
-  .cat-section > .band-head { margin: 0 -16px 6px; }
-  .cat-section:first-child > .band-head { margin-top: -16px; border-top: 0; }
-  .cat-section + .cat-section { margin-top: 14px; }
+  /* Categories: expense and income one after the other, a card each. */
+  .cat-sections { display: grid; gap: 18px; }
+  /* A kind's name is its card's top, held just under the pinned title as
+     its rows scroll under it. Its own box is the page's paper (lined up with
+     where it is held), so past its rounded corners the page shows, not the
+     row going under; the face inside is the card's top, edge and all. */
+  .cat-band {
+    position: sticky;
+    top: calc(var(--pinned-head-h, 0px) + 6px);
+    z-index: 3;
+    background: var(--grain) var(--bg);
+    background-position: 0 calc(-1 * (var(--pinned-head-y, 0px) + var(--pinned-head-h, 0px)));
+  }
+  .cat-band-face {
+    padding: 13px 16px 11px;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--bg) 80%, var(--surface));
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-2xl) var(--r-2xl) 0 0;
+  }
+  .cat-card-body {
+    padding-top: 8px;
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  .cat-card-body .cat-rows { gap: 0; }
   /* Each row's chevron at the card's trailing edge, as in an iOS list. The
      row had the breakdown rows' -7px either side (they share its name),
      which left it short of the right edge, and the button, the row and the
      chevron each padded it further in. The glyphs keep their line under
      the band's title. */
-  .cat-card-sections .cat-row,
-  .cat-card-sections .cat-row.is-sub {
+  .cat-card-body .cat-row,
+  .cat-card-body .cat-row.is-sub {
     width: calc(100% + 6px);
     margin: 0 0 0 -6px;
     padding-right: 0;
   }
-  .cat-card-sections .cat-row-main { padding-right: 0; }
-  .cat-card-sections .cat-row-go { padding-right: 0; margin-right: -3px; }
+  .cat-card-body .cat-row-main { padding-right: 0; }
+  .cat-card-body .cat-row-go { padding-right: 0; margin-right: -3px; }
 }
 
 /* ───────────────── The same few things drawn the same way everywhere. */
