@@ -27,7 +27,7 @@ export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id));
 
 /** Every glass button or group the page has ever put up, so a reload or a
  *  route change can take down whichever outlived it. */
-const KNOWN_GLASS = ['back', 'add', 'more', 'ledger-select', 'ledger-find'];
+const KNOWN_GLASS = ['back', 'add', 'more', 'tools', 'ledger-select', 'ledger-find'];
 
 const onIOS = isDesktop && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
@@ -131,6 +131,10 @@ export function placeGlassButton(b: {
   id: string; symbol: string; x: number; y: number; size: number; visible: boolean;
   /** Given, the button opens this menu instead of reporting a tap. */
   menu?: GlassMenuItem[];
+  /** Given, a capsule of these buttons side by side, `width` wide and `size`
+   *  tall, each reporting its own id as the tap's `action`. */
+  items?: { id: string; symbol: string; on: boolean }[];
+  width?: number;
 }) {
   if (!onIOS || !allowed.has(b.id)) return;
   invoke(`plugin:${PLUGIN}|place_button`, b).catch(() => {});

@@ -714,6 +714,26 @@ export function Transactions({
     (paidBy === 'anyone' ? 0 : 1);
   const total = summary?.count ?? rows.length;
   const remaining = Math.max(total - rows.length, 0);
+
+  // Infinite scroll: when the foot of the list comes within a screen or so
+  // of view, the next page is asked for. Observed afresh after every load,
+  // so a foot still in view after one page asks for the next straight away.
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const foot = moreRef.current;
+    if (!foot || loading || remaining <= 0) return;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          seen.disconnect();
+          setShown((n) => n + PAGE);
+        }
+      },
+      { rootMargin: '0px 0px 900px 0px' },
+    );
+    seen.observe(foot);
+    return () => seen.disconnect();
+  }, [loading, remaining, rows.length]);
   const listing = rows.length > STAGGER_UP_TO ? PLAIN_LIST : listVariants;
   // Closed accounts keep their history, and some of it is the only history
   // there is — the Wallet import parks orphaned transfer legs against an
@@ -992,19 +1012,36 @@ export function Transactions({
         <header className="screen-head phone-ledger-head" ref={ledgerHead}>
           <div className="phone-head-row">
             <h1>Ledger</h1>
+            {/* Finding and narrowing, as one glass capsule at the top right
+                (on iOS UIKit's own, laid over this one: lib/nativeGlass). */}
+            <div className="phone-head-tools">
+              <div className="glass-group" data-glass-id="ledger-tools">
+                <span
+                  className={`head-search ${search && !searchOpen ? 'is-on' : ''}`}
+                  data-glass-item="search"
+                  data-symbol="magnifyingglass"
+                >
+                  <IconButton
+                    icon="search"
+                    label={search ? `Search: ${search}` : 'Search'}
+                    size={36}
+                    onClick={() => setSearchOpen((o) => !o)}
+                  />
+                </span>
+                <span
+                  className={`head-filter ${phoneFilterCount > 0 ? 'is-on' : ''}`}
+                  data-glass-item="filter"
+                  data-symbol="line.3.horizontal.decrease"
+                >
+                  <IconButton icon="list-filter" label="Filters" size={36} onClick={() => setShowFilters(true)} />
+                  {phoneFilterCount > 0 && <span className="head-filter-count">{phoneFilterCount}</span>}
+                </span>
+              </div>
+            </div>
           </div>
-          {/* The window, as on the Dashboard's Spending half, across the width. */}
-          {/* Finding at its start, narrowing at its end, the window between.
+          {/* The window, as on the Dashboard's Spending half, across the width.
               Selecting is a long press on a row. */}
           <div className="ledger-range" {...periodSwipe}>
-            <span className={`head-search ${search && !searchOpen ? 'is-on' : ''}`}>
-              <IconButton
-                icon="search"
-                label={search ? `Search: ${search}` : 'Search'}
-                size={36}
-                onClick={() => setSearchOpen((o) => !o)}
-              />
-            </span>
             {months > 0 ? (
               <MonthNav
                 month={month}
@@ -1021,10 +1058,6 @@ export function Transactions({
                 All time
               </button>
             )}
-            <span className={`head-filter ${phoneFilterCount > 0 ? 'is-on' : ''}`}>
-              <IconButton icon="list-filter" label="Filters" size={36} onClick={() => setShowFilters(true)} />
-              {phoneFilterCount > 0 && <span className="head-filter-count">{phoneFilterCount}</span>}
-            </span>
           </div>
         </header>
       ) : (
@@ -1381,31 +1414,15 @@ export function Transactions({
         </Card>
       )}
 
+      {/* The rest arrives as the list's end comes near: a page more each
+          time, well before the last row is reached. */}
       {remaining > 0 && (
-        <div className="ledger-more">
+        <div ref={moreRef} className="ledger-more" aria-live="polite">
           <span>
-            Showing {rows.length.toLocaleString('en-IN')} of{' '}
-            {total.toLocaleString('en-IN')}
+            {loading
+              ? 'Loading more…'
+              : `Showing ${rows.length.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')}`}
           </span>
-          <div className="ledger-more-actions">
-            <Button
-              size="sm"
-              onClick={() => setShown((n) => n + PAGE)}
-              disabled={loading}
-            >
-              {loading ? 'Loading…' : `Show ${Math.min(PAGE, remaining)} more`}
-            </Button>
-            {remaining > PAGE && (
-              <Button
-                size="sm"
-                tone="ghost"
-                onClick={() => setShown(total)}
-                disabled={loading}
-              >
-                Show all {remaining.toLocaleString('en-IN')}
-              </Button>
-            )}
-          </div>
         </div>
       )}
 

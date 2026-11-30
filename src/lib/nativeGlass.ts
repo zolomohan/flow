@@ -34,8 +34,10 @@ interface Spot { el: HTMLElement; x: number; y: number; size: number }
 const paneOf = (el: Element) => el.closest<HTMLElement>('.main-scroll, .stack-overlay-inner');
 
 /** Whether a finger at (x, y) would land on `el`'s page rather than on
- *  something laid over it. */
+ *  something laid over it. A tab that isn't the one on show is still laid
+ *  out under it, unpainted, so its buttons are never anyone's. */
 function uncovered(el: HTMLElement, x: number, y: number) {
+  if (el.closest('.tab-pane:not(.is-active)')) return false;
   const hit = document.elementFromPoint(x, y);
   if (!hit) return true;
   const pane = paneOf(el);
@@ -99,16 +101,39 @@ function findMore(): (Spot & { menu: GlassMenuItem[]; host: HTMLElement }) | nul
   return null;
 }
 
+interface GroupSpot { el: HTMLElement; x: number; y: number; width: number; height: number;
+  items: { id: string; symbol: string; on: boolean }[] }
+
+/** A head's capsule of buttons (`.glass-group[data-glass-id]`, the ledger's
+ *  search and filters): placed where it is, since its head stays put. */
+function findGroup(): GroupSpot | null {
+  const all = Array.from(document.querySelectorAll<HTMLElement>('.glass-group[data-glass-id]'))
+    .filter((g) => g.getClientRects().length > 0);
+  for (const el of all.reverse()) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 40 || r.top < 0 || r.top > 200 || r.right > innerWidth + 1) continue;
+    if (!uncovered(el, r.left + r.width / 2, r.top + r.height / 2)) continue;
+    const items = Array.from(el.querySelectorAll<HTMLElement>('[data-glass-item]')).map((i) => ({
+      id: i.dataset.glassItem ?? '',
+      symbol: i.dataset.symbol ?? 'circle',
+      on: i.classList.contains('is-on'),
+    }));
+    return { el, x: r.left, y: r.top, width: r.width, height: r.height, items };
+  }
+  return null;
+}
+
 /** Keeps the native buttons over the page's while `on` (the phone, on iOS). */
 export function useNativeGlass(on: boolean, routeKey: string) {
   useEffect(() => {
     if (!on) return;
     document.documentElement.classList.add(CLASS);
-    allowGlassButtons(['add', 'back', 'more']);
+    allowGlassButtons(['add', 'back', 'more', 'tools']);
     const last: Record<string, string> = {};
     let add: Spot | null = null;
     let back: Spot | null = null;
     let more: ReturnType<typeof findMore> = null;
+    let tools: GroupSpot | null = null;
     const show = (id: string, spot: Spot | null, symbol: string, menu?: GlassMenuItem[]) => {
       const key = spot
         ? `${Math.round(spot.x)},${Math.round(spot.y)},${Math.round(spot.size)},${menu ? JSON.stringify(menu) : ''}`
@@ -125,6 +150,19 @@ export function useNativeGlass(on: boolean, routeKey: string) {
       show('back', back, 'chevron.left');
       more = backProgress.get() > 0.001 ? null : findMore();
       show('more', more, 'ellipsis', more?.menu.length ? more.menu : undefined);
+      tools = findGroup();
+      const key = tools
+        ? `${Math.round(tools.x)},${Math.round(tools.y)},${Math.round(tools.width)},${JSON.stringify(tools.items)}`
+        : 'none';
+      if (key !== last.tools) {
+        last.tools = key;
+        if (tools) {
+          placeGlassButton({
+            id: 'tools', symbol: '', x: tools.x, y: tools.y, size: tools.height, width: tools.width,
+            visible: true, items: tools.items,
+          });
+        } else removeGlassButton('tools');
+      }
     };
     tick();
     // Pages slide in over about a third of a second.
@@ -144,6 +182,10 @@ export function useNativeGlass(on: boolean, routeKey: string) {
     const off = onGlassButton((id, action) => {
       if (id === 'add') (add ?? findAdd())?.el.click();
       if (id === 'back') (back ?? findBack())?.el.click();
+      if (id === 'tools' && action) {
+        (tools ?? findGroup())?.el
+          .querySelector<HTMLElement>(`[data-glass-item="${action}"] button`)?.click();
+      }
       if (id === 'more') {
         const m = more ?? findMore();
         if (action != null) m?.host.dispatchEvent(new CustomEvent(GLASS_PICK, { detail: action }));
@@ -158,6 +200,7 @@ export function useNativeGlass(on: boolean, routeKey: string) {
       removeGlassButton('add');
       removeGlassButton('back');
       removeGlassButton('more');
+      removeGlassButton('tools');
       allowGlassButtons([]);
       document.documentElement.classList.remove(CLASS);
     };

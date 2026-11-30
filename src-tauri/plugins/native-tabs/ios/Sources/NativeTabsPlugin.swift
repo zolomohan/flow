@@ -43,6 +43,17 @@ struct ButtonArgs: Decodable {
   /// Given, the button opens this as a native menu rather than reporting a
   /// tap, and the choice comes back as the `button` event's `action`.
   let menu: [MenuItemArg]?
+  /// Given, not one button but a capsule of these side by side, `width` wide
+  /// and `size` tall; a tap reports the item's id as the `action`.
+  let items: [GroupItemArg]?
+  let width: Double?
+}
+
+struct GroupItemArg: Decodable {
+  let id: String
+  let symbol: String
+  /// Lit: a filter applied, a search standing.
+  let on: Bool?
 }
 
 struct MenuItemArg: Decodable {
@@ -481,6 +492,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     DispatchQueue.main.async {
       self.covered = args.buttons ?? args.hidden
       for button in self.buttons.values { button.isHidden = self.covered }
+      for group in self.groups.values { group.isHidden = self.covered }
       guard let container = self.container else {
         invoke.resolve()
         return
@@ -520,6 +532,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   @objc public func placeButton(_ invoke: Invoke) {
     guard let args = try? invoke.parseArgs(ButtonArgs.self) else {
       invoke.reject("placeButton needs id, symbol, x, y and size.")
+      return
+    }
+    if let items = args.items, !items.isEmpty {
+      placeGroup(invoke, args, items)
       return
     }
     DispatchQueue.main.async {
@@ -569,6 +585,72 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     }
     DispatchQueue.main.async {
       self.buttons.removeValue(forKey: args.id)?.removeFromSuperview()
+      self.groups.removeValue(forKey: args.id)?.removeFromSuperview()
+      invoke.resolve()
+    }
+  }
+
+  /// Capsules of glass buttons over the page, by id: a head's tools.
+  private var groups: [String: UIView] = [:]
+
+  /// A capsule of buttons that belong together (the ledger's search and
+  /// filters), drawn afresh whenever what it holds or where it sits changes,
+  /// which the page only asks for when it does.
+  private func placeGroup(_ invoke: Invoke, _ args: ButtonArgs, _ items: [GroupItemArg]) {
+    DispatchQueue.main.async {
+      guard let webview = self.webview, let host = webview.superview else {
+        invoke.reject("The web view isn't in a window yet.")
+        return
+      }
+      self.groups.removeValue(forKey: args.id)?.removeFromSuperview()
+      let height = CGFloat(args.size)
+      let width = CGFloat(args.width ?? args.size * Double(items.count))
+      let origin = webview.convert(CGPoint(x: args.x, y: args.y), to: host)
+      let capsule: UIVisualEffectView
+      if #available(iOS 26.0, *) {
+        let glass = UIGlassEffect()
+        glass.isInteractive = true
+        capsule = UIVisualEffectView(effect: glass)
+      } else {
+        capsule = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
+        capsule.clipsToBounds = true
+      }
+      capsule.frame = CGRect(x: origin.x, y: origin.y, width: width, height: height)
+      capsule.layer.cornerRadius = height / 2
+      capsule.layer.cornerCurve = .continuous
+      let row = UIStackView(frame: capsule.bounds.insetBy(dx: 2, dy: 2))
+      row.axis = .horizontal
+      row.distribution = .fillEqually
+      row.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      capsule.contentView.addSubview(row)
+      let id = args.id
+      for item in items {
+        let image = UIImage(
+          systemName: item.symbol,
+          withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
+        var config: UIButton.Configuration = item.on == true ? .filled() : .plain()
+        config.image = image
+        config.cornerStyle = .capsule
+        config.contentInsets = .zero
+        if item.on == true {
+          config.baseBackgroundColor = self.tint
+          config.baseForegroundColor = .white
+        }
+        let button = UIButton(configuration: config)
+        button.tintColor = self.tint
+        button.accessibilityLabel = item.id
+        button.addAction(
+          UIAction { [weak self] _ in self?.trigger("button", data: ["id": id, "action": item.id]) },
+          for: .touchUpInside)
+        row.addArrangedSubview(button)
+      }
+      capsule.isHidden = self.covered || args.visible == false
+      if let container = self.container {
+        host.insertSubview(capsule, belowSubview: container)
+      } else {
+        host.addSubview(capsule)
+      }
+      self.groups[args.id] = capsule
       invoke.resolve()
     }
   }

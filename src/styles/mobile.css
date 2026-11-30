@@ -2939,6 +2939,13 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   }
   /* The filter count sits on the capsule's edge, not inside a button. */
   .glass-group .head-filter-count { top: -2px; right: -2px; }
+  /* On iOS a head's capsule is UIKit's glass, laid over this one. */
+  .has-native-glass .glass-group[data-glass-id] {
+    opacity: 0;
+    pointer-events: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
   .phone-head-tools:has(.glass-group) { gap: 8px; }
 }
 
