@@ -3156,6 +3156,24 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   }
   .head-below > .head-actions { display: flex; align-items: center; gap: 6px; }
   .head-below .tax-nav { gap: 2px; }
+
+  /* A switch of views, or the window a page is read over, runs the page's
+     width, as the Ledger's range bar does: the switch's choices share it,
+     the date sits in the middle of the bar with its arrows at the ends. */
+  html:not(#_) .head-below > .segmented { display: flex; flex: 1 1 100%; width: 100%; }
+  html:not(#_) .head-below > .month-nav { display: flex; flex: 1 1 100%; width: 100%; }
+  html:not(#_) .head-below > .month-nav .month-label { flex: 1; min-width: 0; }
+  html:not(#_) .head-below > .tax-nav {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    height: 40px;
+    padding: 2px;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-xs);
+  }
+  html:not(#_) .head-below > .tax-nav .tax-nav-year { flex: 1; min-width: 0; }
 }
 
 /* The ledger's range row: search a square at its start, filters a square at
@@ -3566,6 +3584,11 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   /* The pencil follows the window on the same line rather than floating
      over it. */
   html:not(#_) .cards-screen :is(.detail-head, .head-below) .card-range-bar > .btn { position: static; }
+  /* Under the head, though, a card's window runs the page's width, as the
+     Cards page's month bar does. */
+  html:not(#_) .cards-screen .head-below > .card-range-bar { flex: 1 1 100%; width: 100%; }
+  html:not(#_) .cards-screen .head-below > .card-range-bar .card-range-nav { flex: 1; width: auto; }
+  html:not(#_) .cards-screen .head-below > .card-range-bar .card-range-nav .month-label { flex: 1; }
 }
 @media (max-width: 760px) {
   /* The card and what was spent on it are one block: the picture on top,

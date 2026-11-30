@@ -293,13 +293,11 @@ export function Investments({
           </Button>
         </div>
       </header>
-      {/* On the phone the window and the refresh sit just under the pinned
-          head rather than in it, where the glass bar would blur them. */}
+      {/* On the phone the refresh sits just under the pinned head rather
+          than in it, where the glass bar would blur it. The window is on the
+          value card, as a holding's page has it. */}
       {phone && holdings.length > 0 && (
-        <div className="head-below">
-          <RangePick value={range} onChange={setRange} />
-          {refresh}
-        </div>
+        <div className="head-below">{refresh}</div>
       )}
 
       {holdings.length === 0 ? (
@@ -316,7 +314,12 @@ export function Investments({
           >
             {phone && open.length > 0 && (
               <>
-                <ValueHero value={value} line={heroLine} tint={TINTS[tab]} />
+                <ValueHero
+                  value={value}
+                  line={heroLine}
+                  tint={TINTS[tab]}
+                  aside={<RangePick value={range} onChange={setRange} />}
+                />
                 {tab === 'deposit' ? (
                   <InvestedReturnCard
                     invested={invested}
