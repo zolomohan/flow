@@ -3955,6 +3955,10 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   html:not(#_) .ov-screen .ov-head { flex-direction: row; align-items: center; justify-content: space-between; }
   .ov-head > .glass-segmented { flex: none; margin-left: auto; }
   .ov-head > .glass-segmented > .segmented { display: flex; }
+  /* Roomier than the page's own switches: UIKit's control laid over it
+     shares the width out evenly, and Spending, the longer, ran to its
+     edge. */
+  html:not(#_) .ov-head > .glass-segmented .segment { padding: 6px 20px; }
 }
 @media (max-width: 760px) {
   /* The tabs' heads sit 8px in from the cards' edge, as the Dashboard's. */
