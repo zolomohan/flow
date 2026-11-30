@@ -54,6 +54,7 @@ import { popStackPage, useOverlayUp, useStacked } from './lib/stack';
 import { PageBackContext } from './components/GlassBack';
 import { screenVariants } from './lib/motion';
 import { useStillWhenShort } from './lib/stillWhenShort';
+import { useNativeAdd } from './lib/nativeAdd';
 import type {
   Account,
   Debt,
@@ -440,6 +441,10 @@ function Shell() {
     if (nativeTabsH === null) return;
     allowGlassButtons([]);
   }, [nativeTabsH, route, stacked]);
+  /* Except the floating + on a page with no tab bar, which is UIKit's own
+     Liquid Glass laid over the page's (lib/nativeAdd). After the effect
+     above, so it is allowed again on every route. */
+  useNativeAdd(nativeTabsH !== null && tabless, `${route}:${stacked}`);
   // UIKit's bar steps down on a drawer page the same way it does for a sheet.
   useEffect(() => {
     if (nativeTabsH === null || !tabless) return;
