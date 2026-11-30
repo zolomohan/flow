@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, motion, useIsPresent, useTransform } from 'motion/react';
 import { backProgress } from '../lib/drawer';
 import { registerOverlay } from '../lib/stack';
+import { useStillWhenShort } from '../lib/stillWhenShort';
 
 /**
  * A page one level in, drawn as a layer over the list it was opened from
@@ -35,6 +36,8 @@ function Layer({ children }: { children: ReactNode }) {
     return () => unregister.current?.();
   }, []);
   const x = useTransform(backProgress, (v) => v * (window.innerWidth || 1));
+  const inner = useRef<HTMLDivElement>(null);
+  useStillWhenShort(inner);
   // On its way out it takes no touches: the list under it is live at once.
   const present = useIsPresent();
   useLayoutEffect(() => {
@@ -58,7 +61,7 @@ function Layer({ children }: { children: ReactNode }) {
       exit={{ x: '100%' }}
       transition={{ type: 'spring', stiffness: 420, damping: 42, mass: 0.9 }}
     >
-      <motion.div className="stack-overlay-inner" style={{ x }}>
+      <motion.div ref={inner} className="stack-overlay-inner" style={{ x }}>
         {children}
       </motion.div>
     </motion.div>

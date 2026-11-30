@@ -53,6 +53,7 @@ import { usePhone } from './lib/media';
 import { popStackPage, useOverlayUp, useStacked } from './lib/stack';
 import { PageBackContext } from './components/GlassBack';
 import { screenVariants } from './lib/motion';
+import { useStillWhenShort } from './lib/stillWhenShort';
 import type {
   Account,
   Debt,
@@ -247,6 +248,9 @@ function ScrollPane({
      drift is a scroll-driven animation (`mobile.css`), and all it needs from
      here is how far the page can scroll — told when the page changes size,
      never per scroll. */
+  const phone = usePhone();
+  // A page whose rows all fit above the tab bar doesn't scroll at all.
+  useStillWhenShort(pane, phone);
   const phone = usePhone();
   useEffect(() => {
     const node = pane.current;

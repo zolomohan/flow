@@ -201,6 +201,10 @@
      before the drawer has had a chance to claim it. */
   .app.is-phone .main-scroll { touch-action: pan-y; }
 
+  /* A page that fits above the tab bar stays put (lib/stillWhenShort). */
+  .app.is-phone .main-scroll.is-still,
+  .stack-overlay-inner.is-still { overflow-y: hidden; }
+
   /* The grain, drifting up at a third of the page's speed — the ground
      behind, moving slower than what is on it. The Mac moves it from
      JavaScript; on iOS that trails the compositor's scroll and is seen
