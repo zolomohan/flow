@@ -23,7 +23,7 @@ import { useEffect } from 'react';
 import { backProgress, drawerProgress } from './drawer';
 import {
   GLASS_PICK, allowGlassButtons, onGlassButton, placeGlassButton, removeGlassButton,
-  type GlassMenuItem,
+  type GlassMenuItem, type SegmentLook,
 } from './nativeTabs';
 
 const CLASS = 'has-native-glass';
@@ -137,7 +137,48 @@ function findGroup(): GroupSpot | null {
 }
 
 interface SwitchSpot { el: HTMLElement; x: number; y: number; width: number; height: number;
-  segments: { id: string; title: string }[]; selected: string }
+  segments: { id: string; title: string }[]; selected: string; look: SegmentLook }
+
+const paint = typeof document !== 'undefined'
+  ? document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  : null;
+/** Any colour CSS computes (`rgb()`, `color-mix`'s `color(srgb …)`) as
+ *  `#rrggbbaa`, by painting a pixel of it. */
+function hexOf(css: string) {
+  if (!paint) return '#00000000';
+  paint.clearRect(0, 0, 1, 1);
+  paint.fillStyle = '#0000';
+  paint.fillStyle = css;
+  paint.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+  return `#${[r, g, b, a].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** How the page draws its switch, so UIKit can draw its own the same. */
+function lookOf(control: HTMLElement): SegmentLook {
+  const s = getComputedStyle(control);
+  const lit = control.querySelector<HTMLElement>('.segment.is-active');
+  const unlit = control.querySelector<HTMLElement>('.segment:not(.is-active)');
+  const pill = lit?.querySelector<HTMLElement>('.segment-pill');
+  const ls = lit ? getComputedStyle(lit) : s;
+  const us = unlit ? getComputedStyle(unlit) : ls;
+  const ps = pill ? getComputedStyle(pill) : null;
+  const num = (v: string) => parseFloat(v) || 0;
+  return {
+    track: hexOf(s.backgroundColor),
+    rim: hexOf(s.borderTopColor),
+    pill: hexOf(ps?.backgroundColor ?? 'white'),
+    ink: hexOf(ls.color),
+    dim: hexOf(us.color),
+    radius: num(s.borderTopLeftRadius),
+    pillRadius: num(ps?.borderTopLeftRadius ?? ls.borderTopLeftRadius),
+    inset: num(s.borderTopWidth) + num(s.paddingTop),
+    gap: num(s.columnGap),
+    size: num(ls.fontSize),
+    weight: num(us.fontWeight) || 500,
+    litWeight: num(ls.fontWeight) || 600,
+  };
+}
 
 /** A head's switch of views (`.glass-segmented[data-glass-id]`, the
  *  Dashboard's Wealth and Spending), at the right of its title: drawn by
@@ -154,7 +195,9 @@ function findSwitch(): SwitchSpot | null {
     const buttons = Array.from(control.querySelectorAll<HTMLElement>('.segment[data-value]'));
     const segments = buttons.map((b) => ({ id: b.dataset.value ?? '', title: b.textContent?.trim() ?? '' }));
     const selected = buttons.find((b) => b.classList.contains('is-active'))?.dataset.value ?? '';
-    return { el: control, x: r.left, y: r.top, width: r.width, height: r.height, segments, selected };
+    return {
+      el: control, x: r.left, y: r.top, width: r.width, height: r.height, segments, selected, look: lookOf(control),
+    };
   }
   return null;
 }
@@ -202,14 +245,14 @@ export function useNativeGlass(on: boolean, routeKey: string) {
       }
       views = findSwitch();
       const viewsKey = views
-        ? `${Math.round(views.x)},${Math.round(views.y)},${Math.round(views.width)},${JSON.stringify(views.segments)},${views.selected}`
+        ? `${Math.round(views.x)},${Math.round(views.y)},${Math.round(views.width)},${JSON.stringify(views.segments)},${views.selected},${JSON.stringify(views.look)}`
         : 'none';
       if (viewsKey !== last.switch) {
         last.switch = viewsKey;
         if (views) {
           placeGlassButton({
             id: 'switch', symbol: '', x: views.x, y: views.y, size: views.height, width: views.width,
-            visible: true, segments: views.segments, selected: views.selected,
+            visible: true, segments: views.segments, selected: views.selected, look: views.look,
           });
         } else removeGlassButton('switch');
       }

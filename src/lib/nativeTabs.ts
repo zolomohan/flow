@@ -147,6 +147,14 @@ export function holdNativeTabs(open: boolean, opts?: { barOnly?: boolean }) {
 
 /** A glass button UIKit draws over the page at a frame the page measured
  *  (see `GlassBack`). Moving it is the same call. */
+/** The page's segmented control as drawn (`Segmented`): colours as
+ *  `#rrggbbaa`, sizes in points, weights as CSS has them. */
+export interface SegmentLook {
+  track: string; rim: string; pill: string; ink: string; dim: string;
+  radius: number; pillRadius: number; inset: number; gap: number;
+  size: number; weight: number; litWeight: number;
+}
+
 /** One choice on a glass button's menu, drawn by UIKit as a native menu. */
 export interface GlassMenuItem { id: string; title: string; symbol?: string; destructive?: boolean }
 
@@ -162,6 +170,8 @@ export function placeGlassButton(b: {
    *  tall, `selected` lit; a change reports the segment's id as `action`. */
   segments?: { id: string; title: string }[];
   selected?: string;
+  /** How the page draws its switch, for the native one to match. */
+  look?: SegmentLook;
 }) {
   if (!onIOS || !allowed.has(b.id)) return;
   invoke(`plugin:${PLUGIN}|place_button`, b).catch(() => {});

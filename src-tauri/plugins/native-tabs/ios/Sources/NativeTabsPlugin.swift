@@ -58,11 +58,152 @@ struct ButtonArgs: Decodable {
   /// `action`.
   let segments: [SegmentArg]?
   let selected: String?
+  /// How the page draws its own switch, so the native one is drawn the same.
+  let look: SegmentLookArg?
 }
 
 struct SegmentArg: Decodable {
   let id: String
   let title: String
+}
+
+/// The page's segmented control as it draws it (`Segmented`, "One segmented
+/// control" in app.css), read off the page in the theme on show: colours as
+/// `#rrggbbaa`, sizes in points, weights as CSS has them.
+struct SegmentLookArg: Decodable {
+  let track: String
+  let rim: String
+  let pill: String
+  let ink: String
+  let dim: String
+  let radius: Double
+  let pillRadius: Double
+  /// From the control's edge to the segments: its rim and padding.
+  let inset: Double
+  let gap: Double
+  let size: Double
+  let weight: Double
+  let litWeight: Double
+}
+
+/// The page's own switch of views, drawn by UIKit so it can sit above the
+/// header glass: the inset track with its fine rim, a white pill that glides
+/// to the lit choice, the labels at the page's size and weights in its ink.
+final class SegmentSwitch: UIControl {
+  private let pill = UIView()
+  private var labels: [UILabel] = []
+  private var look: SegmentLookArg?
+  private(set) var index = 0
+  /// A choice made here, by its place.
+  var picked: ((Int) -> Void)?
+
+  init() {
+    super.init(frame: .zero)
+    layer.cornerCurve = .continuous
+    pill.isUserInteractionEnabled = false
+    pill.layer.cornerCurve = .continuous
+    // `--shadow-sm`, near enough.
+    pill.layer.shadowColor = UIColor(red: 16 / 255, green: 24 / 255, blue: 48 / 255, alpha: 1).cgColor
+    pill.layer.shadowOpacity = 0.1
+    pill.layer.shadowRadius = 2
+    pill.layer.shadowOffset = CGSize(width: 0, height: 1)
+    addSubview(pill)
+  }
+
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  func setTitles(_ titles: [String]) {
+    guard labels.map({ $0.text ?? "" }) != titles else { return }
+    labels.forEach { $0.removeFromSuperview() }
+    labels = titles.map { title in
+      let label = UILabel()
+      label.text = title
+      label.textAlignment = .center
+      label.isUserInteractionEnabled = false
+      label.isAccessibilityElement = true
+      addSubview(label)
+      return label
+    }
+    index = min(index, max(0, labels.count - 1))
+    restyle()
+    setNeedsLayout()
+  }
+
+  func apply(_ look: SegmentLookArg) {
+    self.look = look
+    restyle()
+    setNeedsLayout()
+  }
+
+  private static func weight(_ css: Double) -> UIFont.Weight {
+    if css >= 700 { return .bold }
+    if css >= 600 { return .semibold }
+    if css >= 500 { return .medium }
+    return .regular
+  }
+
+  private func restyle() {
+    guard let look = look else { return }
+    backgroundColor = UIColor(rgba: look.track)
+    layer.borderWidth = 1
+    layer.borderColor = UIColor(rgba: look.rim)?.cgColor
+    layer.cornerRadius = CGFloat(look.radius)
+    pill.backgroundColor = UIColor(rgba: look.pill)
+    pill.layer.cornerRadius = CGFloat(look.pillRadius)
+    for (place, label) in labels.enumerated() {
+      let lit = place == index
+      label.font = .systemFont(ofSize: CGFloat(look.size), weight: Self.weight(lit ? look.litWeight : look.weight))
+      label.textColor = UIColor(rgba: lit ? look.ink : look.dim)
+      label.accessibilityTraits = lit ? [.button, .selected] : [.button]
+    }
+  }
+
+  /// Where the segment at `place` sits: the segments share the inside of the
+  /// track evenly, as the page's do.
+  private func slot(_ place: Int) -> CGRect {
+    let inset = CGFloat(look?.inset ?? 4)
+    let gap = CGFloat(look?.gap ?? 2)
+    let inner = bounds.insetBy(dx: inset, dy: inset)
+    let count = CGFloat(max(labels.count, 1))
+    let width = (inner.width - gap * (count - 1)) / count
+    return CGRect(x: inner.minX + CGFloat(place) * (width + gap), y: inner.minY, width: width, height: inner.height)
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    for (place, label) in labels.enumerated() { label.frame = slot(place) }
+    pill.frame = slot(index)
+  }
+
+  func select(_ place: Int, animated: Bool) {
+    guard place >= 0, place < labels.count, place != index else { return }
+    index = place
+    let target = slot(place)
+    if animated {
+      UIView.animate(
+        withDuration: 0.38, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0,
+        options: [.beginFromCurrentState, .allowUserInteraction]
+      ) { self.pill.frame = target }
+      for label in labels {
+        UIView.transition(with: label, duration: 0.18, options: [.transitionCrossDissolve], animations: nil)
+      }
+    } else {
+      pill.frame = target
+    }
+    restyle()
+  }
+
+  override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+    super.endTracking(touch, with: event)
+    guard let point = touch?.location(in: self), bounds.insetBy(dx: -8, dy: -8).contains(point) else { return }
+    let hit = (0..<labels.count).first { slot($0).insetBy(dx: -1, dy: -8).contains(point) }
+      ?? (point.x < bounds.midX ? 0 : labels.count - 1)
+    guard hit != index else { return }
+    select(hit, animated: true)
+    UISelectionFeedbackGenerator().selectionChanged()
+    picked?(hit)
+    sendActions(for: .valueChanged)
+  }
 }
 
 struct GroupItemArg: Decodable {
@@ -776,8 +917,8 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   private var segmentIds: [String: [String]] = [:]
 
   /// A switch of views on a page's head (the Dashboard's Wealth and
-  /// Spending) as UIKit's own segmented control, which iOS draws in its
-  /// Liquid Glass look. Kept, not remade, while its segments stay the same,
+  /// Spending), drawn natively in the page's own style (`SegmentSwitch`) so
+  /// it sits sharp above the header glass. Kept, not remade, while it is up,
   /// so a change the page makes slides its pill across as a tap would.
   private func placeSegments(_ invoke: Invoke, _ args: ButtonArgs, _ segments: [SegmentArg]) {
     DispatchQueue.main.async {
@@ -786,51 +927,37 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         return
       }
       let ids = segments.map { $0.id }
-      let titles = segments.map { $0.title }
-      var control = self.groups[args.id] as? UISegmentedControl
-      if control == nil || self.segmentIds[args.id] != ids {
+      let control: SegmentSwitch
+      let fresh: Bool
+      if let existing = self.groups[args.id] as? SegmentSwitch {
+        control = existing
+        fresh = false
+      } else {
         self.groups.removeValue(forKey: args.id)?.removeFromSuperview()
-        let made = UISegmentedControl(items: titles)
-        made.setTitleTextAttributes(
-          [.font: UIFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: GlassStyle.icon],
-          for: .normal)
-        made.setTitleTextAttributes(
-          [.font: UIFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: GlassStyle.icon],
-          for: .selected)
+        control = SegmentSwitch()
         let id = args.id
-        made.addAction(
-          UIAction { [weak self, weak made] _ in
-            guard let self = self, let made = made, let ids = self.segmentIds[id],
-              made.selectedSegmentIndex >= 0, made.selectedSegmentIndex < ids.count
-            else { return }
-            self.trigger("button", data: ["id": id, "action": ids[made.selectedSegmentIndex]])
-          }, for: .valueChanged)
+        control.picked = { [weak self] place in
+          guard let self = self, let ids = self.segmentIds[id], place < ids.count else { return }
+          self.trigger("button", data: ["id": id, "action": ids[place]])
+        }
         // Under the tab bar's layer, as the glass buttons are.
         if let container = self.container {
-          host.insertSubview(made, belowSubview: container)
+          host.insertSubview(control, belowSubview: container)
         } else {
-          host.addSubview(made)
+          host.addSubview(control)
         }
-        self.groups[args.id] = made
-        control = made
-      } else if let control = control {
-        for (index, title) in titles.enumerated() where control.titleForSegment(at: index) != title {
-          control.setTitle(title, forSegmentAt: index)
-        }
+        self.groups[args.id] = control
+        fresh = true
       }
       self.segmentIds[args.id] = ids
-      guard let control = control else {
-        invoke.resolve()
-        return
-      }
+      control.setTitles(segments.map { $0.title })
+      if let look = args.look { control.apply(look) }
       let origin = webview.convert(CGPoint(x: args.x, y: args.y), to: host)
       control.frame = CGRect(
         x: origin.x, y: origin.y,
         width: CGFloat(args.width ?? args.size * Double(segments.count)), height: CGFloat(args.size))
-      if let selected = args.selected, let index = ids.firstIndex(of: selected),
-        control.selectedSegmentIndex != index
-      {
-        control.selectedSegmentIndex = index
+      if let selected = args.selected, let place = ids.firstIndex(of: selected) {
+        control.select(place, animated: !fresh && !control.isHidden)
       }
       control.isHidden = self.covered || args.visible == false
       invoke.resolve()
