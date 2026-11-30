@@ -163,6 +163,16 @@
   .phone-drawer .nav-group-label { height: auto; padding: 14px 10px 5px; color: var(--ink-4); }
   .phone-drawer .nav-group-label::after { content: none; }
   .phone-drawer .brand { justify-content: flex-start; padding-inline: 8px; }
+  /* A thumb's list, not a pointer's: a step up in size from the Mac's. */
+  .phone-drawer .nav-item {
+    padding: 11px 12px;
+    font-size: 15.5px;
+  }
+  .phone-drawer .nav-content { gap: 12px; }
+  .phone-drawer .nav-content > svg {
+    width: 20px;
+    height: 20px;
+  }
 
   /* The screen: above the panel, and opaque, since it is what hides the
      panel when shut. Its paper is on the page inside it (below). */
