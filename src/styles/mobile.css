@@ -490,6 +490,9 @@
     min-width: 0;
     min-height: 0;
   }
+  /* A confirmation too: edge to edge like every other sheet, rather than
+     the Mac's 400px card stranded at the bottom with gaps either side. */
+  .sheet.is-confirm { max-width: none; }
   .sheet {
     max-width: none;
     max-height: min(92dvh, calc(100dvh - var(--kb, 0px) - var(--safe-t) - 8px));
