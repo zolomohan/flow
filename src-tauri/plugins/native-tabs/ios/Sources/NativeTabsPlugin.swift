@@ -85,12 +85,26 @@ struct BarArgs: Decodable {
   let scale: Double?
   /// False: in or out at once, for a page that has just moved under it.
   let animated: Bool?
-  /// How round its lower corners are. Left out, square.
+  /// How round its lower corners are (glass only). Left out, as last sent.
   let radius: Double?
-  /// A wash over the glass, as `#rrggbbaa`. Left out or empty, none.
+  /// A wash over it, as `#rrggbbaa`: on the soft bar, the colour it fades
+  /// from; on glass, the glass's tint. Empty for none.
   let tint: String?
-  /// `clear` for the clearer glass; anything else, the regular.
+  /// `soft`: a blur washed in the page's ground, fading out under the head,
+  /// the way iOS softens what scrolls under a title (Settings). `regular` or
+  /// `clear`: a slab of Liquid Glass.
   let style: String?
+  /// How far under `bottom` the soft bar takes to fade out, in points.
+  let fade: Double?
+  /// The soft bar's blur: `ultraThin`, `thin`, `regular`, `chrome` or `none`.
+  let blur: String?
+}
+
+/// A view that is one vertical gradient: the soft bar's fade (as its mask)
+/// and its wash.
+private final class GradientView: UIView {
+  override class var layerClass: AnyClass { CAGradientLayer.self }
+  var gradient: CAGradientLayer { layer as! CAGradientLayer }
 }
 
 /// The app's one Liquid Glass look, taken from the page's floating + (the
@@ -200,9 +214,16 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   /// Counts every change, so a fade that finishes after the bar was called
   /// back up does not take it down.
   private var barTurn = 0
-  /// How the bar's glass is drawn: the last `tint` and `style` sent.
+  /// How the bar is drawn: the last of each the page sent (`set_bar`).
   private var barTint: UIColor?
-  private var barClear = false
+  private var barStyle = "soft"
+  private var barRadius: CGFloat = 0
+  private var barFade: CGFloat = 20
+  private var barBlur = "ultraThin"
+  /// Where the head's foot is, in the host's points.
+  private var barEdge: CGFloat = 0
+  /// The soft bar's wash of the page's ground, over its blur.
+  private var barWash: GradientView?
 
   /// Ids are the page's routes. Icons only: the four are few enough to be
   /// told apart by shape. The page sends its own list with `show`, so a
@@ -737,9 +758,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
 
   // MARK: - The glass bar behind a pinned head
 
-  /// Puts up, moves or takes down the glass behind the page's pinned head:
-  /// Liquid Glass that comes in once the page has scrolled under the head
-  /// and goes again at the top, as a navigation bar does. It is laid over
+  /// Puts up, moves or takes down the bar behind the page's pinned head,
+  /// which comes in once the page has scrolled under the head and goes again
+  /// at the top, as a navigation bar does: a soft blur fading out under the
+  /// head, as Settings has, or a slab of Liquid Glass (`style`). It is laid over
   /// the web view, so the head's title is drawn on it from a picture the
   /// page takes of its own (`title`); the page hides its own while the bar
   /// is up. The glass buttons stay above it.
@@ -754,19 +776,22 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         return
       }
       if let tint = args.tint { self.barTint = tint.isEmpty ? nil : UIColor(rgba: tint) }
-      if let style = args.style { self.barClear = style == "clear" }
+      if let style = args.style { self.barStyle = style }
+      if let radius = args.radius { self.barRadius = CGFloat(max(0, radius)) }
+      if let fade = args.fade { self.barFade = CGFloat(max(0, fade)) }
+      if let blur = args.blur { self.barBlur = blur }
+      if self.bar == nil { _ = self.makeBar(in: host, over: webview) }
       if let bottom = args.bottom {
-        let bar = self.bar ?? self.makeBar(in: host, over: webview)
-        let edge = webview.convert(CGPoint(x: 0, y: bottom), to: host).y
-        // Taller than it shows by its own rounding, which sits above the
-        // screen's top edge: only the lower corners are seen rounded.
-        let corner = CGFloat(max(0, args.radius ?? 0))
-        bar.frame = CGRect(x: 0, y: -corner, width: host.bounds.width, height: max(0, edge) + corner)
-        bar.layer.cornerRadius = corner
+        self.barEdge = max(0, webview.convert(CGPoint(x: 0, y: bottom), to: host).y)
+      }
+      let restyled = args.tint != nil || args.style != nil || args.blur != nil
+      if args.bottom != nil || args.radius != nil || args.fade != nil || restyled {
+        self.layoutBar(in: host)
       }
       // A change of look while the bar is up shows at once.
-      if (args.tint != nil || args.style != nil), self.barUp, let bar = self.bar {
+      if restyled, self.barUp, let bar = self.bar {
         bar.effect = self.barEffect()
+        self.barWash?.alpha = self.washed ? 1 : 0
       }
       if let title = args.title {
         self.setBarTitle(title, args, webview: webview, host: host)
@@ -785,11 +810,18 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     bar.autoresizingMask = [.flexibleWidth]
     // Over the page, under every glass button and the tab bar.
     host.insertSubview(bar, aboveSubview: webview)
+    let wash = GradientView()
+    wash.isUserInteractionEnabled = false
+    wash.isHidden = true
+    wash.alpha = 0
+    wash.autoresizingMask = [.flexibleWidth]
+    host.insertSubview(wash, aboveSubview: bar)
+    self.barWash = wash
     let title = UIImageView()
     title.isUserInteractionEnabled = false
     title.isHidden = true
     title.contentMode = .scaleToFill
-    host.insertSubview(title, aboveSubview: bar)
+    host.insertSubview(title, aboveSubview: wash)
     self.bar = bar
     self.barTitle = title
     return bar
@@ -814,16 +846,57 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       height: CGFloat(args.titleHeight ?? Double(image.size.height)))
   }
 
-  /// The glass the bar is made of: plain glass, washed only if the page
-  /// asks (`tint`), and not one that answers a touch, since nothing on it
-  /// is tapped.
-  private func barEffect() -> UIVisualEffect {
-    if #available(iOS 26.0, *) {
-      let glass = UIGlassEffect(style: barClear ? .clear : .regular)
-      glass.tintColor = barTint
-      return glass
+  private var soft: Bool { barStyle == "soft" }
+  /// Whether the soft bar has a wash to show.
+  private var washed: Bool { soft && barTint != nil }
+
+  /// Lays the bar out down to the head's foot: the glass slab exactly
+  /// there, its corners as asked; the soft bar solid to there and fading
+  /// out over `barFade` under it, its wash fading with it.
+  private func layoutBar(in host: UIView) {
+    guard let bar = bar, let wash = barWash else { return }
+    let corner = soft ? 0 : barRadius
+    let height = barEdge + (soft ? barFade : 0)
+    // A rounded slab is taller than it shows by its rounding, which sits
+    // above the screen's top edge: only its lower corners are seen.
+    bar.frame = CGRect(x: 0, y: -corner, width: host.bounds.width, height: height + corner)
+    bar.layer.cornerRadius = corner
+    wash.frame = CGRect(x: 0, y: 0, width: host.bounds.width, height: height)
+    guard soft, height > 0 else {
+      bar.mask = nil
+      return
     }
-    return UIBlurEffect(style: .systemChromeMaterial)
+    let solid = NSNumber(value: Double(barEdge / height))
+    let mask = (bar.mask as? GradientView) ?? GradientView()
+    mask.frame = bar.bounds
+    mask.gradient.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
+    mask.gradient.locations = [0, solid, 1]
+    bar.mask = mask
+    let tint = barTint ?? .clear
+    let alpha = tint.cgColor.alpha
+    wash.gradient.colors = [
+      tint.cgColor, tint.withAlphaComponent(alpha * 0.85).cgColor, tint.withAlphaComponent(0).cgColor,
+    ]
+    wash.gradient.locations = [0, solid, 1]
+  }
+
+  /// What the bar is made of: on the soft bar, a blur (its wash is a view
+  /// of its own); otherwise Liquid Glass, tinted only if the page asks.
+  private func barEffect() -> UIVisualEffect? {
+    if !soft {
+      if #available(iOS 26.0, *) {
+        let glass = UIGlassEffect(style: barStyle == "clear" ? .clear : .regular)
+        glass.tintColor = barTint
+        return glass
+      }
+    }
+    switch barBlur {
+    case "none": return nil
+    case "thin": return UIBlurEffect(style: .systemThinMaterial)
+    case "regular": return UIBlurEffect(style: .systemMaterial)
+    case "chrome": return UIBlurEffect(style: .systemChromeMaterial)
+    default: return UIBlurEffect(style: .systemUltraThinMaterial)
+    }
   }
 
   /// Brings the bar in or out to match what the page wants, unless a sheet
@@ -831,7 +904,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   /// fading, the way UIKit brings Liquid Glass in; the title is up for the
   /// whole of it, over the page's own, which is the same picture.
   private func applyBar(animated: Bool) {
-    guard let bar = bar, let title = barTitle else { return }
+    guard let bar = bar, let wash = barWash, let title = barTitle else { return }
     let up = barWanted && !covered
     guard up != barUp else { return }
     barUp = up
@@ -839,28 +912,42 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     let turn = barTurn
     if up {
       bar.isHidden = false
+      wash.isHidden = false
       title.isHidden = title.image == nil
       title.alpha = 1
+      let effect = barEffect()
+      let washAlpha: CGFloat = washed ? 1 : 0
       if animated {
         UIView.animate(withDuration: 0.32, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
-          bar.effect = self.barEffect()
+          bar.effect = effect
+          wash.alpha = washAlpha
         }
       } else {
-        UIView.performWithoutAnimation { bar.effect = self.barEffect() }
+        UIView.performWithoutAnimation {
+          bar.effect = effect
+          wash.alpha = washAlpha
+        }
       }
     } else {
       let gone = { [weak self] in
         guard let self = self, self.barTurn == turn else { return }
         bar.isHidden = true
+        wash.isHidden = true
         title.isHidden = true
       }
       if animated {
         UIView.animate(
           withDuration: 0.26, delay: 0, options: [.beginFromCurrentState, .curveEaseIn],
-          animations: { bar.effect = nil }
+          animations: {
+            bar.effect = nil
+            wash.alpha = 0
+          }
         ) { _ in gone() }
       } else {
-        UIView.performWithoutAnimation { bar.effect = nil }
+        UIView.performWithoutAnimation {
+          bar.effect = nil
+          wash.alpha = 0
+        }
         gone()
       }
     }

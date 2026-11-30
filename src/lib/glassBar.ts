@@ -23,8 +23,27 @@ import { paintRegion } from './paintHead';
 
 const UNDER = 'is-under-glass';
 const HEADS = '.app.is-phone .screen > .screen-head';
-/** How far under the head the glass reaches: as far as the head's paper. */
-const SKIRT = 6;
+/**
+ * How the bar is drawn, tunable here without rebuilding the app: the way
+ * Settings softens what scrolls under its title rather than a slab of glass.
+ * The page under the head is blurred (`blur`) and washed in the page's own
+ * ground (`wash`, its strength), solid down to `edge` points from the head's
+ * foot and fading out over the `fade` points after.
+ */
+const LOOK = { style: 'soft', blur: 'ultraThin', wash: 0.7, edge: -4, fade: 20 } as const;
+
+/** What the native bar is told of `LOOK`, with the theme's ground. */
+function lookArgs(): GlassBarArgs {
+  const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  const alpha = Math.round(LOOK.wash * 255).toString(16).padStart(2, '0');
+  return {
+    shown: true,
+    style: LOOK.style,
+    blur: LOOK.blur,
+    fade: LOOK.fade,
+    tint: /^#[0-9a-f]{6}$/i.test(ground) ? `${ground}${alpha}` : '',
+  };
+}
 /** What UIKit draws on the head itself, so isn't in its picture. */
 const NATIVE = '.glass-back, .glass-menu, .glass-group[data-glass-id]';
 
@@ -81,6 +100,7 @@ export function useGlassBar(on: boolean, routeKey: string) {
     let turn = 0;
     let sentTitle = '';
     let sentBottom = NaN;
+    let sentLook = '';
     /** Pictures of heads already taken, by what they showed. */
     const pictures = new Map<string, Promise<string | null>>();
 
@@ -138,9 +158,12 @@ export function useGlassBar(on: boolean, routeKey: string) {
       const key = keyOf(h, box);
       const png = await pictureOf(h, box, key);
       if (mine !== turn) return;
-      const bottom = Math.round((r.bottom + SKIRT) * 2) / 2;
+      const bottom = Math.round((r.bottom + LOOK.edge) * 2) / 2;
       const args: GlassBarArgs = { shown: true, animated };
       if (bottom !== sentBottom || !up) args.bottom = bottom;
+      const look = lookArgs();
+      const lookKey = JSON.stringify(look);
+      if (lookKey !== sentLook) Object.assign(args, look, { shown: true, animated });
       if (key !== sentTitle) {
         Object.assign(args, {
           title: png ?? '',
@@ -148,10 +171,11 @@ export function useGlassBar(on: boolean, routeKey: string) {
           scale: window.devicePixelRatio || 2,
         });
       }
-      if (up && args.bottom === undefined && args.title === undefined) return;
+      if (up && args.bottom === undefined && args.title === undefined && lookKey === sentLook) return;
       up = true;
       sentBottom = bottom;
       sentTitle = key;
+      sentLook = lookKey;
       await setGlassBar(args);
       if (mine !== turn) return;
       // Only now: the title on the glass is up, over the page's own.

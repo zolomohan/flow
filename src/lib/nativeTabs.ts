@@ -155,12 +155,18 @@ export interface GlassBarArgs {
   titleHeight?: number;
   scale?: number;
   animated?: boolean;
-  /** How round its lower corners are; square when left out. */
+  /** How round a glass slab's lower corners are. */
   radius?: number;
-  /** A wash over the glass, `#rrggbbaa`; none when left out or empty. */
+  /** `#rrggbbaa`: the colour the soft bar fades from, or a slab's tint.
+   *  Empty for none. */
   tint?: string;
-  /** `clear` for the clearer glass; regular when left out. */
-  style?: 'regular' | 'clear';
+  /** `soft`: a blur washed in the page's ground fading out under the head,
+   *  as Settings does it. `regular` or `clear`: a slab of Liquid Glass. */
+  style?: 'soft' | 'regular' | 'clear';
+  /** How far under `bottom` the soft bar takes to fade out. */
+  fade?: number;
+  /** The soft bar's blur. */
+  blur?: 'ultraThin' | 'thin' | 'regular' | 'chrome' | 'none';
 }
 export function setGlassBar(args: GlassBarArgs): Promise<void> {
   if (!onIOS) return Promise.resolve();
