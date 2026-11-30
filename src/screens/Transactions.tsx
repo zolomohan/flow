@@ -692,21 +692,6 @@ export function Transactions({
     }
   };
 
-  // The imported entries waiting to be looked over, and whether the list is
-  // already showing them.
-  const triage = labels.find((l) => l.name === 'Triage');
-  const triageActive = !!triage && labelIds.includes(triage.id);
-  const reviewTriage = () => {
-    if (!triage) return;
-    setLabelIds([triage.id]);
-    setRange('all');
-    setKind('all');
-    setAccountIds([]);
-    setCategoryIds([]);
-    setSearch('');
-    setDebounced('');
-  };
-
   // "These are filed right" — Triage comes off, and how each was filed is
   // remembered against its counterparty for the next import.
   const reviewable =
@@ -1260,28 +1245,6 @@ export function Transactions({
         </div>
       )}
 
-      {/* Imported entries queue up under one label until a person has looked
-          them over; the banner is the way into that queue. */}
-      <AnimatePresence initial={false}>
-        {!picking && triage && triage.count > 0 && !triageActive && (
-          <motion.div
-            className="triage-banner"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={spring}
-          >
-            <span className="triage-banner-text">
-              <Icon name="inbox" size={15} />
-              <strong>{triage.count}</strong> imported {triage.count === 1 ? 'entry' : 'entries'} waiting
-              for a look. Confirm how they're filed and future imports will file them alike.
-            </span>
-            <Button size="sm" tone="primary" onClick={reviewTriage}>
-              Review
-            </Button>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {!picking && !phoneLedger && <div className="totals-strip">
         <Total label="Money in" value={summary?.income ?? 0} tone="in" />
