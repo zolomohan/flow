@@ -4277,3 +4277,30 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   .ask-auto.is-on { width: auto; }
   .ask-attached { padding: 4px 4px 0; }
 }
+
+/* ───────────────── Inbox: Auto-log as a row of its own under the head, a
+   glyph, what it does in words, and the switch at the right, rather than a
+   pill floating on its own line. */
+.inbox-auto-card { display: none; }
+@media (max-width: 760px) {
+  .card.inbox-auto-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .inbox-auto-glyph {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--green) 14%, transparent);
+    color: var(--green);
+  }
+  .inbox-auto-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+  .inbox-auto-text strong { font-size: 15.5px; font-weight: 650; color: var(--ink); }
+  .inbox-auto-text span { font-size: 13px; line-height: 1.35; color: var(--ink-3); }
+  .inbox-auto-card .switch { flex: none; }
+}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon, SiriMark } from '../components/Icon';
-import { Button, Card, Empty, Field, Segmented, Select, Sheet, Switch, TextInput } from '../components/ui';
+import { Button, Card, Empty, Field, GlassMenu, Segmented, Select, Sheet, Switch, TextInput } from '../components/ui';
 import type { SelectOption } from '../components/ui';
 import { CAPTURE_AUTO, useStore } from '../lib/store';
 import { itemVariants, listVariants, spring } from '../lib/motion';
@@ -72,11 +72,42 @@ export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) =
           <PageTitle>Inbox</PageTitle>
           <p>What Siri, Shortcuts and the share sheet sent in. Fill in what Claude could not.</p>
         </div>
-        {!phone && <div className="head-actions">{tools}</div>}
+        {phone ? (
+          <div className="head-actions">
+            <GlassMenu
+              label="Inbox actions"
+              items={[{
+                icon: 'refresh-cw',
+                label: checking ? 'Checking…' : 'Check again',
+                onClick: () => { if (!checking) void check(); },
+              }]}
+            />
+          </div>
+        ) : (
+          <div className="head-actions">{tools}</div>
+        )}
       </header>
-      {/* On the phone, just under the pinned head rather than in it, where
-          the glass bar would blur them. */}
-      {phone && <div className="head-below">{tools}</div>}
+      {/* On the phone the switch is a row of its own under the head, said in
+          words, as a setting is; checking again is the ⋯'s one item. */}
+      {phone && (
+        <Card className="inbox-auto-card">
+          <span className="inbox-auto-glyph"><Icon name="sparkles" size={17} /></span>
+          <div className="inbox-auto-text">
+            <strong>Auto-log</strong>
+            <span>
+              {auto
+                ? 'When Claude is sure, it goes straight to the ledger.'
+                : 'Everything waits here for you to confirm.'}
+            </span>
+          </div>
+          <Switch
+            size="lg"
+            ariaLabel="Auto-log"
+            on={auto}
+            onChange={(on) => saveSetting(CAPTURE_AUTO, on ? '1' : '0')}
+          />
+        </Card>
+      )}
 
       {captures.length === 0 ? (
         <Empty
