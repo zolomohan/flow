@@ -2988,7 +2988,8 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     background: linear-gradient(to bottom, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent));
     pointer-events: none;
   }
-  .screen:has(> .phone-ledger-head) .day-head { top: calc(var(--ledger-head-h, 0px) - 2px); }
+  /* Just under the head, which is pinned 6px down (above). */
+  .screen:has(> .phone-ledger-head) .day-head { top: calc(var(--ledger-head-h, 0px) + 4px); }
 }
 @media (max-width: 400px) {
   .screen-head.phone-ledger-head { margin-inline: -13px; padding-inline: 13px; }
