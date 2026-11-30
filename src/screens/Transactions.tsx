@@ -13,7 +13,7 @@ import { MonthNav, periodLabel } from '../components/MonthNav';
 import { useStore } from '../lib/store';
 import { PHONE, useMediaQuery } from '../lib/media';
 import {
-  dayKey, dayLabel, effectiveAmount, isCashbackCredit, money, monthWindowBounds, shiftMonth,
+  dayKey, dayLabel, effectiveAmount, isCashbackCredit, money, monthWindowBounds,
 } from '../lib/format';
 import { itemVariants, listVariants, popover, spring } from '../lib/motion';
 import type {
@@ -162,7 +162,11 @@ export function Transactions({
   const [kind, setKind] = useState<KindFilter>('all');
   // Picking a run of past payments is nearly always about more than the
   // month in view, so that picker opens on the whole book.
-  const [range, setRange] = useState<Range>(pickMany ? 'all' : 'month');
+  // On a phone the ledger is one long list, loaded as it scrolls: it opens
+  // on everything, and a period is a filter you set (Filters, Dates).
+  const [range, setRange] = useState<Range>(
+    pickMany || window.matchMedia(PHONE).matches ? 'all' : 'month',
+  );
   // How many months the unnamed window covers, when the strip is on it.
   const [windowSpan, setWindowSpan] = useState(1);
   const [accountIds, setAccountIds] = useState<string[]>([]);
@@ -755,26 +759,7 @@ export function Transactions({
   const everSelectable = useRef(selectable);
   if (selectable) everSelectable.current = true;
   // The kind strip lives in the sheet on a phone, so it counts as a filter.
-  const phoneFilterCount = activeFilters + (kind === 'all' ? 0 : 1);
-  /* Sideways on the period bar steps the month: the rows keep their own
-     swipes, and the screen's left edge is the drawer's. */
-  const swipeFrom = useRef<{ x: number; y: number } | null>(null);
-  const periodSwipe = {
-    onTouchStart: (e: React.TouchEvent) => {
-      const t = e.touches[0];
-      swipeFrom.current = { x: t.clientX, y: t.clientY };
-    },
-    onTouchEnd: (e: React.TouchEvent) => {
-      const from = swipeFrom.current;
-      swipeFrom.current = null;
-      if (!from || months === 0) return;
-      const t = e.changedTouches[0];
-      const dx = t.clientX - from.x;
-      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(t.clientY - from.y) * 1.5) return;
-      setMonth(shiftMonth(month, dx < 0 ? months : -months));
-    },
-  };
-
+  const phoneFilterCount = activeFilters + (kind === 'all' ? 0 : 1) + (range === 'all' ? 0 : 1);
   // The same groups, hung off the button on a window and in a sheet on a
   // phone, where a popup over the list has nowhere to sit.
   const filterGroups = (
@@ -1004,11 +989,10 @@ export function Transactions({
   return (
     <div className={`screen ${picking ? 'is-picking' : ''}`}>
       {phoneLedger ? (
-        /* A phone's head: the title with Select and Filters beside it, then
-           the period as one pill. The steppers, the kind and range strips
-           and the Add button were five rows of controls before the first
-           posting; the period and filters now live in one sheet, and adding
-           is the + beside the tab bar. */
+        /* A phone's head: the title, with search and filters beside it as
+           one glass capsule. No period under it: the list is the whole book,
+           loaded as it scrolls, and a period is one of the filters. Adding is
+           the + beside the tab bar; selecting is a long press on a row. */
         <header className="screen-head phone-ledger-head" ref={ledgerHead}>
           <div className="phone-head-row">
             <h1>Ledger</h1>
@@ -1038,26 +1022,6 @@ export function Transactions({
                 </span>
               </div>
             </div>
-          </div>
-          {/* The window, as on the Dashboard's Spending half, across the width.
-              Selecting is a long press on a row. */}
-          <div className="ledger-range" {...periodSwipe}>
-            {months > 0 ? (
-              <MonthNav
-                month={month}
-                onChange={setMonth}
-                span={months}
-                onSpanChange={(n) => {
-                  const r = rangeFor(n);
-                  if (r === 'window') setWindowSpan(n);
-                  setRange(r);
-                }}
-              />
-            ) : (
-              <button type="button" className="ledger-all" onClick={() => setRange('month')}>
-                All time
-              </button>
-            )}
           </div>
         </header>
       ) : (
@@ -1183,6 +1147,7 @@ export function Transactions({
                 onClick={() => {
                   clearFilters();
                   setKind('all');
+                  setRange('all');
                 }}
                 disabled={phoneFilterCount === 0}
               >
@@ -1199,6 +1164,12 @@ export function Transactions({
               <span>Type</span>
               <Segmented options={KIND_FILTERS} value={kind} onChange={setKind} name="tx-filter-m" size="sm" />
             </div>
+            {/* All time unless asked: then the period, stepped back and forth. */}
+            <div className="filter-group">
+              <span>Dates</span>
+              <Segmented options={ranges} value={range} onChange={setRange} name="tx-range-m" size="sm" />
+              {months > 0 && <MonthNav month={month} onChange={setMonth} span={months} />}
+            </div>
             {filterGroups}
           </div>
         </Sheet>
@@ -1206,8 +1177,16 @@ export function Transactions({
 
       {/* With the popup closed, what the list is narrowed by stays in view —
           one chip per filter, and any of them a click to lift off. */}
-      {(phoneLedger || !showFilters) && (activeFilters > 0 || (phoneLedger && kind !== 'all')) && (
+      {(phoneLedger || !showFilters) &&
+        (activeFilters > 0 || (phoneLedger && (kind !== 'all' || range !== 'all'))) && (
         <div className="filter-summary">
+          {phoneLedger && range !== 'all' && (
+            <Chip active onClick={() => setRange('all')}>
+              <Icon name="calendar" size={12} />
+              {periodLabel(month, months)}
+              <Icon name="x" size={11} />
+            </Chip>
+          )}
           {phoneLedger && kind !== 'all' && (
             <Chip active onClick={() => setKind('all')}>
               {KIND_FILTERS.find((k) => k.value === kind)?.label}

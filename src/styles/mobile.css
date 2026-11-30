@@ -2912,7 +2912,9 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     backdrop-filter: var(--glass-blur);
     box-shadow: var(--glass-shadow);
   }
-  .glass-group { gap: 0; padding: 0 2px; }
+  /* Room the way iOS's own grouped bar buttons have it: each glyph a
+     wide slot, and space at the capsule's ends. */
+  .glass-group { gap: 0; padding: 0 6px; }
   .glass-single { width: 44px; justify-content: center; }
   :root:not([data-theme='light']) :is(.glass-group, .glass-single) {
     border-color: var(--glass-border);
@@ -2930,6 +2932,7 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     color: var(--glass-ink);
   }
   :root:not([data-theme='light']) :is(.glass-group, .glass-single) .icon-btn { color: var(--glass-ink); }
+  html:not(#_) .glass-group .icon-btn { width: 50px; }
   :is(.glass-group, .glass-single) .icon-btn svg { display: block; width: 20px; height: 20px; stroke-width: var(--glass-icon-stroke); }
   /* On: a filled disc inside the glass, the app's accent. */
   html:not(#_) :is(.glass-group, .glass-single) .is-on .icon-btn,
