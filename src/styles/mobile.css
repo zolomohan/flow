@@ -1694,9 +1694,10 @@
   }
   .app.is-tabless .screen-head .btn:has(> svg.lucide-plus) svg { width: 24px; height: 24px; stroke-width: var(--glass-icon-stroke); }
   .app.is-tabless .screen-head .btn:has(> svg.lucide-plus):active { transform: scale(0.92); }
-  /* On iOS the + is UIKit's glass, laid exactly over this one
-     (lib/nativeAdd), so this one keeps its place but isn't seen or touched. */
-  .has-native-add .app.is-tabless .screen-head .btn:has(> svg.lucide-plus) {
+  /* On iOS the + and the back button are UIKit's glass, laid over these
+     (lib/nativeGlass), so these keep their place but aren't seen or touched. */
+  .has-native-glass .app.is-tabless .screen-head .btn:has(> svg.lucide-plus),
+  .has-native-glass .glass-back {
     opacity: 0;
     pointer-events: none;
   }
