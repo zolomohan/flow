@@ -467,17 +467,6 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
           ref={input}
           rows={1}
           value={draft}
-          placeholder={
-            waiting
-              ? 'Apply or decline the change above first'
-              : auto
-                ? 'Auto mode: changes apply as Claude makes them…'
-              : chat.files.length > 0
-                ? 'Which account is it for? Or just send to import it'
-                : chat.selection
-                  ? 'What would you like to know, or change, about these?'
-                  : 'Ask about your spending, or ask for a change…'
-          }
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKey}
           disabled={waiting && !busy}
