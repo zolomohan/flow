@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { FOLDER_ICON_GROUPS, Icon } from '../components/Icon';
 import {
-  Button, Empty, Field, Segmented, Sheet, TextArea, TextInput,
-  type SegmentOption,
+  Button, Empty, Field, Sheet, TextArea, TextInput,
 } from '../components/ui';
 import { useStore } from '../lib/store';
 import { FolderDetail } from './FolderDetail';
@@ -18,18 +17,6 @@ const SWATCHES = [
   '#EC4899', '#8B5CF6', '#06B6D4', '#0EA5E9', '#14B8A6', '#676B89',
 ];
 
-/**
- * How the folders are laid out. Most of them are a stretch of time — a trip,
- * a move, a course of treatment — so the newest goes first and each year is
- * a heading; the other two are for finding one by size or by name.
- */
-type FolderSort = 'recent' | 'biggest' | 'name';
-const SORTS: SegmentOption<FolderSort>[] = [
-  { value: 'recent', label: 'Recent' },
-  { value: 'biggest', label: 'Biggest' },
-  { value: 'name', label: 'A–Z' },
-];
-const SORT_KEY = 'midas.folders.sort';
 
 /** One share of what a folder went on, by the top-level category. */
 interface Share {
@@ -73,25 +60,6 @@ export function Folders({
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Folder | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  // Remembered on this machine only: an order is how you like to look, not
-  // something the book needs to know.
-  const [sort, setSort] = useState<FolderSort>(() => {
-    try {
-      const saved = localStorage.getItem(SORT_KEY);
-      return saved === 'biggest' || saved === 'name' ? saved : 'recent';
-    } catch {
-      return 'recent';
-    }
-  });
-  const chooseSort = (next: FolderSort) => {
-    setSort(next);
-    try {
-      localStorage.setItem(SORT_KEY, next);
-    } catch {
-      /* the order still changes, it just won't be remembered */
-    }
-  };
-
   const open = (folder: Folder | null) => {
     setEditing(folder);
     setSheetOpen(true);
@@ -155,15 +123,9 @@ export function Folders({
   }, [inside, folders, categories]);
 
   const sections = useMemo(() => {
+    // Most folders are a stretch of time (a trip, a move, a course of
+    // treatment), so the newest goes first and each year is a heading.
     const list = [...folders];
-    if (sort === 'biggest') {
-      list.sort((a, b) => totalOf(b) - totalOf(a) || a.name.localeCompare(b.name));
-      return [{ key: 'all', year: null, folders: list }];
-    }
-    if (sort === 'name') {
-      list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
-      return [{ key: 'all', year: null, folders: list }];
-    }
     list.sort((a, b) => lastOf(b).localeCompare(lastOf(a)));
     const years = new Map<string, Folder[]>();
     for (const f of list) {
@@ -171,7 +133,7 @@ export function Folders({
       years.set(year, [...(years.get(year) ?? []), f]);
     }
     return [...years.entries()].map(([year, items]) => ({ key: year, year, folders: items }));
-  }, [folders, sort]);
+  }, [folders]);
 
   return (
     <>
@@ -199,9 +161,6 @@ export function Folders({
               </p>
             </div>
             <div className="head-actions">
-              {folders.length > 1 && (
-                <Segmented options={SORTS} value={sort} onChange={chooseSort} name="folder-sort" />
-              )}
               <Button tone="primary" icon="plus" onClick={() => open(null)}>
                 New folder
               </Button>
@@ -219,7 +178,7 @@ export function Folders({
           ) : (
             // Keyed on the order, so changing it lays the cards out afresh
             // rather than sliding twenty of them past each other.
-            <div key={sort} className="folder-sections">
+            <div key="recent" className="folder-sections">
               {sections.map((section) => {
                 return (
                   <section key={section.key} className="folder-section">
