@@ -207,6 +207,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   /// The glass behind the pinned head, and the head's title drawn over it.
   private var bar: UIVisualEffectView?
   private var barTitle: UIImageView?
+  /// What of the glass is seen: the slab, clipping a pane of glass that
+  /// runs past it on every side, so the bright rim Liquid Glass draws round
+  /// its edges is cut away and the slab ends clean.
+  private var barClip: UIView?
   /// Whether the page wants the bar (`set_bar`), and whether it is up: a
   /// sheet or the drawer (`covered`) takes it down without the page asking.
   private var barWanted = false
@@ -803,19 +807,26 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   }
 
   private func makeBar(in host: UIView, over webview: UIView) -> UIVisualEffectView {
+    let clip = UIView()
+    clip.isUserInteractionEnabled = false
+    clip.clipsToBounds = true
+    clip.backgroundColor = .clear
+    clip.layer.cornerCurve = .continuous
+    clip.autoresizingMask = [.flexibleWidth]
+    // Over the page, under every glass button and the tab bar.
+    host.insertSubview(clip, aboveSubview: webview)
+    self.barClip = clip
     let bar = UIVisualEffectView(effect: nil)
     bar.isUserInteractionEnabled = false
     bar.isHidden = true
     bar.layer.cornerCurve = .continuous
-    bar.autoresizingMask = [.flexibleWidth]
-    // Over the page, under every glass button and the tab bar.
-    host.insertSubview(bar, aboveSubview: webview)
+    clip.addSubview(bar)
     let wash = GradientView()
     wash.isUserInteractionEnabled = false
     wash.isHidden = true
     wash.alpha = 0
     wash.autoresizingMask = [.flexibleWidth]
-    host.insertSubview(wash, aboveSubview: bar)
+    host.insertSubview(wash, aboveSubview: clip)
     self.barWash = wash
     let title = UIImageView()
     title.isUserInteractionEnabled = false
@@ -854,13 +865,18 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   /// there, its corners as asked; the soft bar solid to there and fading
   /// out over `barFade` under it, its wash fading with it.
   private func layoutBar(in host: UIView) {
-    guard let bar = bar, let wash = barWash else { return }
+    guard let bar = bar, let clip = barClip, let wash = barWash else { return }
     let corner = soft ? 0 : barRadius
     let height = barEdge + (soft ? barFade : 0)
     // A rounded slab is taller than it shows by its rounding, which sits
     // above the screen's top edge: only its lower corners are seen.
-    bar.frame = CGRect(x: 0, y: -corner, width: host.bounds.width, height: height + corner)
-    bar.layer.cornerRadius = corner
+    clip.frame = CGRect(x: 0, y: -corner, width: host.bounds.width, height: height + corner)
+    clip.layer.cornerRadius = corner
+    // The glass runs `bleed` past the slab on every side, its rim and the
+    // bend of light at its edges with it, all cut off by the slab. The soft
+    // bar is a plain blur with no rim, and fades by its own mask.
+    let bleed: CGFloat = soft ? 0 : 40
+    bar.frame = clip.bounds.insetBy(dx: -bleed, dy: -bleed)
     wash.frame = CGRect(x: 0, y: 0, width: host.bounds.width, height: height)
     guard soft, height > 0 else {
       bar.mask = nil
