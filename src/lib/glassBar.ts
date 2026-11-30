@@ -28,8 +28,8 @@ const HEADS = '.app.is-phone .screen > .screen-head';
  *
  * `clear` or `regular`: a slab of UIKit's Liquid Glass down to `edge` points
  * from the head's foot, square (`radius` 0). Clear is the lighter of the two:
- * the page shows through it far more; Raj prefers the regular, and the clear
- * on Pitch black alone (`styleByTheme`). Untinted in the light theme; in a dark
+ * the page shows through it far more, and is what Raj settled on in every
+ * theme (`styleByTheme` can set one apart). Untinted in the light theme; in a dark
  * one tinted with the page's own ground, as the tab bar is (`glassTint`), so
  * it reads as dark glass rather than a pale pane over a dark page.
  *
@@ -42,7 +42,7 @@ const LOOK: {
   style: Style; styleByTheme: Record<string, Style>; blur: GlassBarArgs['blur']; wash: number; edge: number;
   fade: number; radius: number;
 } = {
-  style: 'regular', styleByTheme: { black: 'clear' },
+  style: 'clear', styleByTheme: {},
   blur: 'ultraThin', wash: 0.7, edge: 6, fade: 20, radius: 0,
 };
 
