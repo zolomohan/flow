@@ -4565,3 +4565,21 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
 
   .tax-screen .tax-footnote { padding-inline: 4px; }
 }
+
+/* Planned on the phone: the month alone, without its totals (the list under
+   it says what is due), and the plans that look finished as a quiet band at
+   the foot of the list rather than an alert at the top. */
+@media (max-width: 760px) {
+  html:not(#_) .plan-cal-totals { display: none; }
+  html:not(#_) .plan-cal-head { padding-bottom: 6px; }
+  .plan-ledger .day-head-action {
+    padding: 0;
+    background: none;
+    border: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--blue);
+  }
+  .plan-ledger .day-group.is-lapsed .plan-ledger-due { color: var(--ink-3); font-weight: 500; }
+  .plan-ledger .day-group.is-lapsed .tx-row { opacity: 0.75; }
+}

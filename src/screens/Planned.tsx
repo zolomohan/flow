@@ -95,7 +95,9 @@ export function Planned({
         </div>
       </header>
 
-      {lapsed.length > 0 && (
+      {/* On the phone the plans that look finished are a band at the foot
+          of the list instead, as quiet as the rest of it. */}
+      {lapsed.length > 0 && !phone && (
         <Card className="plan-nudge">
           <span className="plan-nudge-glyph"><Icon name="circle-dashed" size={16} /></span>
           <div>
@@ -142,6 +144,8 @@ export function Planned({
 
           <Upcoming
             plans={plans}
+            lapsed={lapsed}
+            onArchiveAll={() => Promise.all(lapsed.map((p) => setPlanArchived(p.id, true)))}
             onOpen={setOpenId}
             onEdit={onEditPlan}
             onLink={onLinkPlan}
@@ -183,9 +187,12 @@ function shelfOf(plan: Plan): string | null {
 const SHELVES = ['Late', 'Today', 'This week', 'This month', 'Next month', 'Later'];
 
 function Upcoming({
-  plans, onOpen, onEdit, onLink, onPay, onSkip, onArchive, onOpenTransaction,
+  plans, lapsed = [], onArchiveAll, onOpen, onEdit, onLink, onPay, onSkip, onArchive, onOpenTransaction,
 }: {
   plans: Plan[];
+  /** Plans with nothing paid for three cycles, offered to be put away. */
+  lapsed?: Plan[];
+  onArchiveAll?: () => void;
   onOpen: (id: string) => void;
   onEdit: (plan: Plan) => void;
   onLink: (plan: Plan) => void;
@@ -200,7 +207,7 @@ function Upcoming({
     plans: plans.filter((p) => shelfOf(p) === name),
   })).filter((s) => s.plans.length > 0);
 
-  if (!shelves.length) {
+  if (!shelves.length && !(phone && lapsed.length)) {
     return (
       <Empty
         screen
@@ -252,6 +259,29 @@ function Upcoming({
               </section>
             );
           })}
+          {lapsed.length > 0 && (
+            <section className="day-group is-lapsed">
+              <header className="day-head">
+                <span>Looks finished</span>
+                <button type="button" className="day-head-action" onClick={onArchiveAll}>
+                  Put {lapsed.length === 1 ? 'it' : 'all'} away
+                </button>
+              </header>
+              <div className="tx-list">
+                {lapsed.map((plan) => (
+                  <SwipeRow
+                    key={plan.id}
+                    trailing={[
+                      { icon: 'pencil', label: 'Edit', tone: 'gray', onClick: () => onEdit(plan) },
+                      { icon: 'circle-dashed', label: 'Put away', tone: 'orange', onClick: () => onArchive(plan) },
+                    ]}
+                  >
+                    <PlanLedgerRow plan={plan} onOpen={() => onOpen(plan.id)} />
+                  </SwipeRow>
+                ))}
+              </div>
+            </section>
+          )}
         </motion.div>
       </Card>
     );
@@ -299,7 +329,7 @@ function Upcoming({
 
 /** A plan on the phone, set like a posting in the ledger. */
 function PlanLedgerRow({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
-  const late = (plan.daysUntil ?? 0) < 0;
+  const late = (plan.daysUntil ?? 0) < 0 && plan.status !== 'lapsed';
   return (
     <button type="button" className={`tx-row plan-ledger-row ${late ? 'is-late' : ''}`} onClick={onOpen}>
       <MerchantLogo
@@ -310,7 +340,9 @@ function PlanLedgerRow({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
       <span className="tx-main">
         <span className="tx-title">{plan.name}</span>
         <span className="tx-sub">
-          <b className="plan-ledger-due">{dueLabel(plan)}</b>
+          <b className="plan-ledger-due">
+            {plan.status === 'lapsed' ? 'Nothing paid in 3 cycles' : dueLabel(plan)}
+          </b>
           {' · '}
           {cadenceLabel(plan.cadence, plan.every)}
           {plan.accountName ? ` · ${plan.accountName}` : ''}
