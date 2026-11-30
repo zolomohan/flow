@@ -154,6 +154,34 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   override func load(webview: WKWebView) {
     self.webview = webview
     hideFormAccessoryBar(webview)
+    NativeTabsPlugin.letPageFocusFields()
+  }
+
+  private static var focusAllowed = false
+
+  /// WebKit only brings up the keyboard for a field the page focuses while
+  /// it is handling a tap. A chat that focuses its field once it has slid
+  /// in, or a sheet opened by a native glass button (whose tap reaches the
+  /// page as an event, not a touch), got a caret and no keyboard. WKWebView
+  /// has no public switch for this, so the content view's focus handler is
+  /// told every focus is the user's, the way Capacitor's keyboard plugin
+  /// does it. If a future iOS renames the method, nothing is changed and
+  /// fields simply behave as before.
+  private static func letPageFocusFields() {
+    if focusAllowed { return }
+    focusAllowed = true
+    guard let content = NSClassFromString("WKContentView") else { return }
+    let selector = sel_getUid(
+      "_elementDidFocus:userIsInteracting:blurPreviousNode:activityStateChanges:userObject:")
+    guard let method = class_getInstanceMethod(content, selector) else { return }
+    let original = method_getImplementation(method)
+    typealias Focus = @convention(c) (Any, Selector, UnsafeRawPointer, Bool, Bool, Bool, Any?) -> Void
+    let block: @convention(block) (Any, UnsafeRawPointer, Bool, Bool, Bool, Any?) -> Void = {
+      me, info, _, blurPrevious, changes, userObject in
+      let call = unsafeBitCast(original, to: Focus.self)
+      call(me, selector, info, true, blurPrevious, changes, userObject)
+    }
+    method_setImplementation(method, imp_implementationWithBlock(block))
   }
 
   // MARK: - The keyboard
