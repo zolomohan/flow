@@ -159,6 +159,9 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   private var buttons: [String: UIButton] = [:]
   /// While a sheet or the drawer is up, the glass steps down with the bar.
   private var covered = false
+  /// Whether the bar has been sent down (`set_hidden`); an animation that
+  /// finishes after it was called back up must not hide it.
+  private var barDown = false
   /// The app's navy, the splash screen's ground.
   private var tint: UIColor = GlassStyle.accent
 
@@ -452,6 +455,9 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         controller.setTabs(self.makeTabs(), animated: false)
         self.markProminent(controller)
       }
+      self.barDown = false
+      container.layer.removeAllAnimations()
+      container.transform = .identity
       container.isHidden = false
       container.alpha = 1
       // Up again means nothing is covering the page: a reload puts the bar
@@ -497,16 +503,48 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         invoke.resolve()
         return
       }
+      // The bar slides off the bottom edge and back up, rather than fading:
+      // it leaves the way the drawer and sheets push it, and returns the
+      // same way. From wherever it is, so a quick open and close reverses
+      // mid-slide instead of jumping.
+      guard args.hidden != self.barDown else {
+        invoke.resolve()
+        return
+      }
+      self.barDown = args.hidden
+      container.alpha = 1
       if args.hidden {
-        UIView.animate(withDuration: 0.18, animations: { container.alpha = 0 }) { _ in
-          if container.alpha == 0 { container.isHidden = true }
+        UIView.animate(
+          withDuration: 0.3, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,
+          options: [.beginFromCurrentState, .allowUserInteraction],
+          animations: { container.transform = self.barOffscreen(container) }
+        ) { _ in
+          if self.barDown { container.isHidden = true }
         }
       } else {
-        container.isHidden = false
-        UIView.animate(withDuration: 0.22) { container.alpha = 1 }
+        if container.isHidden {
+          container.transform = self.barOffscreen(container)
+          container.isHidden = false
+        }
+        UIView.animate(
+          withDuration: 0.46, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0,
+          options: [.beginFromCurrentState, .allowUserInteraction],
+          animations: { container.transform = .identity }
+        )
       }
       invoke.resolve()
     }
+  }
+
+  /// Far enough down that the bar, its + and their shadow are all below the
+  /// screen's bottom edge.
+  private func barOffscreen(_ container: UIView) -> CGAffineTransform {
+    guard let bar = self.controller?.tabBar, let host = container.superview else {
+      return CGAffineTransform(translationX: 0, y: container.bounds.height)
+    }
+    let top = bar.convert(bar.bounds, to: container).minY
+    let rise = max(container.bounds.height - top, bar.bounds.height) + 32
+    return CGAffineTransform(translationX: 0, y: min(rise, host.bounds.height))
   }
 
   /// The accent the selected tab and the add circle are drawn in, as `#rrggbb`.

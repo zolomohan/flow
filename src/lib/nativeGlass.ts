@@ -113,11 +113,18 @@ function findGroup(): GroupSpot | null {
     const r = el.getBoundingClientRect();
     if (r.width < 40 || r.top < 0 || r.top > 200 || r.right > innerWidth + 1) continue;
     if (!uncovered(el, r.left + r.width / 2, r.top + r.height / 2)) continue;
-    const items = Array.from(el.querySelectorAll<HTMLElement>('[data-glass-item]')).map((i) => ({
-      id: i.dataset.glassItem ?? '',
-      symbol: i.dataset.symbol ?? 'circle',
-      on: i.classList.contains('is-on'),
-    }));
+    // A lit item says so with its symbol's filled-in variant (`data-symbol-on`)
+    // in the theme's ink. UIKit's own filled button sets the icon on a grey
+    // disc that washes it out, so the capsule never asks for one.
+    const items = Array.from(el.querySelectorAll<HTMLElement>('[data-glass-item]')).map((i) => {
+      const lit = i.classList.contains('is-on');
+      const plain = i.dataset.symbol ?? 'circle';
+      return {
+        id: i.dataset.glassItem ?? '',
+        symbol: lit ? i.dataset.symbolOn ?? plain : plain,
+        on: false,
+      };
+    });
     return { el, x: r.left, y: r.top, width: r.width, height: r.height, items };
   }
   return null;

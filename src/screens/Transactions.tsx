@@ -66,6 +66,12 @@ const RANGES: SegmentOption<Range>[] = [
   { value: 'all', label: 'All time' },
 ];
 
+/** The phone's Dates filter: the whole book, or a period you pick. */
+const DATE_MODES: SegmentOption<'all' | 'period'>[] = [
+  { value: 'all', label: 'All time' },
+  { value: 'period', label: 'Period' },
+];
+
 /** How many months each named range covers. Zero means unbounded. */
 const RANGE_SPAN: Record<NamedRange, number> = { month: 1, quarter: 3, year: 12, all: 0 };
 
@@ -169,13 +175,15 @@ export function Transactions({
   );
   // How many months the unnamed window covers, when the strip is on it.
   const [windowSpan, setWindowSpan] = useState(1);
+  // The period Dates goes back to when switched from All time to Period.
+  const lastPeriod = useRef<Range>('month');
+  if (range !== 'all') lastPeriod.current = range;
   const [accountIds, setAccountIds] = useState<string[]>([]);
   const [side, setSide] = useState<Side>('either');
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [categoryMode, setCategoryMode] = useState<CategoryMode>('only');
   const [paidBy, setPaidBy] = useState<PaidBy>('anyone');
   const [labelIds, setLabelIds] = useState<string[]>([]);
-  const [catQuery, setCatQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const phone = useMediaQuery(PHONE);
   /* On a phone the tick boxes stand only while choosing: Select in the head,
@@ -345,23 +353,13 @@ export function Transactions({
 
   // The tree, narrowed by the category search. A group survives if it matches
   // or if any of its children do, and then only the matching children show.
-  const visibleGroups = useMemo(() => {
-    const term = catQuery.trim().toLowerCase();
-    return categories
-      .filter((c) => !c.parentId)
-      .map((group) => {
-        const children = categories.filter((c) => c.parentId === group.id);
-        if (!term) return { group, children, matched: false };
-        const hits = children.filter((c) => c.name.toLowerCase().includes(term));
-        const groupHit = group.name.toLowerCase().includes(term);
-        return {
-          group,
-          children: groupHit ? children : hits,
-          matched: groupHit || hits.length > 0,
-        };
-      })
-      .filter((g) => !term || g.matched);
-  }, [categories, catQuery]);
+  const visibleGroups = useMemo(
+    () =>
+      categories
+        .filter((c) => !c.parentId)
+        .map((group) => ({ group, children: categories.filter((c) => c.parentId === group.id) })),
+    [categories],
+  );
 
   const toggle = (list: string[], id: string) =>
     list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
@@ -437,9 +435,12 @@ export function Transactions({
     setSelecting(false);
   };
 
-  // The popup dismisses like any other: a click elsewhere, or Escape.
+  // The popup dismisses like any other: a click elsewhere, or Escape. Only
+  // the window's popup: on a phone the filters are a sheet, every tap in
+  // which is "elsewhere" to the button, and closed the sheet under the
+  // finger (Only / Hide, the first tap many made).
   useEffect(() => {
-    if (!showFilters) return;
+    if (!showFilters || (phone && !picking)) return;
     const onDown = (e: MouseEvent) => {
       if (!filterAnchor.current?.contains(e.target as Node)) setShowFilters(false);
     };
@@ -450,7 +451,7 @@ export function Transactions({
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [showFilters]);
+  }, [showFilters, phone, picking]);
 
   const clearFilters = () => {
     setAccountIds([]);
@@ -814,16 +815,14 @@ export function Transactions({
       </div>
 
       <div className="filter-group">
-        <div className="filter-head">
-          <span>Paid by</span>
-          <Segmented
-            options={PAID_BY}
-            value={paidBy}
-            onChange={setPaidBy}
-            name="tx-paid-by"
-            size="sm"
-          />
-        </div>
+        <span>Paid by</span>
+        <Segmented
+          options={PAID_BY}
+          value={paidBy}
+          onChange={setPaidBy}
+          name="tx-paid-by"
+          size="sm"
+        />
         {paidBy !== 'anyone' && (
           <p className="filter-note">
             {paidBy === 'others'
@@ -853,19 +852,6 @@ export function Transactions({
                 name="tx-category-mode"
                 size="sm"
               />
-              <div className="filter-search">
-                <Icon name="search" size={13} />
-                <TextInput
-                  value={catQuery}
-                  placeholder="Find a category"
-                  onChange={(e) => setCatQuery(e.target.value)}
-                />
-                {catQuery && (
-                  <button onClick={() => setCatQuery('')} aria-label="Clear">
-                    <Icon name="x" size={12} />
-                  </button>
-                )}
-              </div>
             </div>
           </div>
           {categoryMode === 'hide' && (
@@ -876,9 +862,6 @@ export function Transactions({
             </p>
           )}
           <div className="chip-tree">
-            {visibleGroups.length === 0 && (
-              <p className="filter-note">Nothing matches “{catQuery}”.</p>
-            )}
             {/* Categories with nothing under them — income is a
                 flat list — share one row rather than a line each. */}
             {visibleGroups.some(({ children }) => children.length === 0) && (
@@ -1004,6 +987,7 @@ export function Transactions({
                   className={`head-search ${search && !searchOpen ? 'is-on' : ''}`}
                   data-glass-item="search"
                   data-symbol="magnifyingglass"
+                  data-symbol-on="magnifyingglass.circle.fill"
                 >
                   <IconButton
                     icon="search"
@@ -1016,6 +1000,7 @@ export function Transactions({
                   className={`head-filter ${phoneFilterCount > 0 ? 'is-on' : ''}`}
                   data-glass-item="filter"
                   data-symbol="line.3.horizontal.decrease"
+                  data-symbol-on="line.3.horizontal.decrease.circle.fill"
                 >
                   <IconButton icon="list-filter" label="Filters" size={36} onClick={() => setShowFilters(true)} />
                   {phoneFilterCount > 0 && <span className="head-filter-count">{phoneFilterCount}</span>}
@@ -1164,11 +1149,41 @@ export function Transactions({
               <span>Type</span>
               <Segmented options={KIND_FILTERS} value={kind} onChange={setKind} name="tx-filter-m" size="sm" />
             </div>
-            {/* All time unless asked: then the period, stepped back and forth. */}
+            {/* All time unless asked. A period is the full picker: a month,
+                a quarter, a year or any run of months, stepped back and forth
+                by the arrows either side. */}
             <div className="filter-group">
               <span>Dates</span>
-              <Segmented options={ranges} value={range} onChange={setRange} name="tx-range-m" size="sm" />
-              {months > 0 && <MonthNav month={month} onChange={setMonth} span={months} />}
+              <Segmented
+                options={DATE_MODES}
+                value={range === 'all' ? 'all' : 'period'}
+                onChange={(v) => setRange(v === 'all' ? 'all' : lastPeriod.current)}
+                name="tx-dates-m"
+                size="sm"
+              />
+              <AnimatePresence initial={false}>
+                {months > 0 && (
+                  <motion.div
+                    key="period"
+                    className="filter-dates"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+                  >
+                    <MonthNav
+                      month={month}
+                      onChange={setMonth}
+                      span={months}
+                      onSpanChange={(n) => {
+                        const r = rangeFor(n);
+                        if (r === 'window') setWindowSpan(n);
+                        setRange(r);
+                      }}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
             {filterGroups}
           </div>
