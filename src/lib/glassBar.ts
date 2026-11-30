@@ -24,24 +24,34 @@ import { paintRegion } from './paintHead';
 const UNDER = 'is-under-glass';
 const HEADS = '.app.is-phone .screen > .screen-head';
 /**
- * How the bar is drawn, tunable here without rebuilding the app: the way
- * Settings softens what scrolls under its title rather than a slab of glass.
- * The page under the head is blurred (`blur`) and washed in the page's own
- * ground (`wash`, its strength), solid down to `edge` points from the head's
- * foot and fading out over the `fade` points after.
+ * How the bar is drawn, tunable here without rebuilding the app.
+ *
+ * `clear` or `regular`: a slab of UIKit's Liquid Glass down to `edge` points
+ * from the head's foot, square (`radius` 0), untinted. Clear is the lighter
+ * of the two: the page shows through it far more.
+ *
+ * `soft`: not glass but a plain blur (`blur`) washed in the page's own ground
+ * (`wash`, its strength), fading out over `fade` points under the head. Tried
+ * and turned down: it read as a blur, not Liquid Glass.
  */
-const LOOK = { style: 'soft', blur: 'ultraThin', wash: 0.7, edge: -4, fade: 20 } as const;
+const LOOK: {
+  style: 'clear' | 'regular' | 'soft'; blur: GlassBarArgs['blur']; wash: number; edge: number; fade: number;
+  radius: number;
+} = { style: 'clear', blur: 'ultraThin', wash: 0.7, edge: 6, fade: 20, radius: 0 };
 
 /** What the native bar is told of `LOOK`, with the theme's ground. */
 function lookArgs(): GlassBarArgs {
   const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   const alpha = Math.round(LOOK.wash * 255).toString(16).padStart(2, '0');
+  const soft = LOOK.style === 'soft';
   return {
     shown: true,
     style: LOOK.style,
     blur: LOOK.blur,
     fade: LOOK.fade,
-    tint: /^#[0-9a-f]{6}$/i.test(ground) ? `${ground}${alpha}` : '',
+    radius: LOOK.radius,
+    // The soft bar fades from the page's ground; the glass has no tint.
+    tint: soft && /^#[0-9a-f]{6}$/i.test(ground) ? `${ground}${alpha}` : '',
   };
 }
 /** What UIKit draws on the head itself, so isn't in its picture. */
