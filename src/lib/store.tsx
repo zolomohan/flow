@@ -14,7 +14,7 @@ import { MotionConfig } from 'motion/react';
 import { api, isDesktop } from './api';
 import { monthKey, setAmountsHidden, setNumberStyle, setWeekStart } from './format';
 import {
-  applyDisplay, loadDisplay, MACHINE, msToNextFlip, resolveTheme, saveDisplay, SYSTEM_DARK,
+  applyDisplay, loadDisplay, MACHINE, msToNextFlip, resolveMode, resolveTheme, saveDisplay, SYSTEM_DARK,
   type Display, type Theme,
 } from './display';
 import { isDeposit } from './types';
@@ -287,7 +287,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const apply = () => {
       applyDisplay(display);
       setTheme(resolveTheme(display));
-      setNativeGround();
+      // The glass UIKit draws follows the app's light or dark, and the
+      // phone's only while the app does (Auto, following the device).
+      setNativeGround(
+        display.mode === 'auto' && display.follow === 'system' ? 'system' : resolveMode(display),
+      );
       window.clearTimeout(timer);
       const wait = msToNextFlip(display);
       if (wait !== null) timer = window.setTimeout(apply, wait);

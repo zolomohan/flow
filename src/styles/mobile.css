@@ -3151,8 +3151,10 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     justify-content: flex-end;
     gap: 6px;
     min-width: 0;
-    /* Closer to the head than the page's own 14px gap: it is the head's. */
-    margin-top: -8px;
+    /* Closer to the head than the page's own gap (12 or 14px): it is the
+       head's. No closer than the 6px the head's paper reaches below it,
+       which would cover the row's top edge. */
+    margin-top: -6px;
   }
   .head-below > .head-actions { display: flex; align-items: center; gap: 6px; }
   .head-below .tax-nav { gap: 2px; }

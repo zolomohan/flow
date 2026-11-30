@@ -28,6 +28,9 @@ struct TintArgs: Decodable {
 
 struct GroundArgs: Decodable {
   let color: String
+  /// The app's own `light` or `dark`, which UIKit's glass is drawn in, or
+  /// `system` to follow the phone's. Left out, nothing changes.
+  let scheme: String?
 }
 
 /// A glass button laid over the page at a place the page measured: its id,
@@ -351,6 +354,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       return
     }
     DispatchQueue.main.async {
+      if let scheme = args.scheme {
+        self.appearance = scheme == "dark" ? .dark : scheme == "light" ? .light : .unspecified
+        self.applyAppearance()
+      }
       if let webview = self.webview {
         webview.backgroundColor = color
         webview.scrollView.backgroundColor = color
@@ -360,6 +367,16 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       }
       invoke.resolve()
     }
+  }
+
+  /// The app's light or dark (`set_ground`), put on the whole window: the
+  /// tab bar, the glass buttons, the bar behind the head and the status bar
+  /// are then drawn in the app's theme rather than the phone's, unless the
+  /// app follows the phone (`.unspecified`).
+  private var appearance: UIUserInterfaceStyle = .unspecified
+  private func applyAppearance() {
+    guard let window = webview?.window, window.overrideUserInterfaceStyle != appearance else { return }
+    window.overrideUserInterfaceStyle = appearance
   }
 
   private func emptyPage() -> UIViewController {
@@ -530,6 +547,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       for button in self.buttons.values { button.isHidden = false }
       for group in self.groups.values { group.isHidden = false }
       self.applyBar(animated: false)
+      self.applyAppearance()
       host.bringSubviewToFront(container)
       host.layoutIfNeeded()
       let bar = controller.tabBar
@@ -920,11 +938,12 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   }
 
   /// Brings the bar in or out to match what the page wants, unless a sheet
-  /// or the drawer has the screen. The glass materialises rather than
-  /// fading, the way UIKit brings Liquid Glass in; the title is up for the
-  /// whole of it, over the page's own, which is the same picture.
+  /// or the drawer has the screen. The glass materialises coming in, the
+  /// way UIKit brings Liquid Glass in, but fades going out: taking the
+  /// effect away flared the glass bright on its way. The title is up for
+  /// the whole of it, over the page's own, which is the same picture.
   private func applyBar(animated: Bool) {
-    guard let bar = bar, let wash = barWash, let title = barTitle else { return }
+    guard let bar = bar, let clip = barClip, let wash = barWash, let title = barTitle else { return }
     let up = barWanted && !covered
     guard up != barUp else { return }
     barUp = up
@@ -934,42 +953,49 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       bar.isHidden = false
       wash.isHidden = false
       title.isHidden = title.image == nil
+      title.layer.removeAllAnimations()
       title.alpha = 1
       let effect = barEffect()
       let washAlpha: CGFloat = washed ? 1 : 0
-      if animated {
-        UIView.animate(withDuration: 0.32, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
+      // Caught on its way out: back from where the fade had got to.
+      let fading = clip.alpha < 1
+      if animated || fading {
+        UIView.animate(withDuration: fading ? 0.2 : 0.32, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
           bar.effect = effect
           wash.alpha = washAlpha
+          clip.alpha = 1
         }
       } else {
         UIView.performWithoutAnimation {
           bar.effect = effect
           wash.alpha = washAlpha
+          clip.alpha = 1
         }
       }
     } else {
+      // Faded rather than dematerialised, the title with it (the page's own
+      // is back under it, the same picture), and only then taken off. Even
+      // the bar sent down at once, for a page about to move, fades: briefly,
+      // so it isn't a flash.
       let gone = { [weak self] in
         guard let self = self, self.barTurn == turn else { return }
         bar.isHidden = true
         wash.isHidden = true
         title.isHidden = true
-      }
-      if animated {
-        UIView.animate(
-          withDuration: 0.26, delay: 0, options: [.beginFromCurrentState, .curveEaseIn],
-          animations: {
-            bar.effect = nil
-            wash.alpha = 0
-          }
-        ) { _ in gone() }
-      } else {
         UIView.performWithoutAnimation {
           bar.effect = nil
-          wash.alpha = 0
+          clip.alpha = 1
+          title.alpha = 1
         }
-        gone()
       }
+      UIView.animate(
+        withDuration: animated ? 0.24 : 0.12, delay: 0, options: [.beginFromCurrentState, .curveEaseOut],
+        animations: {
+          clip.alpha = 0
+          wash.alpha = 0
+          title.alpha = 0
+        }
+      ) { _ in gone() }
     }
   }
 

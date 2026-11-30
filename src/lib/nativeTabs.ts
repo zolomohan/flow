@@ -80,12 +80,16 @@ export function onNativeAddLong(handler: () => void) {
 /** Lights a tab, or none when the page is one the drawer holds. */
 /** The theme's ground (`--bg`), for what UIKit draws around the page: the
  *  web view itself and the band the keyboard pushes up, which otherwise
- *  stay the splash's navy. Read once the theme has been applied. */
-export function setNativeGround() {
+ *  stay the splash's navy. Read once the theme has been applied.
+ *
+ *  `scheme` is the app's own light or dark, which UIKit's glass (the tab
+ *  bar, the buttons, the bar behind the head) is drawn in rather than the
+ *  phone's; `system` when the app follows the phone (Auto). */
+export function setNativeGround(scheme: 'light' | 'dark' | 'system') {
   if (!onIOS) return;
   const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   if (!/^#[0-9a-f]{6}$/i.test(color)) return;
-  invoke(`plugin:${PLUGIN}|set_ground`, { color }).catch(() => {});
+  invoke(`plugin:${PLUGIN}|set_ground`, { color, scheme }).catch(() => {});
 }
 
 export function selectNativeTab(tab: NativeTab | 'none') {
