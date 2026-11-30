@@ -5,6 +5,7 @@ import { MerchantLogo } from '../components/MerchantLogo';
 import { PlanCalendar } from '../components/PlanCalendar';
 import { PlanDetail } from './PlanDetail';
 import { StackOverlay } from '../components/StackOverlay';
+import { SwipeRow } from '../components/SwipeRow';
 import { usePhone } from '../lib/media';
 import { Button, Card, Empty, MoreMenu } from '../components/ui';
 import { api } from '../lib/api';
@@ -193,6 +194,7 @@ function Upcoming({
   onArchive: (plan: Plan) => void;
   onOpenTransaction: (id: string) => void;
 }) {
+  const phone = usePhone();
   const shelves = SHELVES.map((name) => ({
     name,
     plans: plans.filter((p) => shelfOf(p) === name),
@@ -207,6 +209,51 @@ function Upcoming({
         title="Nothing coming"
         body="Every plan you keep is either finished or put away."
       />
+    );
+  }
+
+  /* The phone: set like the ledger. Each shelf a band held at the top, its
+     total where a day's net sits; each plan a row set like a posting, the
+     amount where a posting's sits and when it is due under its name. Paid,
+     and the rest of the ⋯, are a swipe away rather than buttons on every
+     row. */
+  if (phone) {
+    return (
+      <Card padded={false} className="ledger plan-ledger">
+        <motion.div variants={listVariants} initial="initial" animate="animate">
+          {shelves.map((shelf) => {
+            const total = shelf.plans.reduce(
+              (sum, p) => sum + (p.kind === 'income' ? 0 : p.amount),
+              0,
+            );
+            return (
+              <section key={shelf.name} className={`day-group ${shelf.name === 'Late' ? 'is-late' : ''}`}>
+                <header className="day-head">
+                  <span>{shelf.name}</span>
+                  <span className="day-net">{total > 0 ? money(total) : ''}</span>
+                </header>
+                <div className="tx-list">
+                  {shelf.plans.map((plan) => (
+                    <SwipeRow
+                      key={plan.id}
+                      leading={[
+                        { icon: 'check', label: 'Paid', tone: 'green', onClick: () => onPay(plan) },
+                      ]}
+                      trailing={[
+                        { icon: 'link', label: 'Link', tone: 'blue', onClick: () => onLink(plan) },
+                        { icon: 'corner-up-left', label: 'Skip', tone: 'orange', onClick: () => onSkip(plan) },
+                        { icon: 'pencil', label: 'Edit', tone: 'gray', onClick: () => onEdit(plan) },
+                      ]}
+                    >
+                      <PlanLedgerRow plan={plan} onOpen={() => onOpen(plan.id)} />
+                    </SwipeRow>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </motion.div>
+      </Card>
     );
   }
 
@@ -247,6 +294,35 @@ function Upcoming({
         );
       })}
     </>
+  );
+}
+
+/** A plan on the phone, set like a posting in the ledger. */
+function PlanLedgerRow({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
+  const late = (plan.daysUntil ?? 0) < 0;
+  return (
+    <button type="button" className={`tx-row plan-ledger-row ${late ? 'is-late' : ''}`} onClick={onOpen}>
+      <MerchantLogo
+        merchant={plan.merchant || plan.name}
+        icon={plan.categoryIcon ?? 'repeat'}
+        tint={tint(plan)}
+      />
+      <span className="tx-main">
+        <span className="tx-title">{plan.name}</span>
+        <span className="tx-sub">
+          <b className="plan-ledger-due">{dueLabel(plan)}</b>
+          {' · '}
+          {cadenceLabel(plan.cadence, plan.every)}
+          {plan.accountName ? ` · ${plan.accountName}` : ''}
+        </span>
+      </span>
+      <span className="tx-right">
+        <span className={`amount ${plan.kind === 'income' ? 'is-up' : ''}`}>
+          {plan.kind === 'income' ? '+' : ''}{money(plan.amount)}
+        </span>
+        <span className="tx-time">{plan.nextDue ? shortDayLabel(plan.nextDue) : '—'}</span>
+      </span>
+    </button>
   );
 }
 

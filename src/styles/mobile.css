@@ -4327,3 +4327,69 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   .cat-ledger .cat-ledger-group > :last-child .cat-ledger-row::after { left: var(--ledger-indent, 62px); }
   .cat-ledger .tx-list > .cat-ledger-group:last-child > :last-child .cat-ledger-row::after { display: none; }
 }
+
+/* ───────────────── Planned on the phone. The month is a compact calendar as
+   iOS draws one: no grid lines, each date in a circle (today filled, the day
+   you picked ringed), a dot under it for each plan. Under it the plans are
+   set like the ledger: a band for each shelf, each plan a row like a
+   posting, Paid and the rest a swipe away. */
+@media (max-width: 760px) {
+  html:not(#_) .plan-cal-head { flex-wrap: wrap; gap: 8px; padding: 12px 12px 10px; }
+  html:not(#_) .plan-cal-nav { width: 100%; justify-content: space-between; }
+  html:not(#_) .plan-cal-nav strong { flex: 1; text-align: center; font-size: 16px; font-weight: 650; }
+  html:not(#_) .plan-cal-totals { padding: 0 4px; }
+  html:not(#_) .plan-cal-totals span:first-child { text-align: left; }
+  html:not(#_) .plan-cal-grid {
+    gap: 0;
+    padding: 0 6px 8px;
+    background: var(--surface);
+    border-bottom: 0;
+  }
+  html:not(#_) .plan-cal-weekday { background: none; padding: 4px 0 6px; font-size: 10.5px; }
+  html:not(#_) .plan-cal-pad { background: none; }
+  html:not(#_) .plan-cal-day,
+  html:not(#_) .plan-cal-day.is-past,
+  html:not(#_) .plan-cal-day:hover {
+    align-items: center;
+    gap: 2px;
+    min-height: 46px;
+    padding: 3px 0 4px;
+    background: none;
+    box-shadow: none;
+  }
+  html:not(#_) .plan-cal-date {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  html:not(#_) .plan-cal-day.is-past .plan-cal-date { color: var(--ink-3); }
+  html:not(#_) .plan-cal-day.has-plans .plan-cal-date { font-weight: 650; }
+  html:not(#_) .plan-cal-day.is-today .plan-cal-date { background: var(--blue); color: #fff; font-weight: 700; }
+  html:not(#_) .plan-cal-day.is-picked .plan-cal-date { box-shadow: inset 0 0 0 1.5px var(--solid); }
+  html:not(#_) .plan-cal-day.is-picked.is-today .plan-cal-date { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--blue); }
+  html:not(#_) .plan-cal-day.is-late .plan-cal-chip:not(.is-paid):not(.is-skipped) i { background: var(--red); }
+  html:not(#_) .plan-cal-items { min-height: 5px; }
+  html:not(#_) .plan-cal-chip i { width: 5px; height: 5px; }
+  .plan-cal-day-panel { border-top: 1px solid var(--line-soft); }
+
+  /* The list, set like the ledger. */
+  .plan-ledger .plan-ledger-row { grid-template-areas: 'avatar main right'; align-items: center; }
+  .plan-ledger .plan-ledger-row .tx-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .plan-ledger-due { font-weight: 600; color: var(--ink-2); }
+  .plan-ledger-row.is-late .plan-ledger-due { color: var(--red); }
+  .plan-ledger .amount.is-up { color: var(--green); }
+  .plan-ledger .tx-right { display: grid; justify-items: end; gap: 2px; }
+  .plan-ledger .tx-time { font-size: 12.5px; color: var(--ink-3); }
+  .plan-ledger .day-group.is-late .day-head > span:first-child { color: var(--red); }
+  .plan-ledger .tx-list > :last-child .tx-row::after { display: none; }
+}

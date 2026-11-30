@@ -141,6 +141,11 @@ export function PlanCalendar({
             </button>
           );
         })}
+        {/* The last week filled out, so the grid ends square rather than on
+            a ragged row of blank paper. */}
+        {Array.from({ length: (7 - ((offset + days) % 7)) % 7 }).map((_, i) => (
+          <span key={`tail-${i}`} className="plan-cal-pad" />
+        ))}
       </div>
 
       <AnimatePresence initial={false}>
