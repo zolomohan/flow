@@ -20,6 +20,7 @@ import {
   settleAmount, shortDayLabel, sumPreview, toLocalInput,
 } from '../lib/format';
 import { itemVariants, listVariants, pageVariants, popover, press, spring } from '../lib/motion';
+import { PHONE } from '../lib/media';
 import { RecordPicker } from './RecordPicker';
 import { asksFor, describeTemplate, spoken } from '../lib/templates';
 import type {
@@ -797,6 +798,10 @@ export function TransactionSheet({
     setError(null);
     setPartsError(null);
     setSuggestingPayer(false);
+    // A new one is typed from its amount, so the sheet arrives ready to type
+    // it. One already written is opened to look at or change one thing, and
+    // on a phone a keyboard over half of it is in the way of both.
+    if (editing?.id && window.matchMedia(PHONE).matches) return;
     const focus = window.setTimeout(() => amountRef.current?.focus(), 220);
     return () => window.clearTimeout(focus);
   }, [open, editing, draft, splitFocus]);

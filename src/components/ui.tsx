@@ -561,6 +561,12 @@ export function OptionRail({
 
 /* ------------------------------------------------------------------- Sheet */
 
+/** Puts the keyboard away, if a field has it up. */
+function dropKeyboard() {
+  const el = document.activeElement;
+  if (el instanceof HTMLElement && el.matches('input, textarea, select, [contenteditable="true"]')) el.blur();
+}
+
 const SheetCtx = createContext<() => void>(() => {});
 export const useSheetClose = () => useContext(SheetCtx);
 
@@ -614,8 +620,38 @@ export function Sheet({
   // A phone's bottom sheet: slid up from the edge and dragged back down.
   const slide = phone && !full;
 
+  // The keyboard goes the way it does in any iOS form: tap something that is
+  // not a field, or scroll, and it drops. WKWebView does neither by itself,
+  // and with the accessory bar gone there is no Done to reach for.
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const touchY = useRef<number | null>(null);
+  const keepsKeyboard = (t: EventTarget | null) =>
+    t instanceof Element &&
+    !!t.closest(
+      // Saving and closing drop it themselves, once the sheet is held still
+      // for the slide out (below).
+      'input, textarea, select, label, [contenteditable="true"], .sheet-head-action, .sheet-head-cancel',
+    );
+
+  // Leaving, the sheet is held at the height and the lift it had: the
+  // keyboard falls at the same moment, and a sheet re-laid out on every frame
+  // of that fall, under a slide of its own, is the stutter on save.
+  useLayoutEffect(() => {
+    if (open || !slide) return;
+    const scrim = scrimRef.current;
+    const panelEl = panelRef.current;
+    if (scrim) {
+      scrim.style.transition = 'none';
+      scrim.style.paddingBottom = getComputedStyle(scrim).paddingBottom;
+    }
+    if (panelEl) panelEl.style.maxHeight = `${panelEl.offsetHeight}px`;
+    dropKeyboard();
+  }, [open, slide]);
+
   const panel = (
     <motion.div
+      ref={panelRef}
       className={`sheet ${full ? 'is-full' : ''}`}
       /* The width rides in as a custom property rather than as
          `max-width` outright, so the phone's stylesheet can take the
@@ -643,6 +679,17 @@ export function Sheet({
       role="dialog"
       aria-modal="true"
       aria-label={title}
+      onPointerDown={slide ? (e) => !keepsKeyboard(e.target) && dropKeyboard() : undefined}
+      onTouchStart={slide ? (e) => {
+        // A drag that starts in the field being typed in is moving the caret.
+        touchY.current = e.target === document.activeElement ? null : e.touches[0].clientY;
+      } : undefined}
+      onTouchMove={slide ? (e) => {
+        if (touchY.current !== null && Math.abs(e.touches[0].clientY - touchY.current) > 10) {
+          touchY.current = null;
+          dropKeyboard();
+        }
+      } : undefined}
     >
       <header className="sheet-head">
         {/* The grip is the drag handle and the drag handle is the
@@ -708,6 +755,7 @@ export function Sheet({
       {open && (
         <SheetCtx.Provider value={onClose}>
           <motion.div
+            ref={scrimRef}
             className={`scrim ${full ? 'is-full' : ''}`}
             variants={sheetBackdrop}
             initial="initial"

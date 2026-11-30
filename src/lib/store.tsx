@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  startTransition,
   useState,
   type ReactNode,
 } from 'react';
@@ -367,6 +368,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         api.captureHistory(),
         api.listFolders(),
       ]);
+      // After the first read, a transition: the redraw of everything that
+      // reads the book is broken up and gives way to whatever is moving, a
+      // sheet sliding out as its save lands above all. The first read is
+      // applied at once, since the app shows itself as soon as it returns.
+      const apply = opened.current ? startTransition : (f: () => void) => f();
+      apply(() => {
       setAccounts(nextAccounts);
       setCategories(nextCategories);
       setCategoryUsage(nextUsage);
@@ -389,6 +396,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setPlans(nextPlans);
       setCaptures(nextCaptures);
       setCaptureHistory(nextSpoken);
+      });
     },
     [],
   );
