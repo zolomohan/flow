@@ -251,7 +251,6 @@ function ScrollPane({
   const phone = usePhone();
   // A page whose rows all fit above the tab bar doesn't scroll at all.
   useStillWhenShort(pane, phone);
-  const phone = usePhone();
   useEffect(() => {
     const node = pane.current;
     const shell = node?.closest<HTMLElement>('.app');
