@@ -37,6 +37,8 @@
 }
 
 :root {
+  /* The curve the iOS keyboard moves on, near enough. */
+  --kb-ease: cubic-bezier(0.38, 0.7, 0.125, 1);
   color-scheme: light;
 
   /* Surfaces */

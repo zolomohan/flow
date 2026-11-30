@@ -155,6 +155,44 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     self.webview = webview
     hideFormAccessoryBar(webview)
     NativeTabsPlugin.letPageFocusFields()
+    holdPageStill(webview)
+  }
+
+  private var offsetLock: NSKeyValueObservation?
+  private var keyboardWatch: NSObjectProtocol?
+
+  /// WebKit scrolls the whole page up to keep a focused field clear of the
+  /// keyboard, as if the page were a document. This one is an app: its panes
+  /// scroll inside it and its layout makes room for the keyboard itself
+  /// (`--kb`), so that scroll only carried the header off the top, and the
+  /// page jumped when it was put back. The web view's own scroll view is held
+  /// where it rests, and the page is told the keyboard's height as the
+  /// keyboard starts to move, with how long it will take, so the layout can
+  /// rise with it rather than after it.
+  private func holdPageStill(_ webview: WKWebView) {
+    offsetLock = webview.scrollView.observe(\.contentOffset, options: [.new]) { view, _ in
+      let rest = CGPoint(x: -view.adjustedContentInset.left, y: -view.adjustedContentInset.top)
+      if view.contentOffset != rest { view.contentOffset = rest }
+    }
+    keyboardWatch = NotificationCenter.default.addObserver(
+      forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main
+    ) { [weak self] note in
+      self?.tellKeyboard(note)
+    }
+  }
+
+  private func tellKeyboard(_ note: Notification) {
+    guard
+      let webview = webview, let window = webview.window,
+      let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
+    else { return }
+    let duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
+    let keyboard = window.convert(end, from: window.screen.coordinateSpace)
+    let page = webview.convert(webview.bounds, to: window)
+    let covered = max(0, page.maxY - keyboard.minY)
+    let js =
+      "window.dispatchEvent(new CustomEvent('native-keyboard',{detail:{height:\(Int(covered.rounded())),duration:\(Int(duration * 1000))}}))"
+    webview.evaluateJavaScript(js, completionHandler: nil)
   }
 
   private static var focusAllowed = false

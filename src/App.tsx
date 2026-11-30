@@ -740,8 +740,19 @@ function Shell() {
       root.style.setProperty('--kb', `${Math.max(0, Math.round(covered))}px`);
       return phoneNow;
     };
+    // The iOS app says it outright, as the keyboard starts to move, and holds
+    // the page still itself: from then on its word is the one taken.
+    let native = false;
+    const onNative = (e: Event) => {
+      native = true;
+      window.clearTimeout(settle);
+      const { height, duration } = (e as CustomEvent<{ height: number; duration: number }>).detail;
+      root.style.setProperty('--kb-ms', `${duration}ms`);
+      root.style.setProperty('--kb', `${height}px`);
+    };
+    window.addEventListener('native-keyboard', onNative);
     const sync = () => {
-      if (!measure()) return;
+      if (native || !measure()) return;
       window.clearTimeout(settle);
       settle = window.setTimeout(() => {
         if (window.scrollY !== 0 || vv.offsetTop !== 0) window.scrollTo(0, 0);
@@ -754,6 +765,7 @@ function Shell() {
     return () => {
       vv.removeEventListener('resize', sync);
       vv.removeEventListener('scroll', sync);
+      window.removeEventListener('native-keyboard', onNative);
       window.clearTimeout(settle);
       root.style.removeProperty('--kb');
     };

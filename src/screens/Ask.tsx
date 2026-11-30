@@ -11,6 +11,7 @@ import {
   refreshChats, renameChat, saveChat, stop, takeReturned, toggleAutoMode, turns, useAutoMode, useChat,
 } from '../lib/chat';
 import { spring } from '../lib/motion';
+import { usePhone } from '../lib/media';
 import type { AiStatus } from '../lib/types';
 import { HeadBack } from '../components/GlassBack';
 
@@ -24,16 +25,6 @@ const isStatement = (path: string) =>
   STATEMENT_EXTENSIONS.includes(path.split('.').pop()?.toLowerCase() ?? '');
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
-/** Somewhere to start, for a book you haven't asked anything yet. */
-const STARTERS = [
-  'How much did I spend last month, and on what?',
-  'What are my biggest expenses so far this month?',
-  'How has my spending changed over the last six months?',
-  'What is my net worth, and where is it held?',
-  'Which merchants do I pay every month?',
-  'File everything from Swiggy and Zomato under Food delivery',
-];
-
 /**
  * Questions about the book, answered by Claude from the book itself. It
  * looks things up as it needs to — each lookup shows as a line that opens
@@ -43,6 +34,7 @@ const STARTERS = [
 export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
   const chat = useChat();
   const auto = useAutoMode();
+  const phone = usePhone();
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -130,6 +122,15 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
     input.current?.focus({ preventScroll: true });
   };
 
+  // On a phone the box is focused once the page has finished sliding in:
+  // the keyboard rising under a page still on its way across is two moves
+  // at once, and reads as a stutter.
+  useEffect(() => {
+    if (!phone) return;
+    const t = window.setTimeout(() => input.current?.focus({ preventScroll: true }), 380);
+    return () => window.clearTimeout(t);
+  }, []);
+
   // Transactions brought over from the ledger wait for the question about them.
   useEffect(() => {
     if (chat.selection) input.current?.focus({ preventScroll: true });
@@ -201,7 +202,6 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
     }
   };
 
-  const empty = history.length === 0 && !chat.asking;
 
   return (
     <div className="ask-layout">
@@ -361,25 +361,6 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
       )}
 
       <div className="ask-log">
-        {empty && (
-          <div className="ask-empty">
-            <div className="ask-empty-mark">
-              <Icon name="sparkles" size={22} />
-            </div>
-            <strong>Ask anything about your book</strong>
-            <p>
-              Spending, income, cards, debts, investments: Claude looks it up and shows its working.
-              Drop a statement here to import it, or an order export (Swiggy, Amazon) to fill in descriptions and notes.
-            </p>
-            <div className="ask-starters">
-              {STARTERS.map((s) => (
-                <button key={s} className="ask-starter" onClick={() => submit(s)} disabled={busy}>
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         {history.map((turn, i) => (
           <div key={i} className="ask-turn">
@@ -500,7 +481,7 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKey}
           disabled={waiting && !busy}
-          autoFocus
+          autoFocus={!phone}
         />
         {busy ? (
           <button className="ask-send is-stop" onClick={stop} aria-label="Stop" title="Stop">

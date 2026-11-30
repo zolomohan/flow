@@ -8709,50 +8709,6 @@ kbd {
 .ask-notice svg { color: var(--amber); flex-shrink: 0; }
 .ask-error { background: var(--red-soft); color: var(--red); }
 
-.ask-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 6px;
-  /* In the middle of the room the log has, above the composer. */
-  margin: auto;
-  padding-bottom: 4vh;
-  max-width: 560px;
-}
-.ask-empty strong { font-size: 18px; font-weight: 600; letter-spacing: var(--tight); }
-.ask-empty p { color: var(--ink-3); font-size: 13.5px; font-weight: 500; }
-.ask-empty-mark {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  margin-bottom: 6px;
-  border-radius: var(--r-lg);
-  background: var(--violet-soft);
-  color: var(--violet);
-}
-.ask-starters {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 14px;
-}
-.ask-starter {
-  padding: 8px 13px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-full);
-  background: var(--surface);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-.ask-starter:hover:not(:disabled) { border-color: var(--line-strong); color: var(--ink); }
-
 .ask-q { display: flex; justify-content: flex-end; }
 .ask-q-bubble {
   max-width: 78%;

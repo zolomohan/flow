@@ -442,7 +442,9 @@
     align-items: end;
     justify-items: stretch;
     padding: 0 0 var(--kb, 0px);
-    transition: padding-bottom 120ms var(--ease);
+    /* With the keyboard, for as long as it takes (`--kb-ms`, from the iOS
+       app) on the curve it moves on. */
+    transition: padding-bottom var(--kb-ms, 120ms) var(--kb-ease);
   }
   .scrim.is-stacked { padding: 0 0 var(--kb, 0px); }
   /* No blur behind a phone's sheet: the scrim fades in, and a full-screen
@@ -3939,6 +3941,7 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   .ask-layout {
     height: calc(100% - var(--kb, 0px));
     min-height: 0;
+    transition: height var(--kb-ms, 0ms) var(--kb-ease);
   }
   .ask-layout > .ask-screen {
     min-height: 0;
