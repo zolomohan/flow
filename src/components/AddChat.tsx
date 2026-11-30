@@ -89,8 +89,9 @@ export function AddChat({
   }, [span]);
 
   useEffect(() => {
-    // In from below, the way it goes out.
+    // In from below, the way it goes out, with the field ready to type in.
     animate(drop, 0, SETTLE);
+    input.current?.focus({ preventScroll: true });
     return () => chat.dispose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat]);

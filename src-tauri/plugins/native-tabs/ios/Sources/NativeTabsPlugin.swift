@@ -175,8 +175,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       "_elementDidFocus:userIsInteracting:blurPreviousNode:activityStateChanges:userObject:")
     guard let method = class_getInstanceMethod(content, selector) else { return }
     let original = method_getImplementation(method)
-    typealias Focus = @convention(c) (Any, Selector, UnsafeRawPointer, Bool, Bool, Bool, Any?) -> Void
-    let block: @convention(block) (Any, UnsafeRawPointer, Bool, Bool, Bool, Any?) -> Void = {
+    // `activityStateChanges` is an option set of flags, not a Bool: carried
+    // through whole, as a full register, so none of its bits are lost.
+    typealias Focus = @convention(c) (Any, Selector, UnsafeRawPointer, Bool, Bool, UInt64, Any?) -> Void
+    let block: @convention(block) (Any, UnsafeRawPointer, Bool, Bool, UInt64, Any?) -> Void = {
       me, info, _, blurPrevious, changes, userObject in
       let call = unsafeBitCast(original, to: Focus.self)
       call(me, selector, info, true, blurPrevious, changes, userObject)
