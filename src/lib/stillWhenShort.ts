@@ -5,8 +5,8 @@
  * (`::after` on `.main-scroll`, or the screen's own bottom padding inside a
  * stacked layer). That room is counted as content, so a page whose rows all
  * fit above the bar was still a few dozen pixels taller than its pane, and
- * scrolled by that much with nothing to show for it. Settings' list was the
- * one you noticed.
+ * scrolled by that much with nothing to show for it: Settings' list, whose
+ * screen fills the pane and then had the spacer added under it.
  *
  * This measures where the page's real content ends. When it ends above the
  * bar, the pane is marked `is-still` and does not scroll at all; as soon as
@@ -28,8 +28,15 @@ function settle(pane: HTMLElement) {
   // without one, the screen's own bottom padding, which then does that job.
   const reserve = after > 0 ? after : pad;
   // Where the last row ends, measured from the top of the pane's content.
+  // From the screen's children, not the screen: a phone screen is at least
+  // as tall as its pane, so its own box always reaches the bottom, and the
+  // spacer under it then always made the pane scroll by its height.
   const top = pane.getBoundingClientRect().top - pane.scrollTop;
-  const contentEnd = screen.getBoundingClientRect().bottom - top - pad;
+  let contentEnd = 0;
+  for (const child of Array.from(screen.children)) {
+    const box = child.getBoundingClientRect();
+    if (box.height > 0) contentEnd = Math.max(contentEnd, box.bottom - top);
+  }
   const still = contentEnd + reserve <= pane.clientHeight + 1;
   if (still && pane.scrollTop > 0) pane.scrollTop = 0;
   pane.classList.toggle('is-still', still);
