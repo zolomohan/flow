@@ -520,6 +520,12 @@ export function createChat(save: boolean) {
     });
   }
 
+  /** Puts words in the box, as a question that came back does: what was
+   *  typed in the share sheet, for you to send or change. */
+  function prefill(text: string) {
+    set({ returned: text });
+  }
+
   function takeReturned(): string | null {
     const q = state.returned;
     if (q !== null) set({ returned: null });
@@ -545,7 +551,7 @@ export function createChat(save: boolean) {
   const session = { onProgress, onRead, onAuto };
   sessions.add(session);
   return {
-    ask, attach, detach, decide, decideAll, stop, newChat, takeReturned, use,
+    ask, attach, detach, decide, decideAll, stop, newChat, takeReturned, prefill, use,
     openChat, renameChat, deleteChat, refreshChats, bringTransactions, dropSelection, saveChat, unsaveChat,
     /** Hands transactions to this chat without opening or resetting it. */
     select: (ids: string[], known: Transaction[]) => set({ selection: selectionOf(ids, known) }),
@@ -562,7 +568,7 @@ export type ChatSession = ReturnType<typeof createChat>;
 /** Ask's own conversation, kept across visits to the screen. */
 const main = createChat(true);
 export const {
-  ask, attach, detach, decide, decideAll, stop, newChat, takeReturned,
+  ask, attach, detach, decide, decideAll, stop, newChat, takeReturned, prefill,
   openChat, renameChat, deleteChat, refreshChats, bringTransactions, dropSelection, saveChat, unsaveChat,
 } = main;
 export const useChat = main.use;

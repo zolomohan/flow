@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  SharedItem,
   Backup, BackupStatus,
   Account,
   AiChatReply,
@@ -216,6 +217,15 @@ export const api = {
    *  (sure, with capture auto mode on) or left in the Inbox. */
   captureIngest: (text: string | null, image: CaptureImage | null, source?: string) =>
     call<CaptureIngested>('capture_ingest', { text, image, source: source ?? null }),
+  /** What the share extension has left, oldest first. Empty off the phone. */
+  sharedList: () => call<SharedItem[]>('shared_list'),
+  /** Claude reads one shared picture or PDF as a capture. */
+  sharedLogFile: (path: string, note: string | null) =>
+    call<CaptureIngested>('shared_log_file', { path, note }),
+  /** Keeps a share's files for a chat in Ask and clears the share. */
+  sharedClaim: (id: string) => call<string[]>('shared_claim', { id }),
+  /** Clears a share once it has been dealt with. */
+  sharedDone: (id: string) => call<void>('shared_done', { id }),
   /** Where the phone's half of the book stands. See docs/companion.md. */
   companionStatus: () => call<CompanionStatus>('companion_status'),
   /** Takes in the phone's changes now and publishes the book. Null when no

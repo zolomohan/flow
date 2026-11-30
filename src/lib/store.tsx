@@ -210,6 +210,9 @@ interface Store {
   /** Claude reads one capture; it is posted or left in the Inbox, and the
    *  outcome is said in a toast. */
   logCapture: (text: string | null, image: CaptureImage | null) => Promise<CaptureIngested>;
+  /** Claude reads a picture or PDF shared to Flow from another app, the
+   *  same way; the outcome is said in a toast. */
+  logSharedFile: (path: string, note: string | null) => Promise<CaptureIngested>;
   saveLabel: (input: LabelInput) => Promise<Label>;
   deleteLabel: (id: string) => Promise<void>;
   saveFolder: (input: FolderInput) => Promise<Folder>;
@@ -673,6 +676,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dismissCapture: (id) => mutate(() => api.dismissCapture(id), 'Capture dismissed'),
       logCapture: async (text, image) => {
         const done = await mutate(() => api.captureIngest(text, image));
+        toast(done.summary);
+        return done;
+      },
+      logSharedFile: async (path, note) => {
+        const done = await mutate(() => api.sharedLogFile(path, note));
         toast(done.summary);
         return done;
       },

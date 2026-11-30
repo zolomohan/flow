@@ -16,6 +16,7 @@ mod import;
 mod models;
 mod plans;
 mod prices;
+mod shared;
 mod tax;
 
 use std::sync::Mutex;
@@ -625,20 +626,75 @@ async fn capture_ingest(
     image: Option<capture_ai::Image>,
     source: Option<String>,
 ) -> R<capture::Ingested> {
+    ingest(&db, text, image, source).await
+}
+
+async fn ingest(
+    db: &State<'_, Db>,
+    text: Option<String>,
+    image: Option<capture_ai::Image>,
+    source: Option<String>,
+) -> R<capture::Ingested> {
     let text = text.map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
     if text.is_none() && image.is_none() {
         return Err("Nothing to log: type something or attach a picture.".into());
     }
     let source = source.unwrap_or_else(|| if image.is_some() { "image" } else { "typed" }.into());
     let placeholder = text.clone().unwrap_or_else(|| "A picture".into());
-    let (id, ctx) = with_db(&db, |c| {
+    let (id, ctx) = with_db(db, |c| {
         if companion::role(c)? == companion::Role::Companion {
             return Err("Log this on the device that holds the book.".into());
         }
         Ok((capture::save_unread(c, &placeholder, &source)?, capture_ai::context(c)?))
     })?;
     let reading = capture_ai::read(&ctx, text.as_deref(), image.as_ref()).await;
-    with_db(&db, |c| capture::file_reading(c, &id, reading))
+    with_db(db, |c| capture::file_reading(c, &id, reading))
+}
+
+/* ------------------------------------------------------- the share sheet */
+
+/// Everything the share extension has left and the app hasn't dealt with
+/// yet, oldest first. Empty off the phone, and until the App Group is signed.
+#[tauri::command]
+fn shared_list() -> Vec<shared::Share> {
+    shared::root().map(|r| shared::list(&r)).unwrap_or_default()
+}
+
+/// Reads one shared file (a picture or a PDF) as a capture, the way the
+/// Inbox's Attach does, with whatever was typed in the share sheet beside it.
+#[tauri::command]
+async fn shared_log_file(db: State<'_, Db>, path: String, note: Option<String>) -> R<capture::Ingested> {
+    use base64::Engine;
+    let root = shared::root().ok_or("There is nothing shared to read.")?;
+    let file = std::path::PathBuf::from(&path);
+    // Only ever a file the extension left.
+    if !file.starts_with(&root) {
+        return Err("That file wasn't shared to Flow.".into());
+    }
+    let media = shared::media_type(&file)
+        .ok_or_else(|| format!("{} isn't a picture or a PDF, so it can't be logged.", file.display()))?;
+    let bytes = std::fs::read(&file).map_err(|e| format!("The shared file could not be read: {e}"))?;
+    let image = capture_ai::Image {
+        media_type: media.into(),
+        data: base64::engine::general_purpose::STANDARD.encode(bytes),
+    };
+    ingest(&db, note, Some(image), Some("share".into())).await
+}
+
+/// Moves a share's files into the app's own folder, for a chat in Ask to
+/// read, and clears the share. Returns where they went.
+#[tauri::command]
+fn shared_claim(app: tauri::AppHandle, id: String) -> R<Vec<String>> {
+    let root = shared::root().ok_or("There is nothing shared to take in.")?;
+    let keep = app.path().app_data_dir().map_err(|e| e.to_string())?.join("shared");
+    shared::claim(&root, &id, &keep)
+}
+
+/// Clears a share once the app has dealt with it.
+#[tauri::command]
+fn shared_done(id: String) -> R<()> {
+    let root = shared::root().ok_or("There is nothing shared to clear.")?;
+    shared::remove(&root, &id)
 }
 
 /// Where the phone's half of the book stands: the folder, the last
@@ -1316,6 +1372,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            shared_list,
+            shared_log_file,
+            shared_claim,
+            shared_done,
             list_accounts,
             save_account,
             set_account_archived,

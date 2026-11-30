@@ -49,6 +49,7 @@ import { Labels } from './screens/Labels';
 import { Templates } from './screens/Templates';
 import { Settings } from './screens/Settings';
 import { StoreProvider, useStore } from './lib/store';
+import { useSharedInbox } from './lib/shared';
 import { PHONE, usePhone } from './lib/media';
 import { UnderContext, popStackPage, useOverlayUp, useStacked } from './lib/stack';
 import { PageBackContext } from './components/GlassBack';
@@ -315,6 +316,8 @@ function Shell() {
   const {
     route, stop, prev, marks, move, navigate: setRoute, back, swipedBack, forward, canBack, canForward,
   } = useHistory('overview');
+  // Receipts, screenshots and statements shared to Flow from other apps.
+  useSharedInbox(ready, () => setRoute('ask'));
   /* The tab under the pages pushed over it on the phone: the last one shown.
      Back from a page lands on it whenever the trail goes back to it. */
   const lastTabRef = useRef<Route>('overview');

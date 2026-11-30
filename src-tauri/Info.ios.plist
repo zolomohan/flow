@@ -42,6 +42,22 @@
 		<string>_flow-sync._tcp</string>
 	</array>
 
+	<!-- The share extension opens the app with flowapp://shared once it has
+	     dropped what was shared, so it is taken in straight away. Nothing
+	     reads the URL itself: coming to the front is what picks shares up
+	     (src/lib/shared.ts). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.mohanraj.midas</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>flowapp</string>
+			</array>
+		</dict>
+	</array>
+
 	<!-- The book is the point of the app; a phone backup that skipped it
 	     would restore an empty one. -->
 	<key>ITSAppUsesNonExemptEncryption</key>

@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
-<dict/>
+<dict>
+	<!-- The App Group the book and the share sheet's drops live in, shared
+	     by the app and its share extension. See src-tauri/src/shared.rs. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.mohanraj.midas</string>
+	</array>
+</dict>
 </plist>

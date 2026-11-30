@@ -55,6 +55,8 @@ targets:
         CFBundleVersion: "0.1.0"
     entitlements:
       path: midas_iOS/midas_iOS.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mohanraj.midas]
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full
@@ -70,6 +72,7 @@ targets:
         EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
       groups: [app]
     dependencies:
+      - target: FlowShare
       - framework: libapp.a
         embed: false
       - sdk: CoreGraphics.framework
@@ -86,3 +89,22 @@ targets:
         outputFiles:
           - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
           - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+  # Flow in the share sheet: drops what is shared into the App Group folder
+  # for the app to take in. See FlowShare/ShareViewController.swift.
+  FlowShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: FlowShare
+    entitlements:
+      path: FlowShare/FlowShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mohanraj.midas]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohanraj.midas.share
+        # Not generated: it holds the share sheet's activation rule.
+        INFOPLIST_FILE: FlowShare/Info.plist
+        ENABLE_BITCODE: false
+        ARCHS: [arm64]
+        APPLICATION_EXTENSION_API_ONLY: true

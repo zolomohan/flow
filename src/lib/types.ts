@@ -1345,6 +1345,18 @@ export interface CaptureIngested {
   summary: string;
 }
 
+/** One share left by the share extension. See src-tauri/src/shared.rs. */
+export interface SharedItem {
+  id: string;
+  at: string;
+  /** log: Claude logs it as a transaction. ask: attach it to a chat. */
+  intent: 'log' | 'ask';
+  note: string;
+  text: string;
+  /** Absolute paths in the App Group container. */
+  files: string[];
+}
+
 /* ------------------------------------------------------------ wifi sync */
 
 /** A device this one is paired with for Wi-Fi sync. */
