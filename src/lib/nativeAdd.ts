@@ -23,7 +23,9 @@ const CLASS = 'has-native-add';
 function findPlus(): HTMLElement | null {
   const all = Array.from(
     document.querySelectorAll<HTMLElement>('.app.is-tabless .screen-head .btn'),
-  ).filter((b) => b.querySelector(':scope > svg.lucide-plus') && b.offsetParent !== null);
+  ).filter((b) => b.querySelector(':scope > svg.lucide-plus') && b.getClientRects().length > 0);
+  // Not `offsetParent`: the + is `position: fixed`, and a fixed element has
+  // none, so every one of them looked hidden.
   for (const b of all.reverse()) {
     const r = b.getBoundingClientRect();
     if (r.width < 20 || r.bottom < 0 || r.top > innerHeight) continue;
