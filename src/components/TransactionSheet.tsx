@@ -1845,8 +1845,9 @@ export function TransactionSheet({
             )}
             {/* Templates are about a posting of your own. The importer's copy
                 of the sheet is editing a statement row, where filling the
-                form in from something else would throw the row away. */}
-            {!page && !onSubmit && (
+                form in from something else would throw the row away. And
+                only on a new one: editing is changing what was written. */}
+            {!page && !onSubmit && isNew && (
               <TemplateMenu
                 templates={templates}
                 canApply={isNew}
