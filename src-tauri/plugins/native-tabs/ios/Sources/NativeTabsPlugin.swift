@@ -40,6 +40,16 @@ struct ButtonArgs: Decodable {
   let size: Double
   /// False while the place it stands for is off screen.
   let visible: Bool?
+  /// Given, the button opens this as a native menu rather than reporting a
+  /// tap, and the choice comes back as the `button` event's `action`.
+  let menu: [MenuItemArg]?
+}
+
+struct MenuItemArg: Decodable {
+  let id: String
+  let title: String
+  let symbol: String?
+  let destructive: Bool?
 }
 
 struct ButtonIdArgs: Decodable {
@@ -526,6 +536,22 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       button.frame = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
       button.layer.cornerRadius = side / 2
       button.isHidden = self.covered || args.visible == false
+      if let items = args.menu, !items.isEmpty {
+        let id = args.id
+        button.menu = UIMenu(children: items.map { item in
+          UIAction(
+            title: item.title,
+            image: item.symbol.flatMap { UIImage(systemName: $0) },
+            attributes: item.destructive == true ? .destructive : []
+          ) { [weak self] _ in
+            self?.trigger("button", data: ["id": id, "action": item.id])
+          }
+        })
+        button.showsMenuAsPrimaryAction = true
+      } else {
+        button.menu = nil
+        button.showsMenuAsPrimaryAction = false
+      }
       // Under the tab bar's layer, so a sheet's own stepping-down covers both.
       if let container = self.container {
         host.insertSubview(button, belowSubview: container)
@@ -576,7 +602,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       button.configuration = config
     }
     button.tintColor = tint
-    button.accessibilityLabel = id == "back" ? "Back" : id
+    button.accessibilityLabel = id == "back" ? "Back" : id == "more" ? "More" : id
     button.addAction(UIAction { [weak self] _ in self?.trigger("button", data: ["id": id]) }, for: .touchUpInside)
     host.addSubview(button)
     buttons[id] = button

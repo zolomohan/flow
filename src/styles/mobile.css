@@ -2367,7 +2367,14 @@
      the hero, in its own colour. */
   .folder-screen > .detail-head .detail-id > :not(.glass-back),
   .folder-screen > .detail-head .head-actions { display: none; }
-  .folder-screen > .detail-head { min-height: 0; margin-bottom: -4px; }
+  /* Back on the left, the ⋯ (Edit, Delete) on the right, one row. */
+  .folder-screen > .detail-head {
+    min-height: 0;
+    margin-bottom: -4px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
 
   .fd-hero {
     position: relative;
@@ -2806,6 +2813,32 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     color: var(--ink);
   }
   .glass-back:active { transform: scale(0.92); }
+  /* A page's ⋯ (`GlassMenu`): the back button's circle, on the right. */
+  .glass-menu { position: relative; flex: none; }
+  .glass-menu .more-trigger {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-block: -4px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
+    color: var(--ink);
+    opacity: 1;
+  }
+  .glass-menu .more-trigger svg { width: 22px; height: 22px; }
+  .glass-menu .more-pop { right: 0; left: auto; }
+  .has-native-glass .glass-menu .more-trigger {
+    opacity: 0;
+    pointer-events: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
   :root:not([data-theme='light']) .glass-back {
     border-color: var(--glass-border);
     background: var(--glass-bg);

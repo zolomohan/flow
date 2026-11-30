@@ -9,7 +9,7 @@ import { RecordPicker } from '../components/RecordPicker';
 import { SwipeRow } from '../components/SwipeRow';
 import { TransactionRow } from '../components/TransactionRow';
 import { Donut, SplitBar } from '../components/charts';
-import { Button, Card, CardHead, Confirm, Empty } from '../components/ui';
+import { Button, Card, CardHead, Confirm, Empty, GlassMenu } from '../components/ui';
 import { useStore } from '../lib/store';
 import { usePhone } from '../lib/media';
 import {
@@ -184,6 +184,21 @@ export function FolderDetail({
             Add entries
           </Button>
         </div>
+        {/* On the phone: Edit and Delete behind a glass ⋯ across from the
+            back button, and Add entries as the floating glass + every page
+            without a tab bar has. */}
+        {phone && (
+          <>
+            <GlassMenu
+              label="Folder actions"
+              items={[
+                { icon: 'pencil', label: 'Edit', onClick: onEdit },
+                { icon: 'trash-2', label: 'Delete', danger: true, onClick: () => setConfirming(true) },
+              ]}
+            />
+            <Button icon="plus" aria-label="Add entries" onClick={() => setAdding(true)} />
+          </>
+        )}
       </header>
 
       {/* On the phone the folder opens on a hero of its own colour: what it
@@ -231,17 +246,6 @@ export function FolderDetail({
           ) : (
             <span className="fd-hero-sub">Nothing in it yet</span>
           )}
-          <div className="fd-hero-actions">
-            <button type="button" onClick={() => setAdding(true)}>
-              <Icon name="plus" size={16} /> Add entries
-            </button>
-            <button type="button" onClick={onEdit}>
-              <Icon name="pencil" size={15} /> Edit
-            </button>
-            <button type="button" className="is-icon" aria-label="Delete folder" onClick={() => setConfirming(true)}>
-              <Icon name="trash-2" size={15} />
-            </button>
-          </div>
         </section>
       )}
 

@@ -14,7 +14,7 @@ import {
   spring, springSoft,
 } from '../lib/motion';
 import { usePhone } from '../lib/media';
-import { holdNativeTabs } from '../lib/nativeTabs';
+import { GLASS_PICK, holdNativeTabs } from '../lib/nativeTabs';
 
 /* ------------------------------------------------------------------ Button */
 
@@ -1001,6 +1001,30 @@ export interface MenuItem {
   label: string;
   hint?: string;
   onClick: () => void;
+}
+
+/** A page's ⋯ at the top right, as a glass circle: on iOS UIKit draws it
+ *  and opens a native menu from it (lib/nativeGlass), which answers here. */
+const SF_SYMBOL: Record<string, string> = { pencil: 'pencil', 'trash-2': 'trash' };
+export function GlassMenu({ items, label = 'More' }: { items: (MenuItem & { danger?: boolean })[]; label?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const latest = useRef(items);
+  latest.current = items;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const pick = (e: Event) => latest.current[Number((e as CustomEvent<string>).detail)]?.onClick();
+    el.addEventListener(GLASS_PICK, pick);
+    return () => el.removeEventListener(GLASS_PICK, pick);
+  }, []);
+  const menu = JSON.stringify(items.map((it, i) => ({
+    id: String(i), title: it.label, symbol: SF_SYMBOL[it.icon], destructive: !!it.danger,
+  })));
+  return (
+    <div ref={ref} className="glass-menu" data-glass-menu={menu}>
+      <MoreMenu items={items} label={label} />
+    </div>
+  );
 }
 
 /**

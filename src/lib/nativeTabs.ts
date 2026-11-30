@@ -27,7 +27,7 @@ export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id));
 
 /** Every glass button or group the page has ever put up, so a reload or a
  *  route change can take down whichever outlived it. */
-const KNOWN_GLASS = ['back', 'add', 'ledger-select', 'ledger-find'];
+const KNOWN_GLASS = ['back', 'add', 'more', 'ledger-select', 'ledger-find'];
 
 const onIOS = isDesktop && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
@@ -124,8 +124,13 @@ export function holdNativeTabs(open: boolean, opts?: { barOnly?: boolean }) {
 
 /** A glass button UIKit draws over the page at a frame the page measured
  *  (see `GlassBack`). Moving it is the same call. */
+/** One choice on a glass button's menu, drawn by UIKit as a native menu. */
+export interface GlassMenuItem { id: string; title: string; symbol?: string; destructive?: boolean }
+
 export function placeGlassButton(b: {
   id: string; symbol: string; x: number; y: number; size: number; visible: boolean;
+  /** Given, the button opens this menu instead of reporting a tap. */
+  menu?: GlassMenuItem[];
 }) {
   if (!onIOS || !allowed.has(b.id)) return;
   invoke(`plugin:${PLUGIN}|place_button`, b).catch(() => {});
@@ -158,9 +163,12 @@ export function allowGlassButtons(ids: string[]) {
   if (next.size && typeof window !== 'undefined') window.dispatchEvent(new Event(GLASS_RESTORE));
 }
 
-export function onGlassButton(handler: (id: string) => void) {
-  return addPluginListener<{ id: string }>(PLUGIN, 'button', (e) => handler(e.id));
+export function onGlassButton(handler: (id: string, action?: string) => void) {
+  return addPluginListener<{ id: string; action?: string }>(PLUGIN, 'button', (e) => handler(e.id, e.action));
 }
+
+/** Sent to a page's `GlassMenu` when its native menu's choice is made. */
+export const GLASS_PICK = 'native-glass-pick';
 
 /** The glass buttons are put back where they belong when whatever covered
  *  the screen goes; this is how a button hears that it should re-measure. */
