@@ -3761,6 +3761,21 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
    and its transactions. */
 @media (max-width: 760px) {
   .hd-phone { gap: 12px; }
+  /* Room between the head and the value card. */
+  .hd-phone > .portfolio-wealth { margin-top: 14px; }
+  /* The window on the value card, at its top right: glass on the colour. */
+  .portfolio-wealth .hero-top { flex-wrap: nowrap; }
+  .portfolio-wealth .hero-top > div:first-child { min-width: 0; }
+  .hero-aside { flex: none; margin: -2px -4px 0 0; }
+  html:not(#_) .hero-aside .pf-range-pick {
+    height: 32px;
+    padding: 0 10px 0 12px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow: none;
+    color: #fff;
+  }
+  html:not(#_) .hero-aside .pf-range-pick svg { color: rgba(255, 255, 255, 0.85); }
   .hd-phone .detail-head .detail-id { padding-right: 132px; }
   .hd-phone .detail-head .detail-id h1 { font-size: 26px; }
   html:not(#_) .hd-phone .hero-label {

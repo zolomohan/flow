@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { useStackPage } from '../lib/stack';
 import { BigMoney } from '../components/Money';
 import { PriceHistory } from '../components/PriceHistory';
-import { Button, Card, CardHead, Empty } from '../components/ui';
+import { Button, Card, CardHead, Empty, GlassMenu } from '../components/ui';
 import { api } from '../lib/api';
 import {
   dayLabel, money, percent, perUnit, quantity, shortDayLabel, unitPrice,
@@ -323,8 +323,13 @@ export function HoldingDetail({
                 on the value card instead. Kept for screen readers. */}
             <h1 className="sr-only">{shortTitle}</h1>
           </div>
+          {/* The ⋯ across from the back button, as on a folder; buying and
+              selling is the floating +. */}
           <div className="head-actions">
-            {!soldOut && <RangePick value={range} onChange={setRange} />}
+            <GlassMenu
+              label="Holding actions"
+              items={[{ icon: 'pencil', label: 'Edit holding', onClick: onEdit }]}
+            />
             {!isGold && (
               <Button tone="primary" icon="plus" onClick={onAddLot}>
                 {deposit ? 'Add payment' : 'Buy or sell'}
@@ -339,6 +344,8 @@ export function HoldingDetail({
             value={soldOut ? holding.realised : holding.marketValue}
             line={line}
             tint={tint}
+            /* The window belongs to the line it draws, so it sits on it. */
+            aside={!soldOut && <RangePick value={range} onChange={setRange} />}
           />
         )}
 
@@ -424,11 +431,6 @@ export function HoldingDetail({
           </Card>
         )}
 
-        {/* Changing the holding itself is the page's last thing, not its
-            first: the head is for reading it. */}
-        <Button className="hd-edit" icon="pencil" onClick={onEdit}>
-          Edit holding
-        </Button>
       </div>
     );
   }

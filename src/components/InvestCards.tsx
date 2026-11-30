@@ -45,13 +45,15 @@ export function RangePick({
 
 /** The Dashboard's navy card for a value: its label, the figure, its line. */
 export function ValueHero({
-  label = 'Total value', value, line, tint,
+  label = 'Total value', value, line, tint, aside,
 }: {
   label?: string;
   value: Paise;
   line: ValuePoint[] | null;
   /** A sleeve's own colour, which the card takes in place of the navy. */
   tint?: string;
+  /** Something at the card's top right: the window its line is drawn over. */
+  aside?: React.ReactNode;
 }) {
   const moved = line && line.length > 1 ? line[line.length - 1].value - line[0].value : null;
   return (
@@ -69,6 +71,7 @@ export function ValueHero({
             <BigMoney value={value} className="hero-amount" />
           </div>
         </div>
+        {aside && <div className="hero-aside">{aside}</div>}
       </div>
       <div className="hero-chart">
         <Sparkline
