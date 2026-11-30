@@ -10,6 +10,8 @@ import { dropHoverOnTouch } from './lib/noHover';
 import { applyDisplay, loadDisplay } from './lib/display';
 
 dropHoverOnTouch();
+// TEMPORARY: see lib/scrollProbe.
+import('./lib/scrollProbe').then((m) => m.startScrollProbe());
 // Before the first paint, so the app opens in its own colours.
 applyDisplay(loadDisplay());
 
