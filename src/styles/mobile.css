@@ -2374,13 +2374,9 @@
     border-radius: 24px;
     color: #fff;
     overflow: hidden;
-    background:
-      radial-gradient(120% 120% at 90% -10%, rgba(255, 255, 255, 0.18) 0%, transparent 55%),
-      radial-gradient(100% 120% at 0% 110%, rgba(0, 0, 0, 0.3) 0%, transparent 60%),
-      linear-gradient(155deg,
-        color-mix(in srgb, var(--hero-tint) 82%, #000) 0%,
-        color-mix(in srgb, var(--hero-tint) 55%, #000) 100%);
-    box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--hero-tint) 70%, #000);
+    /* Flat colour: no sheen across the top and no coloured shadow under
+       it, which together read as a glow. */
+    background: color-mix(in srgb, var(--hero-tint) 72%, #000);
   }
   .fd-hero-id { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
   .fd-hero-glyph {
