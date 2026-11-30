@@ -157,12 +157,6 @@ export function Debts({
               : 'Money you have lent out, and money you owe.'}
           </p>
         </div>
-        {/* On the phone the switch sits up here, level with the title. */}
-        {phone && debts.length > 0 && (
-          <div className="head-actions">
-            <Segmented options={tabs} value={tab} onChange={setTab} name="debt-tab-m" size="sm" />
-          </div>
-        )}
         {/* On the phone, one + like every other page, for the side the
             switch is on: the sheet then asks nothing about which way. */}
         {phone ? (
@@ -178,6 +172,13 @@ export function Debts({
           </div>
         )}
       </header>
+      {/* On the phone the switch sits just under the pinned head, at its
+          right: in the head, the glass bar would blur it. */}
+      {phone && debts.length > 0 && (
+        <div className="head-below">
+          <Segmented options={tabs} value={tab} onChange={setTab} name="debt-tab-m" size="sm" />
+        </div>
+      )}
 
       {debts.length === 0 ? (
         <Empty

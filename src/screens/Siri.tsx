@@ -8,6 +8,7 @@ import { itemVariants, listVariants, spring } from '../lib/motion';
 import { dayKey, dayLabel, money, paiseToRupeeString, rupeesToPaise, timeLabel } from '../lib/format';
 import type { Capture, TransactionInput, TxKind } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
+import { PHONE, useMediaQuery } from '../lib/media';
 
 const KINDS: { value: TxKind; label: string; icon: string; accent: string }[] = [
   { value: 'expense', label: 'Spent', icon: 'arrow-up-right', accent: '#F2724F' },
@@ -42,6 +43,7 @@ export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) =
   const { captures, captureHistory, lastCaptureSync, syncCaptures, settings, saveSetting } = useStore();
   const auto = settings[CAPTURE_AUTO] !== '0';
   const [checking, setChecking] = useState(false);
+  const phone = useMediaQuery(PHONE);
 
   const check = async () => {
     setChecking(true);
@@ -52,6 +54,17 @@ export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) =
     }
   };
 
+  const tools = (
+    <>
+      <span className="inbox-auto" title="When Claude is sure, log it without asking">
+        <Switch on={auto} onChange={(on) => saveSetting(CAPTURE_AUTO, on ? '1' : '0')} label="Auto-log" size="md" />
+      </span>
+      <Button tone="secondary" icon="refresh-cw" onClick={check} disabled={checking}>
+        {checking ? 'Checking…' : 'Check again'}
+      </Button>
+    </>
+  );
+
   return (
     <div className="screen has-fold">
       <header className="screen-head">
@@ -59,15 +72,11 @@ export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) =
           <PageTitle>Inbox</PageTitle>
           <p>What Siri, Shortcuts and the share sheet sent in. Fill in what Claude could not.</p>
         </div>
-        <div className="head-actions">
-          <span className="inbox-auto" title="When Claude is sure, log it without asking">
-            <Switch on={auto} onChange={(on) => saveSetting(CAPTURE_AUTO, on ? '1' : '0')} label="Auto-log" size="md" />
-          </span>
-          <Button tone="secondary" icon="refresh-cw" onClick={check} disabled={checking}>
-            {checking ? 'Checking…' : 'Check again'}
-          </Button>
-        </div>
+        {!phone && <div className="head-actions">{tools}</div>}
       </header>
+      {/* On the phone, just under the pinned head rather than in it, where
+          the glass bar would blur them. */}
+      {phone && <div className="head-below">{tools}</div>}
 
       {captures.length === 0 ? (
         <Empty

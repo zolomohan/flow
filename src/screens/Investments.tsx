@@ -262,6 +262,16 @@ export function Investments({
     />
   );
 
+  const refresh = (
+    <Button
+      icon="refresh-cw"
+      onClick={() => refreshPrices()}
+      disabled={pricesRefreshing || !holdings.length}
+    >
+      {pricesRefreshing ? 'Fetching…' : 'Refresh prices'}
+    </Button>
+  );
+
   return (
     <>
     <div className="screen">
@@ -277,19 +287,20 @@ export function Investments({
           </p>
         </div>
         <div className="head-actions">
-          {phone && holdings.length > 0 && <RangePick value={range} onChange={setRange} />}
-          <Button
-            icon="refresh-cw"
-            onClick={() => refreshPrices()}
-            disabled={pricesRefreshing || !holdings.length}
-          >
-            {pricesRefreshing ? 'Fetching…' : 'Refresh prices'}
-          </Button>
+          {!phone && refresh}
           <Button tone="primary" icon="plus" onClick={() => onNewHolding(newKind)}>
             {tab === 'gold' ? 'Add gold' : tab === 'deposit' ? 'Add a deposit' : 'Add a fund'}
           </Button>
         </div>
       </header>
+      {/* On the phone the window and the refresh sit just under the pinned
+          head rather than in it, where the glass bar would blur them. */}
+      {phone && holdings.length > 0 && (
+        <div className="head-below">
+          <RangePick value={range} onChange={setRange} />
+          {refresh}
+        </div>
+      )}
 
       {holdings.length === 0 ? (
         sleeveEmpty

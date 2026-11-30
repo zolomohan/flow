@@ -43,6 +43,8 @@ if (onIOS) invoke(`plugin:${PLUGIN}|set_hidden`, { hidden: true }).catch(() => {
 if (onIOS) {
   for (const id of KNOWN_GLASS) invoke(`plugin:${PLUGIN}|remove_button`, { id }).catch(() => {});
 }
+/* And the glass bar behind the head, with the title drawn on it. */
+if (onIOS) invoke(`plugin:${PLUGIN}|set_bar`, { shown: false, animated: false, title: '' }).catch(() => {});
 
 let shown: Promise<number | null> | null = null;
 let active = false;
@@ -138,6 +140,25 @@ export function placeGlassButton(b: {
 }) {
   if (!onIOS || !allowed.has(b.id)) return;
   invoke(`plugin:${PLUGIN}|place_button`, b).catch(() => {});
+}
+
+/** The glass bar behind a page's pinned head (`glassBar.ts`). `bottom` is
+ *  its lower edge; `title` the head as a PNG in base64, at its frame and
+ *  `scale`, or empty to take the last one down. Resolves once UIKit has it. */
+export interface GlassBarArgs {
+  shown: boolean;
+  bottom?: number;
+  title?: string;
+  titleX?: number;
+  titleY?: number;
+  titleWidth?: number;
+  titleHeight?: number;
+  scale?: number;
+  animated?: boolean;
+}
+export function setGlassBar(args: GlassBarArgs): Promise<void> {
+  if (!onIOS) return Promise.resolve();
+  return invoke<void>(`plugin:${PLUGIN}|set_bar`, { ...args }).catch(() => {});
 }
 
 /** A light haptic tap, where UIKit is there to give one. */

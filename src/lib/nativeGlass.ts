@@ -31,7 +31,7 @@ const COVERS = '.stack-overlay, .stack-card, .sheet, .sheet-backdrop, .modal, .n
 
 interface Spot { el: HTMLElement; x: number; y: number; size: number }
 
-const paneOf = (el: Element) => el.closest<HTMLElement>('.main-scroll, .stack-overlay-inner');
+export const paneOf = (el: Element) => el.closest<HTMLElement>('.main-scroll, .stack-overlay-inner');
 
 /** How far the page has scrolled `el` from where it sits at the top: nothing
  *  for a button in a page's head, which is pinned and already where it sits
@@ -44,7 +44,7 @@ const scrolledBy = (el: Element) =>
 /** Whether a finger at (x, y) would land on `el`'s page rather than on
  *  something laid over it. A tab that isn't the one on show is still laid
  *  out under it, unpainted, so its buttons are never anyone's. */
-function uncovered(el: HTMLElement, x: number, y: number) {
+export function uncovered(el: HTMLElement, x: number, y: number) {
   if (el.closest('.tab-pane:not(.is-active)')) return false;
   const hit = document.elementFromPoint(x, y);
   if (!hit) return true;

@@ -56,6 +56,7 @@ import { screenVariants } from './lib/motion';
 import { useStillWhenShort } from './lib/stillWhenShort';
 import { useNativeGlass } from './lib/nativeGlass';
 import { usePinnedHeads } from './lib/pinnedHead';
+import { useGlassBar } from './lib/glassBar';
 import type {
   Account,
   Debt,
@@ -458,6 +459,7 @@ function Shell() {
      Liquid Glass laid over the page's (lib/nativeGlass). After the effect
      above, so they are allowed again on every route. */
   useNativeGlass(nativeTabsH !== null, `${route}:${stacked}`);
+  useGlassBar(nativeTabsH !== null, `${route}:${stacked}`);
   // Every page's head is pinned on the phone; the bands under it need its height.
   usePinnedHeads(phone);
   // UIKit's bar steps down on a drawer page the same way it does for a sheet.

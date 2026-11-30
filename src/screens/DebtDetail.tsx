@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { GlassBack } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
 import { useStackPage } from '../lib/stack';
+import { PHONE, useMediaQuery } from '../lib/media';
 import { BigMoney } from '../components/Money';
 import { Button, Card, CardHead, Confirm } from '../components/ui';
 import { api } from '../lib/api';
@@ -43,6 +44,7 @@ export function DebtDetail({
   onOpenTransaction: (tx: Transaction) => void;
 }) {
   useStackPage(true, onBack);
+  const phone = useMediaQuery(PHONE);
   const topRef = useOpensAtTop<HTMLDivElement>(debt.id);
   const { revision, deleteDebt, saveDebt } = useStore();
   const [entries, setEntries] = useState<Transaction[] | null>(null);
@@ -166,6 +168,23 @@ export function DebtDetail({
     });
   };
 
+  const actions = (
+    <>
+      <Button tone="ghost" icon="trash-2" onClick={() => setConfirming(true)}>
+        Delete
+      </Button>
+      <Button icon="pencil" onClick={onEdit}>Edit</Button>
+      {canForgive && (
+        <Button icon="heart-handshake" onClick={() => setForgiving(true)}>
+          {lent ? 'Forgive' : 'Write off'}
+        </Button>
+      )}
+      {!debt.settled && (
+        <Button icon={addIcon} onClick={onAddMore}>{addMore}</Button>
+      )}
+    </>
+  );
+
   return (
     <div ref={topRef} className="screen" style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}>
       <Confirm
@@ -210,18 +229,7 @@ export function DebtDetail({
           </div>
         </div>
         <div className="head-actions">
-          <Button tone="ghost" icon="trash-2" onClick={() => setConfirming(true)}>
-            Delete
-          </Button>
-          <Button icon="pencil" onClick={onEdit}>Edit</Button>
-          {canForgive && (
-            <Button icon="heart-handshake" onClick={() => setForgiving(true)}>
-              {lent ? 'Forgive' : 'Write off'}
-            </Button>
-          )}
-          {!debt.settled && (
-            <Button icon={addIcon} onClick={onAddMore}>{addMore}</Button>
-          )}
+          {!phone && actions}
           {!debt.settled && (
             <Button tone="primary" icon="plus" onClick={onRecordPayment}>
               Repayment
@@ -229,6 +237,9 @@ export function DebtDetail({
           )}
         </div>
       </header>
+      {/* On the phone the + floats, as on every pushed page; the rest sit
+          just under the pinned head, where the glass bar can't blur them. */}
+      {phone && <div className="head-below">{actions}</div>}
 
       <Card className="detail-summary">
         <div className="detail-top">

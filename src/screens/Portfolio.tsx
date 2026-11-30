@@ -112,12 +112,15 @@ export function Portfolio({
   if (phone) {
     return (
       <div className="screen portfolio is-phone-portfolio">
-        {/* Headed as Cards is: the title, and the window as a dropdown at its
-            right — a native picker under a pill like the month bar. */}
+        {/* Headed as Cards is: the title, and the window as a dropdown just
+            under it at the right — a native picker under a pill like the
+            month bar, out of the pinned head the glass bar goes behind. */}
         <header className="screen-head cards-head">
           <h1>Assets</h1>
-          <RangePick value={range} onChange={setRange} />
         </header>
+        <div className="head-below">
+          <RangePick value={range} onChange={setRange} />
+        </div>
 
         {open.length > 0 && (
           <ValueHero value={worth} line={line} />

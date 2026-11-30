@@ -494,6 +494,55 @@ export function CardPage({
     ? Math.round(settled.reduce((sum, c) => sum + c.spend, 0) / settled.length)
     : 0;
 
+  const rangeBar = (
+    <div className="head-actions card-range-bar">
+      {/* The window the whole page is read over: the bill and the figures,
+          what it bought, where it went, and the ledger under them. All
+          time has no ends to step between, so it says so instead. */}
+      <div className="month-nav card-range-nav">
+        <IconButton
+          icon="chevron-left"
+          label={range === 'cycle' ? 'Earlier statement' : 'Earlier period'}
+          size={28}
+          disabled={!canBack}
+          onClick={() => step(-1)}
+        />
+        <span className="month-label is-static">
+          <span>{range === 'all' ? 'All time' : rangeWords}</span>
+          {/* On the phone the switch of windows is gone from under the
+              bar; the date opens the same choices as a native picker. */}
+          <span className="card-range-caret phone-only" aria-hidden>
+            <Icon name="chevron-down" size={14} />
+          </span>
+          <select
+            className="card-range-select phone-only"
+            aria-label="Window"
+            value={range}
+            onChange={(e) => setRange(e.target.value as typeof range)}
+          >
+            {rangeOptions.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </span>
+        <IconButton
+          icon="chevron-right"
+          label={range === 'cycle' ? 'Later statement' : 'Later period'}
+          size={28}
+          disabled={!canForward}
+          onClick={() => step(1)}
+        />
+      </div>
+      <Segmented
+        name="card-range"
+        size="sm"
+        options={rangeOptions}
+        value={range}
+        onChange={setRange}
+      />
+    </div>
+  );
+
   return (
     <div ref={topRef} className="screen cards-screen">
       <header className="screen-head detail-head">
@@ -503,53 +552,11 @@ export function CardPage({
               a line of the same under the title said it twice. */}
           <h1>{card.name}</h1>
         </div>
-        <div className="head-actions card-range-bar">
-          {/* The window the whole page is read over: the bill and the figures,
-              what it bought, where it went, and the ledger under them. All
-              time has no ends to step between, so it says so instead. */}
-          <div className="month-nav card-range-nav">
-            <IconButton
-              icon="chevron-left"
-              label={range === 'cycle' ? 'Earlier statement' : 'Earlier period'}
-              size={28}
-              disabled={!canBack}
-              onClick={() => step(-1)}
-            />
-            <span className="month-label is-static">
-              <span>{range === 'all' ? 'All time' : rangeWords}</span>
-              {/* On the phone the switch of windows is gone from under the
-                  bar; the date opens the same choices as a native picker. */}
-              <span className="card-range-caret phone-only" aria-hidden>
-                <Icon name="chevron-down" size={14} />
-              </span>
-              <select
-                className="card-range-select phone-only"
-                aria-label="Window"
-                value={range}
-                onChange={(e) => setRange(e.target.value as typeof range)}
-              >
-                {rangeOptions.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-            </span>
-            <IconButton
-              icon="chevron-right"
-              label={range === 'cycle' ? 'Later statement' : 'Later period'}
-              size={28}
-              disabled={!canForward}
-              onClick={() => step(1)}
-            />
-          </div>
-          <Segmented
-            name="card-range"
-            size="sm"
-            options={rangeOptions}
-            value={range}
-            onChange={setRange}
-          />
-        </div>
+        {!phone && rangeBar}
       </header>
+      {/* On the phone the window sits just under the pinned head, at its
+          right: in the head, the glass bar would blur it. */}
+      {phone && <div className="head-below">{rangeBar}</div>}
 
       {card.statementDay <= 0 && (
         <div className="cards-alert" role="status">

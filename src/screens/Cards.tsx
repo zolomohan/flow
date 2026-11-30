@@ -168,11 +168,14 @@ export function Cards({
     return (
       <>
       <div className="screen cards-screen is-phone-cards">
-        {/* Headed as the Dashboard is: the title, the window at its right. */}
+        {/* Headed as the Dashboard is: the title, the window just under it
+            at the right, out of the pinned head the glass bar goes behind. */}
         <header className="screen-head cards-head">
           <h1>Cards</h1>
-          <MonthNav month={month} onChange={setMonth} span={span} onSpanChange={setSpan} />
         </header>
+        <div className="head-below">
+          <MonthNav month={month} onChange={setMonth} span={span} onSpanChange={setSpan} />
+        </div>
 
         {data && (
           <>

@@ -226,14 +226,16 @@ export function Overview({
     <div className="screen ov-screen">
       <header className="screen-head ov-head">
         <h1>Dashboard</h1>
-        {phone ? (
-          <div className="head-actions">
-            <Segmented options={VIEWS} value={view} onChange={setView} name="ov-view" size="sm" />
-          </div>
-        ) : (
-          <MonthNav month={month} onChange={setMonth} span={span} onSpanChange={setSpan} />
-        )}
+        {!phone && <MonthNav month={month} onChange={setMonth} span={span} onSpanChange={setSpan} />}
       </header>
+      {/* On the phone the head is pinned under the glass bar, which would
+          blur a switch of the page's: it sits just under the head instead,
+          and scrolls with the page. */}
+      {phone && (
+        <div className="head-below">
+          <Segmented options={VIEWS} value={view} onChange={setView} name="ov-view" size="sm" />
+        </div>
+      )}
 
       {/* ================================================== wealth centre */}
       {showWealth && (

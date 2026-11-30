@@ -7,6 +7,7 @@ const COMMANDS: &[&str] = &[
     "set_ground",
     "place_button",
     "remove_button",
+    "set_bar",
     "haptic",
     "register_listener",
     "remove_listener",

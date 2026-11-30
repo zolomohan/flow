@@ -11,6 +11,7 @@ permissions = [
   "allow-set-ground",
   "allow-place-button",
   "allow-remove-button",
+  "allow-set-bar",
   "allow-haptic",
   "allow-register-listener",
   "allow-remove-listener",

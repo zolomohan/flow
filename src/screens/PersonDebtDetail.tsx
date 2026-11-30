@@ -2,6 +2,7 @@ import { useOpensAtTop } from '../lib/detailScroll';
 import { motion } from 'motion/react';
 import { GlassBack } from '../components/GlassBack';
 import { useStackPage } from '../lib/stack';
+import { PHONE, useMediaQuery } from '../lib/media';
 import { BigMoney } from '../components/Money';
 import { Button, Card, CardHead } from '../components/ui';
 import { personRepayments, type DebtPerson } from '../lib/debts';
@@ -32,6 +33,7 @@ export function PersonDebtDetail({
   onAddMore: () => void;
 }) {
   useStackPage(true, onBack);
+  const phone = useMediaQuery(PHONE);
   const topRef = useOpensAtTop<HTMLDivElement>(person.counterparty);
   const lent = person.direction === 'lent';
   const open = person.debts.filter((d) => !d.settled);
@@ -79,6 +81,8 @@ export function PersonDebtDetail({
     </ul>
   );
 
+  const addButton = <Button icon={addIcon} onClick={onAddMore}>{addMore}</Button>;
+
   return (
     <div ref={topRef} className="screen" style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}>
       <header className="screen-head detail-head">
@@ -96,13 +100,16 @@ export function PersonDebtDetail({
         </div>
         {live && (
           <div className="head-actions">
-            <Button icon={addIcon} onClick={onAddMore}>{addMore}</Button>
+            {!phone && addButton}
             <Button tone="primary" icon="plus" onClick={onRecordPayment}>
               Repayment
             </Button>
           </div>
         )}
       </header>
+      {/* On the phone the + floats, as on every pushed page; lending more
+          sits just under the pinned head, where the glass bar can't blur it. */}
+      {phone && live && <div className="head-below">{addButton}</div>}
 
       <Card className="detail-summary">
         <div className="detail-top">

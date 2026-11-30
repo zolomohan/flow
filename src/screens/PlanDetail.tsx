@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { GlassBack } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
 import { useStackPage } from '../lib/stack';
+import { PHONE, useMediaQuery } from '../lib/media';
 import { MerchantLogo } from '../components/MerchantLogo';
 import { BigMoney } from '../components/Money';
 import { Button, Card, CardHead, Empty, MoreMenu } from '../components/ui';
@@ -61,6 +62,7 @@ export function PlanDetail({
   onOpenTransaction: (transactionId: string) => void;
 }) {
   useStackPage(true, onBack);
+  const phone = useMediaQuery(PHONE);
   const topRef = useOpensAtTop<HTMLDivElement>(plan.id);
   const { revision, skipPlan, setPlanArchived, unlinkPlanPosting } = useStore();
   const [timeline, setTimeline] = useState<PlanOccurrence[] | null>(null);
@@ -116,6 +118,33 @@ export function PlanDetail({
   const late = (plan.daysUntil ?? 0) < 0 && plan.status !== 'ended';
   const tint = plan.categoryColor ?? (plan.kind === 'income' ? 'var(--green)' : 'var(--ink-3)');
 
+  const actions = (
+    <>
+      <Button icon="link" onClick={onLink}>Link payments</Button>
+      <Button icon="pencil" onClick={onEdit}>Edit</Button>
+      {plan.status !== 'ended' && !plan.archived && (
+        <Button tone="primary" icon="check" onClick={onPay}>
+          Mark paid
+        </Button>
+      )}
+      <MoreMenu
+        items={[
+          {
+            icon: 'corner-up-left',
+            label: 'Skip this one',
+            hint: 'nothing owed',
+            onClick: () => skipPlan(plan.id),
+          },
+          {
+            icon: plan.archived ? 'undo-2' : 'circle-dashed',
+            label: plan.archived ? 'Bring back' : 'Put away',
+            onClick: () => setPlanArchived(plan.id, !plan.archived),
+          },
+        ]}
+      />
+    </>
+  );
+
   return (
     <div ref={topRef} className="screen">
       <header className="screen-head detail-head">
@@ -138,31 +167,11 @@ export function PlanDetail({
             </p>
           </div>
         </div>
-        <div className="head-actions">
-          <Button icon="link" onClick={onLink}>Link payments</Button>
-          <Button icon="pencil" onClick={onEdit}>Edit</Button>
-          {plan.status !== 'ended' && !plan.archived && (
-            <Button tone="primary" icon="check" onClick={onPay}>
-              Mark paid
-            </Button>
-          )}
-          <MoreMenu
-            items={[
-              {
-                icon: 'corner-up-left',
-                label: 'Skip this one',
-                hint: 'nothing owed',
-                onClick: () => skipPlan(plan.id),
-              },
-              {
-                icon: plan.archived ? 'undo-2' : 'circle-dashed',
-                label: plan.archived ? 'Bring back' : 'Put away',
-                onClick: () => setPlanArchived(plan.id, !plan.archived),
-              },
-            ]}
-          />
-        </div>
+        {!phone && <div className="head-actions">{actions}</div>}
       </header>
+      {/* On the phone, just under the pinned head rather than in it, where
+          the glass bar would blur them. */}
+      {phone && <div className="head-below">{actions}</div>}
 
       <Card className="detail-summary">
         <div className="detail-top">

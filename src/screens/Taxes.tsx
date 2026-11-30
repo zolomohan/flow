@@ -13,6 +13,7 @@ import {
 } from '../lib/tax';
 import type { Category, TaxHead, TaxSlice, TaxYear, Transaction } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
+import { PHONE, useMediaQuery } from '../lib/media';
 
 const FY_MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
 
@@ -215,6 +216,7 @@ export function Taxes({ onOpenTransaction }: { onOpenTransaction: (tx: Transacti
   const [open, setOpen] = useState<string | null>(null);
   const [tagging, setTagging] = useState(false);
   const [lens, setLens] = useState(false);
+  const phone = useMediaQuery(PHONE);
 
   useEffect(() => {
     api
@@ -291,6 +293,27 @@ export function Taxes({ onOpenTransaction }: { onOpenTransaction: (tx: Transacti
     if (years.includes(next) || next === fy) setFy(next);
   };
 
+  const yearNav = (
+    <div className="tax-nav">
+      <IconButton
+        icon="chevron-left"
+        label="Previous year"
+        onClick={() => step(-1)}
+        disabled={fy === null || !years.includes(fy - 1)}
+      />
+      <span className="tax-nav-year">
+        <b>{data?.label ?? '—'}</b>
+        <em>{data?.assessment ?? ''}</em>
+      </span>
+      <IconButton
+        icon="chevron-right"
+        label="Next year"
+        onClick={() => step(1)}
+        disabled={fy === null || !years.includes(fy + 1)}
+      />
+    </div>
+  );
+
   return (
     <div className="screen tax-screen">
       <header className="screen-head">
@@ -301,25 +324,11 @@ export function Taxes({ onOpenTransaction }: { onOpenTransaction: (tx: Transacti
             what it costs. flow will not guess a liability.
           </p>
         </div>
-        <div className="tax-nav">
-          <IconButton
-            icon="chevron-left"
-            label="Previous year"
-            onClick={() => step(-1)}
-            disabled={fy === null || !years.includes(fy - 1)}
-          />
-          <span className="tax-nav-year">
-            <b>{data?.label ?? '—'}</b>
-            <em>{data?.assessment ?? ''}</em>
-          </span>
-          <IconButton
-            icon="chevron-right"
-            label="Next year"
-            onClick={() => step(1)}
-            disabled={fy === null || !years.includes(fy + 1)}
-          />
-        </div>
+        {!phone && yearNav}
       </header>
+      {/* On the phone, just under the pinned head: in it, the glass bar
+          would blur it. */}
+      {phone && <div className="head-below">{yearNav}</div>}
 
       {!loading && data && data.income === 0 && data.unclassifiedCount === 0 ? (
         <Empty

@@ -67,6 +67,26 @@ struct ButtonIdArgs: Decodable {
   let id: String
 }
 
+/// The glass bar behind a page's pinned head (`set_bar`): whether it is up,
+/// how far down the screen it reaches, and the head's title as the page
+/// draws it, since the page's own title would be under the glass, blurred.
+struct BarArgs: Decodable {
+  let shown: Bool
+  /// The bar's lower edge, in the web view's points.
+  let bottom: Double?
+  /// The head as a PNG in base64, drawn over the glass at `titleX`, `titleY`,
+  /// `titleWidth` by `titleHeight`. Empty takes the last one down.
+  let title: String?
+  let titleX: Double?
+  let titleY: Double?
+  let titleWidth: Double?
+  let titleHeight: Double?
+  /// The PNG's pixels per point.
+  let scale: Double?
+  /// False: in or out at once, for a page that has just moved under it.
+  let animated: Bool?
+}
+
 /// The app's one Liquid Glass look, taken from the page's floating + (the
 /// `--glass-*` tokens in mobile.css): clear glass washed white (dark slate in
 /// the dark), a fine white rim, a soft navy shadow, icons in the app's ink at
@@ -164,6 +184,16 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   private var barDown = false
   /// The app's navy, the splash screen's ground.
   private var tint: UIColor = GlassStyle.accent
+  /// The glass behind the pinned head, and the head's title drawn over it.
+  private var bar: UIVisualEffectView?
+  private var barTitle: UIImageView?
+  /// Whether the page wants the bar (`set_bar`), and whether it is up: a
+  /// sheet or the drawer (`covered`) takes it down without the page asking.
+  private var barWanted = false
+  private var barUp = false
+  /// Counts every change, so a fade that finishes after the bar was called
+  /// back up does not take it down.
+  private var barTurn = 0
 
   /// Ids are the page's routes. Icons only: the four are few enough to be
   /// told apart by shape. The page sends its own list with `show`, so a
@@ -465,6 +495,8 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       // with it once the bar is back.
       self.covered = false
       for button in self.buttons.values { button.isHidden = false }
+      for group in self.groups.values { group.isHidden = false }
+      self.applyBar(animated: false)
       host.bringSubviewToFront(container)
       host.layoutIfNeeded()
       let bar = controller.tabBar
@@ -499,6 +531,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       self.covered = args.buttons ?? args.hidden
       for button in self.buttons.values { button.isHidden = self.covered }
       for group in self.groups.values { group.isHidden = self.covered }
+      self.applyBar(animated: true)
       guard let container = self.container else {
         invoke.resolve()
         return
@@ -690,6 +723,130 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       }
       self.groups[args.id] = capsule
       invoke.resolve()
+    }
+  }
+
+  // MARK: - The glass bar behind a pinned head
+
+  /// Puts up, moves or takes down the glass behind the page's pinned head:
+  /// Liquid Glass that comes in once the page has scrolled under the head
+  /// and goes again at the top, as a navigation bar does. It is laid over
+  /// the web view, so the head's title is drawn on it from a picture the
+  /// page takes of its own (`title`); the page hides its own while the bar
+  /// is up. The glass buttons stay above it.
+  @objc public func setBar(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(BarArgs.self) else {
+      invoke.reject("setBar needs shown.")
+      return
+    }
+    DispatchQueue.main.async {
+      guard let webview = self.webview, let host = webview.superview else {
+        invoke.resolve()
+        return
+      }
+      if let bottom = args.bottom {
+        let bar = self.bar ?? self.makeBar(in: host, over: webview)
+        let edge = webview.convert(CGPoint(x: 0, y: bottom), to: host).y
+        // Taller than it shows by its own rounding, which sits above the
+        // screen's top edge: only the lower corners are seen rounded.
+        let corner: CGFloat = 26
+        bar.frame = CGRect(x: 0, y: -corner, width: host.bounds.width, height: max(0, edge) + corner)
+        bar.layer.cornerRadius = corner
+      }
+      if let title = args.title {
+        self.setBarTitle(title, args, webview: webview, host: host)
+      }
+      self.barWanted = args.shown
+      self.applyBar(animated: args.animated != false)
+      invoke.resolve()
+    }
+  }
+
+  private func makeBar(in host: UIView, over webview: UIView) -> UIVisualEffectView {
+    let bar = UIVisualEffectView(effect: nil)
+    bar.isUserInteractionEnabled = false
+    bar.isHidden = true
+    bar.layer.cornerCurve = .continuous
+    bar.autoresizingMask = [.flexibleWidth]
+    // Over the page, under every glass button and the tab bar.
+    host.insertSubview(bar, aboveSubview: webview)
+    let title = UIImageView()
+    title.isUserInteractionEnabled = false
+    title.isHidden = true
+    title.contentMode = .scaleToFill
+    host.insertSubview(title, aboveSubview: bar)
+    self.bar = bar
+    self.barTitle = title
+    return bar
+  }
+
+  private func setBarTitle(_ base64: String, _ args: BarArgs, webview: UIView, host: UIView) {
+    guard let view = barTitle else { return }
+    guard !base64.isEmpty, let data = Data(base64Encoded: base64),
+      let image = UIImage(data: data, scale: CGFloat(args.scale ?? Double(webview.traitCollection.displayScale)))
+    else {
+      view.image = nil
+      view.isHidden = true
+      return
+    }
+    view.image = image
+    // A new title while the bar is already up goes straight on it.
+    view.isHidden = !barUp
+    let origin = webview.convert(CGPoint(x: args.titleX ?? 0, y: args.titleY ?? 0), to: host)
+    view.frame = CGRect(
+      x: origin.x, y: origin.y,
+      width: CGFloat(args.titleWidth ?? Double(image.size.width)),
+      height: CGFloat(args.titleHeight ?? Double(image.size.height)))
+  }
+
+  /// The glass the bar is made of: the same washed glass as the app's
+  /// buttons, not one that answers a touch, since nothing on it is tapped.
+  private func barEffect() -> UIVisualEffect {
+    if #available(iOS 26.0, *) {
+      let glass = UIGlassEffect()
+      glass.tintColor = GlassStyle.wash
+      return glass
+    }
+    return UIBlurEffect(style: .systemChromeMaterial)
+  }
+
+  /// Brings the bar in or out to match what the page wants, unless a sheet
+  /// or the drawer has the screen. The glass materialises rather than
+  /// fading, the way UIKit brings Liquid Glass in; the title is up for the
+  /// whole of it, over the page's own, which is the same picture.
+  private func applyBar(animated: Bool) {
+    guard let bar = bar, let title = barTitle else { return }
+    let up = barWanted && !covered
+    guard up != barUp else { return }
+    barUp = up
+    barTurn += 1
+    let turn = barTurn
+    if up {
+      bar.isHidden = false
+      title.isHidden = title.image == nil
+      title.alpha = 1
+      if animated {
+        UIView.animate(withDuration: 0.32, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
+          bar.effect = self.barEffect()
+        }
+      } else {
+        UIView.performWithoutAnimation { bar.effect = self.barEffect() }
+      }
+    } else {
+      let gone = { [weak self] in
+        guard let self = self, self.barTurn == turn else { return }
+        bar.isHidden = true
+        title.isHidden = true
+      }
+      if animated {
+        UIView.animate(
+          withDuration: 0.26, delay: 0, options: [.beginFromCurrentState, .curveEaseIn],
+          animations: { bar.effect = nil }
+        ) { _ in gone() }
+      } else {
+        UIView.performWithoutAnimation { bar.effect = nil }
+        gone()
+      }
     }
   }
 

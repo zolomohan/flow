@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-set-bar"
+description = "Enables the set_bar command without any pre-configured scope."
+commands.allow = ["set_bar"]
+
+[[permission]]
+identifier = "deny-set-bar"
+description = "Denies the set_bar command without any pre-configured scope."
+commands.deny = ["set_bar"]
