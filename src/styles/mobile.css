@@ -2571,10 +2571,25 @@
      row going under; the face inside is the card's top, edge and all. */
   .cat-band {
     position: sticky;
-    top: calc(var(--pinned-head-h, 0px) + 6px);
+    /* Held exactly where it rests: the head's 6px top and its -6px foot
+       cancel, which leaves its height and the screen's 14px gap. Any less,
+       and the band rode up those few pixels before it stopped. */
+    top: calc(var(--pinned-head-h, 0px) + 14px);
     z-index: 3;
     background: var(--grain) var(--bg);
-    background-position: 0 calc(-1 * (var(--pinned-head-y, 0px) + var(--pinned-head-h, 0px)));
+    background-position: 0 calc(-1 * (var(--pinned-head-y, 0px) + var(--pinned-head-h, 0px) + 8px));
+  }
+  /* The strip between the title and the held band is paper too, so a row
+     going up under the band does not show again above it. At rest it is
+     the page between the title and the card, and looks it. */
+  .cat-band::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 100% 0;
+    height: 10px;
+    background: var(--grain) var(--bg);
+    background-position: 0 calc(-1 * (var(--pinned-head-y, 0px) + var(--pinned-head-h, 0px) - 2px));
+    pointer-events: none;
   }
   .cat-band-face {
     padding: 13px 16px 11px;

@@ -18,7 +18,9 @@ export function usePinnedHead<T extends HTMLElement>(on: boolean) {
        so the specks run on across it rather than stopping at a flat band. */
     const ground = head.closest<HTMLElement>('.stack-card-inner') ?? head.closest<HTMLElement>('.main');
     const set = () => {
-      screen.style.setProperty('--pinned-head-h', `${head.offsetHeight}px`);
+      // To the fraction: rounded, a band held under it sat half a pixel off
+      // where it rests, and so moved as the page began to scroll.
+      screen.style.setProperty('--pinned-head-h', `${head.getBoundingClientRect().height}px`);
       if (ground) {
         const y = head.getBoundingClientRect().top - ground.getBoundingClientRect().top;
         screen.style.setProperty('--pinned-head-y', `${Math.round(y)}px`);
