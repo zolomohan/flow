@@ -4,6 +4,8 @@ import { Icon } from '../components/Icon';
 import { MerchantLogo } from '../components/MerchantLogo';
 import { PlanCalendar } from '../components/PlanCalendar';
 import { PlanDetail } from './PlanDetail';
+import { StackOverlay } from '../components/StackOverlay';
+import { usePhone } from '../lib/media';
 import { Button, Card, Empty, MoreMenu } from '../components/ui';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
@@ -32,6 +34,7 @@ export function Planned({
   onOpenTransaction: (transactionId: string) => void;
 }) {
   const { plans, revision, skipPlan, setPlanArchived } = useStore();
+  const phone = usePhone();
   // Held by id rather than by object, so the open page follows the plan
   // through every write the store makes.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -59,20 +62,21 @@ export function Planned({
   }, [month, revision]);
 
   const viewing = openId ? plans.find((p) => p.id === openId) ?? null : null;
-  if (viewing) {
-    return (
-      <PlanDetail
-        plan={viewing}
-        onBack={() => setOpenId(null)}
-        onEdit={() => onEditPlan(viewing)}
-        onLink={() => onLinkPlan(viewing)}
-        onPay={() => onPayPlan(viewing)}
-        onOpenTransaction={onOpenTransaction}
-      />
-    );
-  }
+  const detail = viewing ? (
+    <PlanDetail
+      plan={viewing}
+      onBack={() => setOpenId(null)}
+      onEdit={() => onEditPlan(viewing)}
+      onLink={() => onLinkPlan(viewing)}
+      onPay={() => onPayPlan(viewing)}
+      onOpenTransaction={onOpenTransaction}
+    />
+  ) : null;
+  // On the phone the plan is a layer over this list, which stays under it.
+  if (detail && !phone) return detail;
 
   return (
+    <>
     <div className="screen">
       <header className="screen-head">
         <div>
@@ -148,6 +152,8 @@ export function Planned({
         </>
       )}
     </div>
+    {phone && <StackOverlay open={Boolean(detail)}>{detail}</StackOverlay>}
+    </>
   );
 }
 

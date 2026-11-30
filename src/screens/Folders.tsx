@@ -6,6 +6,8 @@ import {
 } from '../components/ui';
 import { useStore } from '../lib/store';
 import { FolderDetail } from './FolderDetail';
+import { StackOverlay } from '../components/StackOverlay';
+import { usePhone } from '../lib/media';
 import { countedAmount, dateRangeLabel, isCashbackCredit, money } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Folder, Paise, Transaction } from '../lib/types';
@@ -66,6 +68,18 @@ export function Folders({
   };
 
   const viewing = openId ? folders.find((f) => f.id === openId) ?? null : null;
+  const phone = usePhone();
+  const detail = viewing ? (
+    <FolderDetail
+      folder={viewing}
+      onBack={() => setOpenId(null)}
+      onEdit={() => open(viewing)}
+      onOpenTransaction={onOpenTransaction}
+      onSplitTransaction={onSplitTransaction}
+      onOweTransaction={onOweTransaction}
+      onRefundTransaction={onRefundTransaction}
+    />
+  ) : null;
   const held = folders.reduce((sum, f) => sum + f.count, 0);
 
   // Everything in any folder, in one read, for what each one went on. It is a
@@ -137,16 +151,10 @@ export function Folders({
 
   return (
     <>
-      {viewing ? (
-        <FolderDetail
-          folder={viewing}
-          onBack={() => setOpenId(null)}
-          onEdit={() => open(viewing)}
-          onOpenTransaction={onOpenTransaction}
-          onSplitTransaction={onSplitTransaction}
-          onOweTransaction={onOweTransaction}
-          onRefundTransaction={onRefundTransaction}
-        />
+      {/* On the phone the folder is a layer over this list, which stays
+          under it: what the back swipe uncovers is the list it goes back to. */}
+      {detail && !phone ? (
+        detail
       ) : (
         <div className="screen">
           <header className="screen-head">
@@ -214,6 +222,7 @@ export function Folders({
           )}
         </div>
       )}
+      {phone && <StackOverlay open={Boolean(detail)}>{detail}</StackOverlay>}
 
       <FolderSheet open={sheetOpen} editing={editing} onClose={() => setSheetOpen(false)} />
     </>

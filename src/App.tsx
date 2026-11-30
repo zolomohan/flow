@@ -50,7 +50,7 @@ import { Templates } from './screens/Templates';
 import { Settings } from './screens/Settings';
 import { StoreProvider, useStore } from './lib/store';
 import { PHONE, usePhone } from './lib/media';
-import { popStackPage, useOverlayUp, useStacked } from './lib/stack';
+import { UnderContext, popStackPage, useOverlayUp, useStacked } from './lib/stack';
 import { PageBackContext } from './components/GlassBack';
 import { screenVariants } from './lib/motion';
 import { useStillWhenShort } from './lib/stillWhenShort';
@@ -164,6 +164,8 @@ function useHistory(initial: Route) {
   return {
     route: stop.route,
     stop: stop.id,
+    /** The stop back would go to, if there is one. */
+    prev: trail.at > 0 ? trail.stack[trail.at - 1] : null,
     marks,
     navigate,
     back,
@@ -309,8 +311,13 @@ const SPLASH_EXIT_MS = 420;
 function Shell() {
   const { ready, fatal, accounts, toast } = useStore();
   const {
-    route, stop, marks, move, navigate: setRoute, back, swipedBack, forward, canBack, canForward,
+    route, stop, prev, marks, move, navigate: setRoute, back, swipedBack, forward, canBack, canForward,
   } = useHistory('overview');
+  /* The tab under the pages pushed over it on the phone: the last one shown.
+     Back from a page lands on it whenever the trail goes back to it. */
+  const lastTabRef = useRef<Route>('overview');
+  if (NATIVE_TAB_ROUTES.has(route)) lastTabRef.current = route;
+  const lastTab = lastTabRef.current;
   // Which shell is drawing: a sidebar down the side, or a bar top and bottom.
   const phone = usePhone();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -335,6 +342,11 @@ function Shell() {
     // A page stacked inside the one on screen (a holding over its sleeve, a
     // card over Cards) goes back to that page first, as its back button does.
     canBack: !NATIVE_TAB_ROUTES.has(route) || stackedEarly,
+    /* Whether what the swipe has been uncovering is where back goes: the
+       page before this one held under it, or the tab it was opened over.
+       Then the swipe just ends there, with no fade across the hand-over. */
+    seamless:
+      canBack && prev !== null && (!NATIVE_TAB_ROUTES.has(prev.route) || prev.route === lastTab),
     onBack: () => {
       if (popStackPage()) return;
       if (canBack) swipedBack();
@@ -1020,6 +1032,8 @@ function Shell() {
           <PhoneStack
             route={route}
             stop={stop}
+            prev={prev}
+            tab={lastTab}
             marks={marks}
             move={move}
             pageFor={pageFor}
@@ -1173,6 +1187,11 @@ const cardVariants: Variants = {
   animate: (move: Move) => ({
     transform: HOME, zIndex: 2, transition: move === 'swipe' ? NONE : PUSH, transitionEnd: { transform: 'none' },
   }),
+  /* The page back would go to, held under the one on top when it is a page
+     of its own rather than a tab: eased left with it, as the tabs are. */
+  under: (move: Move) => ({
+    transform: UNDER, zIndex: 1, transition: move === 'swipe' ? NONE : PUSH,
+  }),
   exit: (move: Move) =>
     move === 'back'
       ? { transform: 'translateX(100%)', zIndex: 3, transition: PUSH }
@@ -1189,21 +1208,29 @@ const cardVariants: Variants = {
  * right again on the way back. The back swipe drags the top card itself.
  */
 function PhoneStack({
-  route, stop, marks, move, pageFor, pageX,
+  route, stop, prev, tab, marks, move, pageFor, pageX,
 }: {
   route: Route;
   stop: number;
+  /** The stop back would go to. */
+  prev: Stop | null;
+  /** The tab beneath a stacked page: the last one shown. */
+  tab: Route;
   marks: MutableRefObject<Map<number, number>>;
   move: Move;
   pageFor: (route: Route) => ReactNode;
   pageX: MotionValue<number>;
 }) {
   const root = NATIVE_TAB_ROUTES.has(route);
-  // The tab beneath a stacked page: the last one shown.
-  const lastTab = useRef<Route>('overview');
-  if (root) lastTab.current = route;
-  const tab = lastTab.current;
   const stacked = !root;
+  /* The cards up: the one on top, and under it the page back goes to when
+     that is a page rather than a tab. Kept mounted, it is what the back
+     swipe uncovers, and going back brings that same card to the top rather
+     than drawing the page again — the swipe used to uncover the tab beneath
+     (the Dashboard, usually) and only then put the right page back. */
+  const cards: { id: number; route: Route; top: boolean }[] = [];
+  if (stacked && prev && !NATIVE_TAB_ROUTES.has(prev.route)) cards.push({ ...prev, top: false });
+  if (stacked) cards.push({ id: stop, route, top: true });
 
   /* Where the tabs sit: eased a little left while a page is over them (the
      layer's own transform, run by the browser like the cards'), and drawn
@@ -1223,6 +1250,21 @@ function PhoneStack({
      grain follows without either changing size, so nothing else would ask.
      Again once the push has settled and the card leaving is gone. */
   const track = useRef<HTMLDivElement>(null);
+  /* The end of a back swipe that uncovered where it was going: the page it
+     dragged off is hidden (`hideTopCard`), and the page now on top is drawn
+     where the swipe left it — which is home. The offset goes back to nothing
+     before anything is painted, with the transforms put home by hand so no
+     frame shows the old offset against the new place, or the other way. */
+  useLayoutEffect(() => {
+    if (move !== 'swipe' || backProgress.get() === 0) return;
+    backProgress.set(0);
+    const root = track.current;
+    if (!root) return;
+    const settled = stacked
+      ? root.querySelectorAll<HTMLElement>('.stack-card.is-top, .stack-card.is-top > .stack-card-inner')
+      : root.querySelectorAll<HTMLElement>('.tab-layer, .tab-follow');
+    settled.forEach((el) => { el.style.transform = 'none'; });
+  }, [stop, move, stacked]);
   useEffect(() => {
     const shell = track.current?.closest<HTMLElement>('.app');
     if (!shell) return;
@@ -1261,23 +1303,29 @@ function PhoneStack({
         </motion.div>
       </motion.div>
       <AnimatePresence initial={false} custom={move}>
-        {stacked && (
+        {cards.map((card) => (
           <motion.div
-            key={stop}
-            className="stack-card"
+            key={card.id}
+            className={`stack-card ${card.top ? 'is-top' : 'is-under'}`}
             custom={move}
             variants={cardVariants}
-            initial="initial"
-            animate="animate"
+            initial={card.top ? 'initial' : 'under'}
+            animate={card.top ? 'animate' : 'under'}
             exit="exit"
+            aria-hidden={!card.top}
           >
-            <motion.div className="stack-card-inner" style={{ x: cardX }}>
-              <ScrollPane stop={stop} marks={marks} still>
-                {pageFor(route)}
-              </ScrollPane>
+            <motion.div className="stack-card-inner" style={{ x: card.top ? cardX : swipeX }}>
+              <UnderContext.Provider value={!card.top}>
+                <ScrollPane stop={card.id} marks={marks} still>
+                  {pageFor(card.route)}
+                </ScrollPane>
+              </UnderContext.Provider>
+              {!card.top && (
+                <motion.div className="tab-shade-fill stack-card-shade" style={{ opacity: swipeShade }} />
+              )}
             </motion.div>
           </motion.div>
-        )}
+        ))}
       </AnimatePresence>
     </motion.div>
   );

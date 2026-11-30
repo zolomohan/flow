@@ -6,6 +6,7 @@ import { Button, Empty, Segmented, type SegmentOption } from '../components/ui';
 import { useStore } from '../lib/store';
 import { DebtDetail } from './DebtDetail';
 import { PersonDebtDetail } from './PersonDebtDetail';
+import { StackOverlay } from '../components/StackOverlay';
 import {
   groupByPerson, personKey, personOf, personRepayments, type DebtPerson,
 } from '../lib/debts';
@@ -113,37 +114,38 @@ export function Debts({
   const past = settled.filter((d) => d.direction === tab);
 
   const viewing = openId ? debts.find((d) => d.id === openId) ?? null : null;
-  if (viewing) {
-    return (
-      <DebtDetail
-        debt={viewing}
-        onBack={() => setOpenId(null)}
-        onEdit={() => onEditDebt(viewing)}
-        onRecordPayment={() => onRecordPayment(viewing)}
-        onEditPayment={(payment) => editPayment(viewing, payment)}
-        onAddMore={() => onAddMore(viewing)}
-        onEditAddition={(addition) => onEditAddition(viewing, addition)}
-        onOpenTransaction={onOpenTransaction}
-      />
-    );
-  }
+  const debtPage = viewing ? (
+    <DebtDetail
+      debt={viewing}
+      onBack={() => setOpenId(null)}
+      onEdit={() => onEditDebt(viewing)}
+      onRecordPayment={() => onRecordPayment(viewing)}
+      onEditPayment={(payment) => editPayment(viewing, payment)}
+      onAddMore={() => onAddMore(viewing)}
+      onEditAddition={(addition) => onEditAddition(viewing, addition)}
+      onOpenTransaction={onOpenTransaction}
+    />
+  ) : null;
+  if (debtPage && !phone) return debtPage;
 
   const personDebts = openPerson ? everythingWith(openPerson) : [];
-  if (openPerson && personDebts.length) {
-    const person = personOf(openPerson, personDebts);
-    return (
-      <PersonDebtDetail
-        person={person}
-        onBack={() => setOpenPerson(null)}
-        onOpenDebt={(debt) => setOpenId(debt.id)}
-        onRecordPayment={() => repayPerson(person)}
-        onEditPayment={editPayment}
-        onAddMore={() => addMoreTo(person)}
-      />
-    );
-  }
+  const person = openPerson && personDebts.length ? personOf(openPerson, personDebts) : null;
+  const personPage = person ? (
+    <PersonDebtDetail
+      person={person}
+      onBack={() => setOpenPerson(null)}
+      onOpenDebt={(debt) => setOpenId(debt.id)}
+      onRecordPayment={() => repayPerson(person)}
+      onEditPayment={editPayment}
+      onAddMore={() => addMoreTo(person)}
+    />
+  ) : null;
+  if (personPage && !phone) return personPage;
 
-  return (
+  /* On the phone a person and a debt are layers over this list (a debt over
+     the person it was opened from), each uncovering the page it goes back to
+     as it is swiped away. */
+  const list = (
     <div className="screen debt-screen">
       <header className="screen-head">
         <div>
@@ -256,6 +258,14 @@ export function Debts({
         </>
       )}
     </div>
+  );
+
+  return (
+    <>
+      {list}
+      {phone && <StackOverlay open={Boolean(personPage)}>{personPage}</StackOverlay>}
+      {phone && <StackOverlay open={Boolean(debtPage)}>{debtPage}</StackOverlay>}
+    </>
   );
 }
 

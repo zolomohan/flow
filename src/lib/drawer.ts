@@ -20,7 +20,7 @@
 
 import { startTransition, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { animate, motionValue, type MotionValue, type Transition } from 'motion/react';
-import { hideTopOverlay } from './stack';
+import { hideTopCard, hideTopOverlay } from './stack';
 
 /** How far the screen slides right, and the width of the panel behind it.
  *  Must agree with `.phone-drawer` in `mobile.css`. */
@@ -79,12 +79,16 @@ export function useDrawer({
   canBack,
   onBack,
   canOpen,
+  seamless = false,
 }: {
   /** The page, whose width the back swipe travels. */
   page: RefObject<HTMLElement | null>;
   enabled: boolean;
   canBack: boolean;
   onBack: () => void;
+  /** Whether what the swipe uncovers is the page back goes to, so the swipe
+   *  can end on it as it stands rather than fading across to it. */
+  seamless?: boolean;
   /** Whether a swipe may open the drawer from where the screen is. Closing
    *  an open one, and the back swipe, do not ask. */
   canOpen?: boolean;
@@ -101,8 +105,8 @@ export function useDrawer({
   }, []);
 
   // Read from listeners bound once.
-  const back = useRef({ canBack, onBack, canOpen });
-  back.current = { canBack, onBack, canOpen };
+  const back = useRef({ canBack, onBack, canOpen, seamless });
+  back.current = { canBack, onBack, canOpen, seamless };
 
   // The drawer belongs to the phone layout: widening past it shuts it.
   useEffect(() => {
@@ -222,6 +226,14 @@ export function useDrawer({
              back, and nothing else moves. */
           if (hideTopOverlay()) {
             backProgress.set(0);
+            back.current.onBack();
+            busy = false;
+            return;
+          }
+          /* What was uncovered is where back goes: hide the page that was
+             dragged off and go back. The shell puts the swipe's offset back
+             as it draws the page arriving (`PhoneStack`), so nothing moves. */
+          if (back.current.seamless && hideTopCard()) {
             back.current.onBack();
             busy = false;
             return;

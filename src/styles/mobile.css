@@ -1883,7 +1883,11 @@
   }
   .tab-shade-fill { background: rgba(10, 14, 30, 0.16); }
   .stack-card { position: absolute; inset: 0; }
+  /* The page back goes to, held under the one on top: seen only as the
+     back swipe uncovers it, and never touched while it is under. */
+  .stack-card.is-under { pointer-events: none; }
   .stack-card-inner {
+    position: relative;
     height: 100%;
     background: var(--grain) var(--bg);
     box-shadow: -14px 0 32px -12px rgba(10, 14, 30, 0.28);

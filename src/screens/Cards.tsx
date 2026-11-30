@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon';
 import { MonthNav, periodLabel } from '../components/MonthNav';
 import { Donut, Sparkline, SpendBars } from '../components/charts';
 import { Button, Card, Empty } from '../components/ui';
+import { StackOverlay } from '../components/StackOverlay';
 import { BigMoney } from '../components/Money';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { api } from '../lib/api';
@@ -92,19 +93,19 @@ export function Cards({
     if (account) onEditAccount(account);
   };
 
-  if (viewing) {
-    return (
-      <CardPage
-        card={viewing}
-        span={span}
-        onBack={() => setOpenId(null)}
-        onEdit={() => editing(viewing.id)}
-        onOpenLedger={() => onOpenAccount(viewing.id)}
-        onOpenCategory={onOpenCategory}
-        onOpenTransaction={onOpenTransaction}
-      />
-    );
-  }
+  const detail = viewing ? (
+    <CardPage
+      card={viewing}
+      span={span}
+      onBack={() => setOpenId(null)}
+      onEdit={() => editing(viewing.id)}
+      onOpenLedger={() => onOpenAccount(viewing.id)}
+      onOpenCategory={onOpenCategory}
+      onOpenTransaction={onOpenTransaction}
+    />
+  ) : null;
+  // On the phone the card is a layer over the wallet, which stays under it.
+  if (detail && !phone) return detail;
 
   if (!loading && held.length === 0) {
     return (
@@ -165,6 +166,7 @@ export function Cards({
       },
     ] as const : [];
     return (
+      <>
       <div className="screen cards-screen is-phone-cards">
         {/* Headed as the Dashboard is: the title, the window at its right. */}
         <header className="screen-head cards-head">
@@ -245,6 +247,9 @@ export function Cards({
           </>
         )}
       </div>
+      {/* The card is a layer over the wallet, which stays under it. */}
+      <StackOverlay open={Boolean(detail)}>{detail}</StackOverlay>
+      </>
     );
   }
 

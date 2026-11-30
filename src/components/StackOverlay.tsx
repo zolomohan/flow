@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, motion, useIsPresent, useTransform } from 'motion/react';
 import { backProgress } from '../lib/drawer';
-import { registerOverlay } from '../lib/stack';
+import { UnderContext, registerOverlay } from '../lib/stack';
 import { useStillWhenShort } from '../lib/stillWhenShort';
 
 /**
@@ -31,10 +31,15 @@ export function StackOverlay({ open, children }: { open: boolean; children: Reac
 function Layer({ children }: { children: ReactNode }) {
   const el = useRef<HTMLDivElement>(null);
   const unregister = useRef<(() => void) | null>(null);
+  const under = useContext(UnderContext);
   useLayoutEffect(() => {
+    if (under) return;
     if (el.current) unregister.current = registerOverlay(el.current);
-    return () => unregister.current?.();
-  }, []);
+    return () => {
+      unregister.current?.();
+      unregister.current = null;
+    };
+  }, [under]);
   const x = useTransform(backProgress, (v) => v * (window.innerWidth || 1));
   const inner = useRef<HTMLDivElement>(null);
   useStillWhenShort(inner);

@@ -1,4 +1,9 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
+
+/** True inside a page held under the one on top (`PhoneStack`): it keeps
+ *  what it had open, but none of it counts as up until it is on top again —
+ *  the swipe and the shell answer to the page on screen. */
+export const UnderContext = createContext(false);
 
 /**
  * How many pages are stacked over the screen's own page right now: a folder
@@ -42,7 +47,9 @@ export function popStackPage(): boolean {
 
 /** Called by a page that is stacked over another, for as long as it is up.
  *  `onBack` is how it is left; the edge swipe uses it. */
-export function useStackPage(active = true, onBack?: () => void) {
+export function useStackPage(wanted = true, onBack?: () => void) {
+  const under = useContext(UnderContext);
+  const active = wanted && !under;
   const handler = useRef(onBack ?? (() => {}));
   handler.current = onBack ?? (() => {});
   useEffect(() => {
@@ -88,6 +95,16 @@ export function useOverlayUp(): boolean {
  *  once, so nothing of it shows again while it is taken down. */
 export function hideTopOverlay(): boolean {
   const top = overlays[overlays.length - 1];
+  if (!top) return false;
+  top.style.visibility = 'hidden';
+  return true;
+}
+
+/** After a back swipe has carried the top page off the screen, when what it
+ *  uncovered is where back goes: hide it at once and leave the rest as is. */
+export function hideTopCard(): boolean {
+  const cards = document.querySelectorAll<HTMLElement>('.phone-stack > .stack-card.is-top');
+  const top = cards[cards.length - 1];
   if (!top) return false;
   top.style.visibility = 'hidden';
   return true;
