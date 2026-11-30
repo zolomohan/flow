@@ -2568,9 +2568,6 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   background: color-mix(in srgb, var(--ink) 9%, var(--surface));
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
 }
-/* Amazon's wordmark is black, which vanishes on that chip: turned light,
-   with the hue turned back so its orange smile stays orange. */
-html[data-mode='dark'] .has-logo img[src$='/amazon.png'] { filter: invert(1) hue-rotate(180deg); }
 .account-logo {
   display: block;
   width: 68%;
