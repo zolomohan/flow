@@ -479,7 +479,7 @@ function Shell() {
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [debtOpen, setDebtOpen] = useState(false);
   const [editingDebt, setEditingDebt] = useState<Debt | null>(null);
-  const [debtDirection, setDebtDirection] = useState<DebtDirection>('lent');
+  const [debtDirection, setDebtDirection] = useState<DebtDirection | undefined>('lent');
   // The repayment sheet's subject: whose debt, which way the money went —
   // back, or more of it handed over — and which entry when one is being
   // changed rather than added.
@@ -644,7 +644,7 @@ function Shell() {
     [setRoute],
   );
 
-  const newDebt = useCallback((direction: DebtDirection) => {
+  const newDebt = useCallback((direction?: DebtDirection) => {
     setEditingDebt(null);
     setDebtDirection(direction);
     setDebtOpen(true);

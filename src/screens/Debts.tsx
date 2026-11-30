@@ -14,6 +14,8 @@ import { dayLabel, debtProgress, initials, isShareOfBill, money } from '../lib/f
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Debt, DebtAddition, DebtDirection, DebtPayment, Transaction } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
+import { Card } from '../components/ui';
+import { SwipeRow } from '../components/SwipeRow';
 
 /** Which side of the ledger you are looking at. What is done with is not a
  *  third place to look — it is folded under the side it happened on. */
@@ -23,7 +25,8 @@ export function Debts({
   onNewDebt, onEditDebt, onRecordPayment, onEditPayment, onAddMore, onEditAddition,
   onRepayPerson, onOpenTransaction,
 }: {
-  onNewDebt: (direction: DebtDirection) => void;
+  /** Without a direction, the sheet asks which way the money went. */
+  onNewDebt: (direction?: DebtDirection) => void;
   onEditDebt: (debt: Debt) => void;
   onRecordPayment: (debt: Debt) => void;
   /** Opens one of a debt's repayments to change or remove it. */
@@ -160,7 +163,8 @@ export function Debts({
         {/* On the phone, one + like every other page, for the side the
             switch is on: the sheet then asks nothing about which way. */}
         {phone ? (
-          <Button tone="primary" icon="plus" onClick={() => onNewDebt(tab)} aria-label={tab === 'lent' ? 'Money lent' : 'Money borrowed'} />
+          /* Both sides are on the one list now, so the sheet asks which. */
+          <Button tone="primary" icon="plus" onClick={() => onNewDebt()} aria-label="New debt" />
         ) : (
           <div className="head-actions debt-adds">
             <Button icon="arrow-down-left" onClick={() => onNewDebt('borrowed')}>
@@ -172,20 +176,26 @@ export function Debts({
           </div>
         )}
       </header>
-      {/* On the phone the switch sits just under the pinned head, at its
-          right: in the head, the glass bar would blur it. */}
-      {phone && debts.length > 0 && (
-        <div className="head-below">
-          <Segmented options={tabs} value={tab} onChange={setTab} name="debt-tab-m" size="sm" />
-        </div>
-      )}
-
       {debts.length === 0 ? (
         <Empty
           screen
           art="debts"
           title="No debts tracked"
           body="Money you have lent or borrowed, tracked until it is settled."
+        />
+      ) : phone ? (
+        <PhoneDebts
+          owedToYou={owedToYou}
+          youOwe={youOwe}
+          lentPeople={lentPeople}
+          borrowedPeople={borrowedPeople}
+          settled={settled}
+          onOpenDebt={setOpenId}
+          onOpenPerson={setOpenPerson}
+          onRepay={(person) =>
+            person.debts.length === 1 ? onRecordPayment(person.debts[0]) : repayPerson(person)
+          }
+          onAddMore={addMoreTo}
         />
       ) : (
         <>
@@ -593,5 +603,194 @@ function DebtCard({
         )}
       </div>
     </motion.article>
+  );
+}
+
+/* ------------------------------------------------------------------ phone */
+
+/**
+ * Debts on a phone. One card for where you stand (owed to you against what
+ * you owe), then both sides on one list set like the ledger: each side a
+ * band held at the top with its total, each person a row set like a posting,
+ * what is left where the amount sits and a thin bar of what has come back.
+ * A repayment is a swipe from the left, more lent or borrowed one from the
+ * right; the row opens the person or the debt. Settled is the last band.
+ */
+function PhoneDebts({
+  owedToYou, youOwe, lentPeople, borrowedPeople, settled, onOpenDebt, onOpenPerson, onRepay,
+  onAddMore,
+}: {
+  owedToYou: number;
+  youOwe: number;
+  lentPeople: DebtPerson[];
+  borrowedPeople: DebtPerson[];
+  settled: Debt[];
+  onOpenDebt: (id: string) => void;
+  onOpenPerson: (key: string) => void;
+  onRepay: (person: DebtPerson) => void;
+  onAddMore: (person: DebtPerson) => void;
+}) {
+  const [showSettled, setShowSettled] = useState(false);
+  const settledPeople = useMemo(() => groupByPerson(settled), [settled]);
+  const net = owedToYou - youOwe;
+  const total = owedToYou + youOwe;
+  const open = (person: DebtPerson) =>
+    person.debts.length === 1 ? onOpenDebt(person.debts[0].id) : onOpenPerson(person.key);
+
+  const side = (label: string, people: DebtPerson[], sum: number, lent: boolean) =>
+    people.length > 0 && (
+      <section className={`day-group ${lent ? 'is-lent' : 'is-borrowed'}`}>
+        <header className="day-head">
+          <span>{label}</span>
+          <span className="day-net">{money(sum)}</span>
+        </header>
+        <div className="tx-list">
+          {people.map((person) => (
+            <SwipeRow
+              key={person.key}
+              leading={[{ icon: 'plus', label: 'Repaid', tone: 'green', onClick: () => onRepay(person) }]}
+              trailing={[{
+                icon: lent ? 'arrow-up-right' : 'arrow-down-left',
+                label: lent ? 'Lend more' : 'Borrow more',
+                tone: 'blue',
+                onClick: () => onAddMore(person),
+              }]}
+            >
+              <DebtRow person={person} onOpen={() => open(person)} />
+            </SwipeRow>
+          ))}
+        </div>
+      </section>
+    );
+
+  return (
+    <>
+      <Card className="debt-hero">
+        <div className="debt-hero-sides">
+          <span className="is-lent">
+            <em><Icon name="arrow-up-right" size={13} strokeWidth={2.4} />Owed to you</em>
+            <strong>{money(owedToYou)}</strong>
+            <small>{lentPeople.length} {lentPeople.length === 1 ? 'person' : 'people'}</small>
+          </span>
+          <span className="is-borrowed">
+            <em><Icon name="arrow-down-left" size={13} strokeWidth={2.4} />You owe</em>
+            <strong>{money(youOwe)}</strong>
+            <small>{borrowedPeople.length} {borrowedPeople.length === 1 ? 'person' : 'people'}</small>
+          </span>
+        </div>
+        {total > 0 && (
+          <div className="debt-hero-bar" aria-hidden>
+            {owedToYou > 0 && <i className="is-lent" style={{ flexGrow: owedToYou }} />}
+            {youOwe > 0 && <i className="is-borrowed" style={{ flexGrow: youOwe }} />}
+          </div>
+        )}
+        <p className="debt-hero-net">
+          {net === 0
+            ? 'Even: nothing either way.'
+            : net > 0
+              ? <><b className="is-up">{money(net)}</b> more coming back to you than you owe</>
+              : <><b className="is-warn">{money(-net)}</b> more owed by you than to you</>}
+        </p>
+      </Card>
+
+      {(lentPeople.length > 0 || borrowedPeople.length > 0 || settledPeople.length > 0) && (
+        <Card padded={false} className="ledger debt-ledger">
+          <motion.div variants={listVariants} initial="initial" animate="animate">
+            {side('They owe you', lentPeople, owedToYou, true)}
+            {side('You owe', borrowedPeople, youOwe, false)}
+            {settledPeople.length > 0 && (
+              <section className="day-group is-settled">
+                <button
+                  type="button"
+                  className="day-head debt-settled-head"
+                  onClick={() => setShowSettled((was) => !was)}
+                  aria-expanded={showSettled}
+                >
+                  <span>
+                    <motion.span
+                      className="debt-settled-caret"
+                      animate={{ rotate: showSettled ? 90 : 0 }}
+                      transition={spring}
+                    >
+                      <Icon name="chevron-right" size={15} />
+                    </motion.span>
+                    Settled
+                  </span>
+                  <span className="day-net">
+                    {settledPeople.length} {settledPeople.length === 1 ? 'person' : 'people'}
+                  </span>
+                </button>
+                <AnimatePresence initial={false}>
+                  {showSettled && (
+                    <motion.div
+                      className="tx-list"
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                      style={{ overflow: 'hidden' }}
+                    >
+                      {settledPeople.map((person) => (
+                        <DebtRow key={person.key} person={person} onOpen={() => open(person)} />
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </section>
+            )}
+          </motion.div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+/** A person on the phone's list, set like a posting. */
+function DebtRow({ person, onOpen }: { person: DebtPerson; onOpen: () => void }) {
+  const lent = person.direction === 'lent';
+  const settled = person.debts.every((d) => d.settled);
+  const forgiven = person.debts.reduce((s, d) => s + debtProgress(d).forgivenAmount, 0);
+  const paid = person.debts.reduce((s, d) => s + Math.min(d.paid, d.principal), 0);
+  const bar = debtProgress({ principal: person.principal, paid, settled });
+  const today = new Date().toISOString().slice(0, 10);
+  const live = person.debts.filter((d) => !d.settled);
+  const overdue = live.some((d) => !!d.dueOn && d.dueOn < today);
+  const due = live.map((d) => d.dueOn).filter((d): d is string => !!d).sort()[0];
+  const shares = person.debts.filter(isShareOfBill).length;
+  const single = person.debts.length === 1 ? person.debts[0] : null;
+
+  const what = single
+    ? single.note || (shares ? 'A split bill' : lent ? 'Lent' : 'Borrowed')
+    : `${person.debts.length} debts${shares ? `, ${shares} split` : ''}`;
+  const when = settled
+    ? forgiven > 0 ? `${money(forgiven)} forgiven` : 'repaid in full'
+    : overdue && due
+      ? `was due ${dayLabel(due)}`
+      : due
+        ? `due ${dayLabel(due)}`
+        : `since ${dayLabel(person.openedOn)}`;
+
+  return (
+    <button
+      type="button"
+      className={`tx-row debt-row ${settled ? 'is-settled' : ''} ${overdue ? 'is-late' : ''}`}
+      style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}
+      onClick={onOpen}
+    >
+      <span className="tx-avatar debt-row-avatar">{initials(person.counterparty)}</span>
+      <span className="tx-main">
+        <span className="tx-title">{person.counterparty}</span>
+        <span className="tx-sub">
+          {what} · <b className="debt-row-when">{when}</b>
+        </span>
+        {!settled && bar.repaid > 0 && <DebtBar bar={bar} />}
+      </span>
+      <span className="tx-right">
+        <span className="amount">{money(settled ? person.principal : person.outstanding)}</span>
+        {!settled && person.principal !== person.outstanding && (
+          <span className="tx-time">of {money(person.principal)}</span>
+        )}
+      </span>
+    </button>
   );
 }

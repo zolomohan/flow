@@ -4583,3 +4583,64 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   .plan-ledger .day-group.is-lapsed .plan-ledger-due { color: var(--ink-3); font-weight: 500; }
   .plan-ledger .day-group.is-lapsed .tx-row { opacity: 0.75; }
 }
+
+/* ───────────────── Debts on the phone: where you stand in one card, then
+   both sides on one list set like the ledger, each person a row. */
+@media (max-width: 760px) {
+  .card.debt-hero { display: grid; gap: 12px; padding: 16px 18px; }
+  .debt-hero-sides { display: flex; justify-content: space-between; gap: 12px; }
+  .debt-hero-sides > span { display: grid; gap: 2px; }
+  .debt-hero-sides > span.is-borrowed { text-align: right; justify-items: end; }
+  .debt-hero-sides em {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-style: normal;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .debt-hero-sides .is-lent em svg { color: var(--green); }
+  .debt-hero-sides .is-borrowed em svg { color: var(--amber); }
+  html:not(#_) .debt-hero-sides strong {
+    font-size: 24px;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .debt-hero-sides small { font-size: 12px; color: var(--ink-3); }
+  .debt-hero-bar { display: flex; gap: 3px; height: 8px; border-radius: 999px; overflow: hidden; }
+  .debt-hero-bar i { display: block; min-width: 6px; border-radius: 999px; }
+  .debt-hero-bar i.is-lent { background: var(--green); }
+  .debt-hero-bar i.is-borrowed { background: var(--amber); }
+  .debt-hero-net { font-size: 13px; color: var(--ink-3); }
+  .debt-hero-net b { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .debt-hero-net b.is-up { color: var(--green); }
+  .debt-hero-net b.is-warn { color: var(--amber); }
+
+  .debt-ledger .debt-row { grid-template-areas: 'avatar main right'; align-items: center; }
+  .debt-ledger .debt-row-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    --tint: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  .debt-ledger .debt-row .tx-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .debt-row-when { font-weight: 500; }
+  .debt-row.is-late .debt-row-when { color: var(--red); font-weight: 600; }
+  .debt-ledger .debt-row .debt-bar { margin-top: 7px; max-width: 180px; height: 4px; }
+  .debt-ledger .tx-right { display: grid; justify-items: end; gap: 2px; }
+  .debt-ledger .tx-time { font-size: 12.5px; color: var(--ink-3); }
+  .debt-ledger .day-group.is-lent .day-net { color: var(--green); }
+  .debt-ledger .day-group.is-borrowed .day-net { color: var(--amber); }
+  .debt-ledger .debt-row.is-settled { opacity: 0.6; }
+  .debt-ledger .tx-list > :last-child .tx-row::after,
+  .debt-ledger .tx-list > .tx-row:last-child::after { display: none; }
+  .debt-settled-head { width: 100%; text-align: left; cursor: pointer; }
+  html:not(#_) .debt-settled-head > span:first-child { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+  .debt-settled-caret { display: grid; place-items: center; color: var(--ink-3); }
+}
