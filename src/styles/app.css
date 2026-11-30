@@ -225,7 +225,8 @@ kbd {
   display: grid;
   place-items: center;
   height: 100%;
-  background: #20294c;
+  /* The splash's own ground: the accent, set on the root by index.html. */
+  background: var(--splash, #20294c);
 }
 
 /* The wordmark the splash in index.html paints, repeated here so the handoff

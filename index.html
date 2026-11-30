@@ -18,8 +18,25 @@
     <title>flow</title>
 
     <!-- The splash is inlined so it paints on the first frame, before the
-         bundle has even been fetched. #20294C matches the window's own
-         backgroundColor, so there is no white flash ahead of it. -->
+         bundle has even been fetched. Its ground is the accent picked in
+         Settings › Appearance, read straight from where display.ts keeps it
+         (`flow.display` in localStorage), so it is right on the first frame
+         too. The colours are each accent's light-side value from tokens.css
+         (`--accent-l`, and `--blue` for flow blue): deep enough that the
+         white wordmark reads on all of them. Keep the two lists in step. -->
+    <script>
+      (function () {
+        var accents = {
+          default: '#118ae4', navy: '#20294c', green: '#0d7a2c', teal: '#0c766b',
+          violet: '#7c3aed', rose: '#cf1a6c', amber: '#b25e00'
+        };
+        var accent = 'default';
+        try {
+          accent = (JSON.parse(localStorage.getItem('flow.display') || '{}') || {}).accent || 'default';
+        } catch (e) {}
+        document.documentElement.style.setProperty('--splash', accents[accent] || accents['default']);
+      })();
+    </script>
     <style>
       @font-face {
         font-family: 'Caveat';
@@ -29,7 +46,7 @@
       }
 
       html, body { height: 100%; }
-      body { margin: 0; background: #20294c; }
+      body { margin: 0; background: var(--splash, #20294c); }
 
       #splash {
         position: fixed;
@@ -37,7 +54,7 @@
         z-index: 9999;
         display: grid;
         place-items: center;
-        background: #20294c;
+        background: var(--splash, #20294c);
         transition: opacity 420ms cubic-bezier(0.4, 0, 0.2, 1);
       }
 
