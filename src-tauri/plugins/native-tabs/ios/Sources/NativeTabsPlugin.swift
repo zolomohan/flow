@@ -87,8 +87,8 @@ struct SegmentLookArg: Decodable {
 }
 
 /// The page's own switch of views, drawn by UIKit so it can sit above the
-/// header glass, in the page's style but made of Liquid Glass: a clear glass
-/// track the page shows through, with the page's fine rim; a pill of glass
+/// header glass, in the page's style but made of Liquid Glass: a track of
+/// regular glass (Raj's pick over the clear), with the page's fine rim; a pill of glass
 /// that reacts to the finger, washed in the page's pill colour, which follows
 /// a drag and springs to the nearest choice; and over both, the labels at the
 /// page's size and weights in its ink.
@@ -107,7 +107,7 @@ final class SegmentSwitch: UIControl {
 
   init() {
     if #available(iOS 26.0, *) {
-      track = UIVisualEffectView(effect: UIGlassEffect(style: .clear))
+      track = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
       let glass = UIGlassEffect(style: .regular)
       glass.isInteractive = true
       pill = UIVisualEffectView(effect: glass)
