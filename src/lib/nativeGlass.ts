@@ -33,6 +33,14 @@ interface Spot { el: HTMLElement; x: number; y: number; size: number }
 
 const paneOf = (el: Element) => el.closest<HTMLElement>('.main-scroll, .stack-overlay-inner');
 
+/** How far the page has scrolled `el` from where it sits at the top: nothing
+ *  for a button in a head that stays put (`.pinned-head`, the ledger's),
+ *  which is already where it sits at the top. Adding the scroll back to one
+ *  of those carried the native button down the page and then took it away
+ *  past 200px, as the list scrolled. */
+const scrolledBy = (el: Element) =>
+  el.closest('.pinned-head, .phone-ledger-head') ? 0 : paneOf(el)?.scrollTop ?? 0;
+
 /** Whether a finger at (x, y) would land on `el`'s page rather than on
  *  something laid over it. A tab that isn't the one on show is still laid
  *  out under it, unpainted, so its buttons are never anyone's. */
@@ -63,11 +71,10 @@ function findBack(): Spot | null {
   const all = Array.from(document.querySelectorAll<HTMLElement>('.glass-back'))
     .filter((b) => b.getClientRects().length > 0);
   for (const el of all.reverse()) {
-    const pane = paneOf(el);
     const r = el.getBoundingClientRect();
     if (r.width < 20) continue;
     // Where it sits with its page at the top: the scroll put back.
-    const y = r.top + (pane?.scrollTop ?? 0);
+    const y = r.top + scrolledBy(el);
     // A page still sliding in (or out) has it somewhere along the way.
     if (r.left < 0 || r.left > 48 || y < 0 || y > 200) continue;
     if (!uncovered(el, r.left + r.width / 2, y + r.height / 2)) continue;
@@ -84,10 +91,9 @@ function findMore(): (Spot & { menu: GlassMenuItem[]; host: HTMLElement }) | nul
   for (const host of all.reverse()) {
     const el = host.querySelector<HTMLElement>('.more-trigger');
     if (!el) continue;
-    const pane = paneOf(el);
     const r = el.getBoundingClientRect();
     if (r.width < 20) continue;
-    const y = r.top + (pane?.scrollTop ?? 0);
+    const y = r.top + scrolledBy(el);
     if (r.right < innerWidth - 48 || r.right > innerWidth || y < 0 || y > 200) continue;
     if (!uncovered(el, r.left + r.width / 2, y + r.height / 2)) continue;
     let menu: GlassMenuItem[] = [];
