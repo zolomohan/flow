@@ -68,6 +68,14 @@ struct ButtonArgs: Decodable {
   let prominent: Bool?
   /// Shown, but not to be pressed (a confirm with nothing to save yet).
   let disabled: Bool?
+  /// Given, the button starts at this point (the web view's) and travels to
+  /// `x`/`y` over `duration` seconds on the cubic `curve` (four control
+  /// values, as CSS's cubic-bezier): riding in or out with a sheet whose
+  /// own slide the page is running with the same numbers.
+  let fromX: Double?
+  let fromY: Double?
+  let duration: Double?
+  let curve: [Double]?
 }
 
 struct SegmentArg: Decodable {
@@ -772,6 +780,8 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
 
   /// The buttons drawn in the accent's prominent glass (a sheet's confirm).
   private var prominentButtons: Set<String> = []
+  /// Buttons on their way somewhere with a sheet (`placeButton`'s `fromY`).
+  private var rides: [String: UIViewPropertyAnimator] = [:]
 
   /// A glass button's look in the glass chosen, keeping its symbol.
   private func glassButton(_ button: UIButton, prominent: Bool = false) {
@@ -1182,7 +1192,25 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       let side = CGFloat(args.size)
       let centre = webview.convert(
         CGPoint(x: args.x + args.size / 2, y: args.y + args.size / 2), to: host)
-      button.frame = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+      let target = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+      self.rides[args.id]?.stopAnimation(true)
+      self.rides[args.id] = nil
+      if let fromY = args.fromY, let duration = args.duration, duration > 0.02 {
+        let start = webview.convert(
+          CGPoint(x: (args.fromX ?? args.x) + args.size / 2, y: fromY + args.size / 2), to: host)
+        button.frame = CGRect(x: start.x - side / 2, y: start.y - side / 2, width: side, height: side)
+        let c = (args.curve?.count ?? 0) >= 4 ? args.curve! : [0.32, 0.72, 0, 1]
+        let ride = UIViewPropertyAnimator(
+          duration: duration,
+          controlPoint1: CGPoint(x: c[0], y: c[1]),
+          controlPoint2: CGPoint(x: c[2], y: c[3])
+        ) { button.frame = target }
+        ride.addCompletion { [weak self] _ in self?.rides[args.id] = nil }
+        self.rides[args.id] = ride
+        ride.startAnimation()
+      } else {
+        button.frame = target
+      }
       button.layer.cornerRadius = side / 2
       let prominent = args.prominent == true
       if prominent != self.prominentButtons.contains(args.id) {

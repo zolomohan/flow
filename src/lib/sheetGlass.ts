@@ -13,20 +13,28 @@
  * a tap on the glass clicks the button under it, so each sheet keeps its
  * own handlers.
  *
- * UIKit can't follow a sheet frame by frame, so the glass goes down the
- * moment the head moves (arriving, dragged, settling, the keyboard lifting
- * it) and comes back once it has held still for one look.
+ * A sheet's slide in and out is a web animation the page runs on the
+ * compositor. The glass rides with it: the moment a slide starts, UIKit is
+ * told where the buttons are now, where the slide leaves them and how long
+ * it takes on which curve, and moves them the same way. A head moved by
+ * anything else (a finger dragging the sheet, the keyboard lifting it) has
+ * its glass down until it holds still again.
  */
 import { useEffect } from 'react';
 import { onGlassButton, placeSheetButton, removeGlassButton } from './nativeTabs';
 
 const HEADS = '.sheet > .sheet-head, .select-screen-head, .add-chat-bar';
+/** What carries a head on its slide in and out. */
+const CARRIERS = '.sheet-slide, .select-screen, .add-chat-carrier, .sheet';
 const IDS = ['sheet-leading', 'sheet-trailing'] as const;
 /** On the root while the glass is in charge, so the page's own head buttons
  *  step back (mobile.css). */
 const CLASS = 'has-sheet-glass';
+/** iOS's sheet curve, the one the slides use, for a slide that names none. */
+const SHEET_CURVE = [0.32, 0.72, 0, 1];
 
 interface Slot { el: HTMLElement; symbol: string; prominent?: boolean; disabled?: boolean }
+interface Slide { anim: Animation; dy: number; seconds: number; curve: number[] }
 
 /** The head on top: the last one whose middle is not under anything else. */
 function topHead(): HTMLElement | null {
@@ -34,9 +42,12 @@ function topHead(): HTMLElement | null {
     .filter((h) => h.getClientRects().length > 0);
   for (const head of all.reverse()) {
     const r = head.getBoundingClientRect();
-    if (r.width < 100 || r.bottom < 0 || r.top > innerHeight) continue;
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (r.width < 100 || r.bottom < -innerHeight || r.top > innerHeight * 2) continue;
+    // Its middle, or (sliding in from below the screen) its top edge's.
+    const y = Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1);
+    const hit = document.elementFromPoint(r.left + r.width / 2, y);
     if (hit && head.contains(hit)) return head;
+    if (r.top >= innerHeight - 1) return head; // still below the fold, on its way up
   }
   return null;
 }
@@ -68,6 +79,55 @@ function slotsOf(head: HTMLElement): { leading: Slot | null; trailing: Slot | nu
   return { leading, trailing };
 }
 
+/** `cubic-bezier(a, b, c, d)` as its four numbers. */
+function bezier(easing: string | undefined): number[] | null {
+  const m = easing?.match(/cubic-bezier\(([^)]+)\)/);
+  if (!m) return null;
+  const n = m[1].split(',').map((x) => parseFloat(x));
+  return n.length === 4 && n.every((x) => Number.isFinite(x)) ? n : null;
+}
+
+/** A vertical translate as points, a percentage being of `el`'s height. */
+function translateY(transform: string | undefined, el: HTMLElement): number | null {
+  if (!transform || transform === 'none') return 0;
+  const m = transform.match(/translate(?:Y|3d)\(\s*(?:[^,]+,\s*)?(-?[\d.]+)(px|%)?/);
+  if (m) return m[2] === '%' ? (parseFloat(m[1]) / 100) * el.offsetHeight : parseFloat(m[1]);
+  try {
+    return new DOMMatrix(transform).m42;
+  } catch {
+    return null;
+  }
+}
+
+/** The slide carrying `head` right now, if one is running: how far it still
+ *  moves the head, for how long and on which curve. */
+function slideOf(head: HTMLElement): Slide | null {
+  let el: HTMLElement | null = head.parentElement;
+  while (el && el !== document.body) {
+    if (el.matches(CARRIERS)) {
+      for (const anim of el.getAnimations()) {
+        if (anim.playState !== 'running') continue;
+        const effect = anim.effect as KeyframeEffect | null;
+        if (!effect) continue;
+        const frames = effect.getKeyframes();
+        const end = frames[frames.length - 1]?.transform as string | undefined;
+        if (end === undefined) continue;
+        const to = translateY(end, el);
+        const now = translateY(getComputedStyle(el).transform, el);
+        if (to === null || now === null) continue;
+        const timing = effect.getComputedTiming();
+        const left = Number(timing.endTime ?? 0) - Number(timing.localTime ?? 0);
+        if (!(left > 30)) continue;
+        const curve =
+          bezier(effect.getTiming().easing as string) ?? bezier(frames[0]?.easing as string) ?? SHEET_CURVE;
+        return { anim, dy: to - now, seconds: left / 1000, curve };
+      }
+    }
+    el = el.parentElement;
+  }
+  return null;
+}
+
 /** Keeps the glass on the top sheet's head while `on` (the phone, on iOS). */
 export function useSheetGlass(on: boolean) {
   useEffect(() => {
@@ -75,52 +135,97 @@ export function useSheetGlass(on: boolean) {
     document.documentElement.classList.add(CLASS);
     const last: Record<string, string> = {};
     const els: Record<string, HTMLElement | null> = {};
+    /** The slide the glass is riding, so it is sent once. */
+    let riding: Animation | null = null;
     let lastRect = '';
     let lastHead: HTMLElement | null = null;
 
-    const put = (id: string, slot: Slot | null, still: boolean) => {
-      const r = slot?.el.getBoundingClientRect();
-      const spot = slot && r && r.width > 20 && still ? r : null;
-      els[id] = spot ? slot!.el : null;
-      const key = spot && slot
-        ? `${Math.round(spot.left)},${Math.round(spot.top)},${Math.round(spot.width)},${slot.symbol},${slot.prominent},${slot.disabled}`
-        : 'none';
+    const hide = (id: string, symbol = 'xmark') => {
       const prev = last[id];
-      if (key === prev) return;
-      last[id] = key;
-      if (spot && slot) {
+      els[id] = null;
+      if (prev === 'none') return;
+      last[id] = 'none';
+      if (prev !== undefined) placeSheetButton({ id, symbol, x: 0, y: 0, size: 40, visible: false });
+    };
+
+    const put = (id: string, slot: Slot | null, still: boolean, slide: Slide | null, fresh: boolean) => {
+      const r = slot?.el.getBoundingClientRect();
+      if (!slot || !r || r.width < 20) return hide(id, slot?.symbol);
+      if (slide) {
+        // Once per slide: from here to where it leaves the head.
+        if (!fresh) return;
+        els[id] = slot.el;
+        last[id] = `ride:${Math.round(r.left)},${Math.round(r.top + slide.dy)}`;
         placeSheetButton({
-          id, symbol: slot.symbol, x: spot.left, y: spot.top, size: spot.width, visible: true,
+          id, symbol: slot.symbol, x: r.left, y: r.top + slide.dy, size: r.width, visible: true,
           prominent: slot.prominent, disabled: slot.disabled,
+          fromX: r.left, fromY: r.top, duration: slide.seconds, curve: slide.curve,
         });
-      } else if (prev !== undefined) {
-        placeSheetButton({ id, symbol: slot?.symbol ?? 'xmark', x: 0, y: 0, size: 40, visible: false });
+        return;
       }
+      if (!still) return hide(id, slot.symbol);
+      els[id] = slot.el;
+      const key = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${slot.symbol},${slot.prominent},${slot.disabled}`;
+      // Where a ride already left it, nothing to send but a change of look.
+      if (last[id] === `ride:${Math.round(r.left)},${Math.round(r.top)}`) {
+        last[id] = key;
+        return;
+      }
+      if (key === last[id]) return;
+      last[id] = key;
+      placeSheetButton({
+        id, symbol: slot.symbol, x: r.left, y: r.top, size: r.width, visible: true,
+        prominent: slot.prominent, disabled: slot.disabled,
+      });
     };
 
     const tick = () => {
       const head = topHead();
-      const r = head?.getBoundingClientRect();
-      const rect = r ? `${r.left.toFixed(1)},${r.top.toFixed(1)},${r.width.toFixed(1)}` : '';
-      // Still: the same head where it was at the last look, and nothing on
-      // its way in or out around it.
-      const animating = !!head?.closest('.sheet, .select-screen, .add-chat-carrier')
-        ?.getAnimations({ subtree: false }).length;
-      const still = !!head && head === lastHead && rect === lastRect && !animating;
+      if (!head) {
+        riding = null;
+        lastHead = null;
+        lastRect = '';
+        for (const id of IDS) hide(id);
+        return false;
+      }
+      const r = head.getBoundingClientRect();
+      const rect = `${r.left.toFixed(1)},${r.top.toFixed(1)},${r.width.toFixed(1)}`;
+      const slide = slideOf(head);
+      const fresh = !!slide && slide.anim !== riding;
+      if (slide) riding = slide.anim;
+      const still = !slide && head === lastHead && rect === lastRect;
+      if (!slide && riding && riding.playState !== 'running') riding = null;
       lastHead = head;
       lastRect = rect;
-      const { leading, trailing } = head ? slotsOf(head) : { leading: null, trailing: null };
-      put('sheet-leading', leading, still);
-      put('sheet-trailing', trailing, still);
+      const { leading, trailing } = slotsOf(head);
+      put('sheet-leading', leading, still, slide, fresh);
+      put('sheet-trailing', trailing, still, slide, fresh);
+      return true;
     };
 
-    tick();
-    const every = window.setInterval(tick, 90);
+    /* Every frame while a sheet is up (a slide has to be caught the frame it
+       starts), and otherwise only when the page changes. */
+    let frame = 0;
+    let quietUntil = 0;
+    const loop = () => {
+      frame = 0;
+      const up = tick();
+      if (up || performance.now() < quietUntil) frame = requestAnimationFrame(loop);
+    };
+    const wake = () => {
+      quietUntil = performance.now() + 600;
+      if (!frame) frame = requestAnimationFrame(loop);
+    };
+    const watch = new MutationObserver(wake);
+    watch.observe(document.body, { childList: true, subtree: true });
+    wake();
+
     const off = onGlassButton((id) => {
       if (id === 'sheet-leading' || id === 'sheet-trailing') els[id]?.click();
     });
     return () => {
-      window.clearInterval(every);
+      watch.disconnect();
+      if (frame) cancelAnimationFrame(frame);
       off.then((x) => x.unregister()).catch(() => {});
       for (const id of IDS) removeGlassButton(id);
       document.documentElement.classList.remove(CLASS);

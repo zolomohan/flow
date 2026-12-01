@@ -228,6 +228,9 @@ export interface GlassBarArgs {
 export function placeSheetButton(b: {
   id: string; symbol: string; x: number; y: number; size: number; visible: boolean;
   prominent?: boolean; disabled?: boolean;
+  /** Riding with a sheet: from here to `x`/`y`, over `duration` seconds on
+   *  the cubic `curve`. */
+  fromX?: number; fromY?: number; duration?: number; curve?: number[];
 }) {
   if (!onIOS) return;
   invoke(`plugin:${PLUGIN}|place_button`, b).catch(() => {});
