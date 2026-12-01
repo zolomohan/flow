@@ -186,6 +186,9 @@ export function Transactions({
   const [paidBy, setPaidBy] = useState<PaidBy>('anyone');
   const [labelIds, setLabelIds] = useState<string[]>([]);
   const [showFilters, setShowFilters] = useState(false);
+  /** The phone's filter sheet: which long list is open, one at a time. */
+  const [fold, setFold] = useState<string | null>(null);
+  const toggleFold = (id: string) => setFold((now) => (now === id ? null : id));
   const phone = useMediaQuery(PHONE);
   /* On a phone the tick boxes stand only while choosing: Select in the head,
      or a long press on a row, puts them up, and Done takes them away. */
@@ -806,23 +809,7 @@ export function Transactions({
   if (selectable) everSelectable.current = true;
   // The kind strip lives in the sheet on a phone, so it counts as a filter.
   const phoneFilterCount = activeFilters + (kind === 'all' ? 0 : 1) + (range === 'all' ? 0 : 1);
-  // The same groups, hung off the button on a window and in a sheet on a
-  // phone, where a popup over the list has nowhere to sit.
-  const filterGroups = (
-    <>
-      <div className="filter-group">
-        <div className="filter-head">
-          <span>Accounts</span>
-          {accountIds.length > 0 && (
-            <Segmented
-              options={SIDES}
-              value={side}
-              onChange={setSide}
-              name="tx-side"
-              size="sm"
-            />
-          )}
-        </div>
+  const accountChips = (
         <div className="chip-row">
           {live.map((a) => (
             <Chip
@@ -850,62 +837,8 @@ export function Transactions({
             </span>
           )}
         </div>
-        {accountIds.length > 0 && side !== 'either' && (
-          <p className="filter-note">
-            {side === 'from' ? 'Money leaving' : 'Money arriving in'}{' '}
-            {accountIds.length === 1 ? 'that account' : 'those accounts'}, which only
-            narrows transfers, since income and expenses touch one side.
-          </p>
-        )}
-      </div>
-
-      <div className="filter-group">
-        <span>Paid by</span>
-        <Segmented
-          options={PAID_BY}
-          value={paidBy}
-          onChange={setPaidBy}
-          name="tx-paid-by"
-          size="sm"
-        />
-        {paidBy !== 'anyone' && (
-          <p className="filter-note">
-            {paidBy === 'others'
-              ? 'Bills a friend paid, where your share is what you owe them. None of your accounts moved for them.'
-              : 'Everything that went through an account of yours, leaving out the bills a friend paid.'}
-          </p>
-        )}
-      </div>
-
-      {kind === 'transfer' ? (
-        <div className="filter-group">
-          <span>Categories</span>
-          <p className="filter-note">
-            Transfers move money between your own accounts, so they are never
-            categorised. Filter them by account instead.
-          </p>
-        </div>
-      ) : (
-        <div className="filter-group">
-          <div className="filter-head">
-            <span>Categories</span>
-            <div className="filter-head-tools">
-              <Segmented
-                options={CATEGORY_MODES}
-                value={categoryMode}
-                onChange={setCategoryMode}
-                name="tx-category-mode"
-                size="sm"
-              />
-            </div>
-          </div>
-          {categoryMode === 'hide' && (
-            <p className="filter-note">
-              {categoryIds.length
-                ? 'Entries filed under the ones picked are left out, along with any bill split across them.'
-                : 'Pick the categories to leave out of the list.'}
-            </p>
-          )}
+  );
+  const categoryTree = (
           <div className="chip-tree">
             {/* Categories with nothing under them — income is a
                 flat list — share one row rather than a line each. */}
@@ -962,12 +895,8 @@ export function Transactions({
               );
             })}
           </div>
-        </div>
-      )}
-
-      {labels.length > 0 && (
-        <div className="filter-group">
-          <span>Labels</span>
+  );
+  const labelChips = (
           <div className="chip-row">
             {labels.map((label) => (
               <Chip
@@ -986,6 +915,89 @@ export function Transactions({
               </Chip>
             ))}
           </div>
+  );
+  // The same groups, hung off the button on a window and in a sheet on a
+  // phone, where a popup over the list has nowhere to sit.
+  const filterGroups = (
+    <>
+      <div className="filter-group">
+        <div className="filter-head">
+          <span>Accounts</span>
+          {accountIds.length > 0 && !phoneLedger && (
+            <Segmented
+              options={SIDES}
+              value={side}
+              onChange={setSide}
+              name="tx-side"
+              size="sm"
+            />
+          )}
+        </div>
+        {accountChips}
+        {accountIds.length > 0 && side !== 'either' && (
+          <p className="filter-note">
+            {side === 'from' ? 'Money leaving' : 'Money arriving in'}{' '}
+            {accountIds.length === 1 ? 'that account' : 'those accounts'}, which only
+            narrows transfers, since income and expenses touch one side.
+          </p>
+        )}
+      </div>
+
+      <div className="filter-group">
+        <span>Paid by</span>
+        <Segmented
+          options={PAID_BY}
+          value={paidBy}
+          onChange={setPaidBy}
+          name="tx-paid-by"
+          size="sm"
+        />
+        {paidBy !== 'anyone' && (
+          <p className="filter-note">
+            {paidBy === 'others'
+              ? 'Bills a friend paid, where your share is what you owe them. None of your accounts moved for them.'
+              : 'Everything that went through an account of yours, leaving out the bills a friend paid.'}
+          </p>
+        )}
+      </div>
+
+      {kind === 'transfer' ? (
+        <div className="filter-group">
+          <span>Categories</span>
+          <p className="filter-note">
+            Transfers move money between your own accounts, so they are never
+            categorised. Filter them by account instead.
+          </p>
+        </div>
+      ) : (
+        <div className="filter-group">
+          <div className="filter-head">
+            <span>Categories</span>
+            <div className="filter-head-tools">
+              <Segmented
+                options={CATEGORY_MODES}
+                value={categoryMode}
+                onChange={setCategoryMode}
+                name="tx-category-mode"
+                size="sm"
+              />
+            </div>
+          </div>
+          {categoryMode === 'hide' && (
+            <p className="filter-note">
+              {categoryIds.length
+                ? 'Entries filed under the ones picked are left out, along with any bill split across them.'
+                : 'Pick the categories to leave out of the list.'}
+            </p>
+          )}
+          {categoryTree}
+        </div>
+      )}
+
+      {labels.length > 0 && (
+        <div className="filter-group">
+          <span>Labels</span>
+          {labelChips}
         </div>
       )}
 
@@ -1200,7 +1212,7 @@ export function Transactions({
             </>
           }
         >
-          <div className="filter-sheet">
+          <div className="filter-sheet fs">
             <div className="filter-group">
               <span>Type</span>
               <Segmented options={KIND_FILTERS} value={kind} onChange={setKind} name="tx-filter-m" size="sm" />
@@ -1241,7 +1253,76 @@ export function Transactions({
                 )}
               </AnimatePresence>
             </div>
-            {filterGroups}
+            <div className="filter-group">
+              <span>Paid by</span>
+              <Segmented options={PAID_BY} value={paidBy} onChange={setPaidBy} name="tx-paid-by-m" size="sm" />
+            </div>
+            {/* The long lists fold, one open at a time, each saying on its
+                row what is picked in it. */}
+            <div className="fs-group">
+              <FilterFold
+                id="accounts"
+                icon="wallet"
+                title="Accounts"
+                summary={
+                  accountIds.length === 0
+                    ? 'All'
+                    : accountIds.length === 1
+                      ? accounts.find((a) => a.id === accountIds[0])?.name ?? '1 account'
+                      : `${accountIds.length} accounts`
+                }
+                open={fold === 'accounts'}
+                onToggle={toggleFold}
+              >
+                {accountChips}
+              </FilterFold>
+              <FilterFold
+                id="categories"
+                icon="shapes"
+                title="Categories"
+                summary={
+                  kind === 'transfer'
+                    ? 'Not for transfers'
+                    : categoryIds.length === 0
+                      ? 'All'
+                      : `${categoryMode === 'hide' ? 'Hiding ' : ''}${
+                          categoryIds.length === 1
+                            ? categories.find((c) => c.id === categoryIds[0])?.name ?? '1'
+                            : `${categoryIds.length}`
+                        }${categoryIds.length === 1 ? '' : ' categories'}`
+                }
+                open={fold === 'categories'}
+                onToggle={toggleFold}
+                disabled={kind === 'transfer'}
+              >
+                <Segmented
+                  options={CATEGORY_MODES}
+                  value={categoryMode}
+                  onChange={setCategoryMode}
+                  name="tx-category-mode-m"
+                  size="sm"
+                />
+                {categoryTree}
+              </FilterFold>
+              {labels.length > 0 && (
+                <FilterFold
+                  id="labels"
+                  icon="tag"
+                  title="Labels"
+                  summary={
+                    labelIds.length === 0
+                      ? 'Any'
+                      : labelIds.length === 1
+                        ? labels.find((l) => l.id === labelIds[0])?.name ?? '1 label'
+                        : `${labelIds.length} labels`
+                  }
+                  open={fold === 'labels'}
+                  onToggle={toggleFold}
+                >
+                  {labelChips}
+                </FilterFold>
+              )}
+            </div>
           </div>
         </Sheet>
       )}
@@ -1958,4 +2039,37 @@ function whenLabel(day: string): string {
 function folderRecency(f: Folder): string {
   const made = f.createdAt.slice(0, 10);
   return f.lastAt && f.lastAt.slice(0, 10) > made ? f.lastAt.slice(0, 10) : made;
+}
+
+/** One of the phone filter sheet's long lists, folded under a row that says
+ *  what is picked in it: tapped, it opens (and any other one shuts). */
+function FilterFold({
+  id, icon, title, summary, open, onToggle, disabled, children,
+}: {
+  id: string;
+  icon: string;
+  title: string;
+  summary: string;
+  open: boolean;
+  onToggle: (id: string) => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={`fs-fold ${open ? 'is-open' : ''}`}>
+      <button
+        type="button"
+        className="fs-row"
+        onClick={() => onToggle(id)}
+        disabled={disabled}
+        aria-expanded={open}
+      >
+        <span className="fs-icon"><Icon name={icon} size={16} /></span>
+        <span className="fs-title">{title}</span>
+        <span className={`fs-summary ${summary === 'All' || summary === 'Any' ? '' : 'is-set'}`}>{summary}</span>
+        <Icon name="chevron-down" size={16} className="fs-chevron" />
+      </button>
+      {open && <div className="fs-body">{children}</div>}
+    </section>
+  );
 }

@@ -5714,3 +5714,97 @@ html:not(#_) .pf-sleeve-amount {
 /* A sleeve card's invested/return bar runs to its edges too. */
 html:not(#_) .pf-sleeve .hero-split { margin-top: 2px; }
 html:not(#_) .pf-sleeve .hero-split-bar { margin-inline: -16px; }
+
+/* ==================================================================
+   The ledger's filter sheet on the phone: the quick switches on top as
+   full-width segmented controls, then the long lists as one inset group
+   of rows, each saying what is picked in it and opening (one at a time)
+   onto its chips, sized for a thumb.
+   ================================================================== */
+@media (max-width: 760px) {
+  html:not(#_) .fs { display: grid; gap: 18px; padding-bottom: 16px; }
+  html:not(#_) .fs > .filter-group { display: grid; gap: 8px; padding: 0; border: 0; }
+  html:not(#_) .fs > .filter-group > span {
+    padding-left: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: var(--wide);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  html:not(#_) .fs .segmented { width: 100%; }
+  html:not(#_) .fs .segmented .segment { flex: 1; min-height: 36px; font-size: 14px; }
+
+  .fs-group {
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    overflow: hidden;
+  }
+  .fs-fold + .fs-fold { border-top: 1px solid var(--line-soft); }
+  .fs-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 54px;
+    padding: 8px 14px;
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 180ms var(--ease);
+  }
+  .fs-row:active:not(:disabled) { background: color-mix(in srgb, var(--ink) 6%, transparent); transition-duration: 0ms; }
+  .fs-row:disabled { opacity: 0.5; }
+  .fs-icon {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border-radius: 9px;
+    background: var(--surface-inset);
+    color: var(--ink-2);
+  }
+  .fs-title { flex: none; font-size: 15.5px; font-weight: 600; color: var(--ink); }
+  .fs-summary {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    font-size: 14px;
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fs-summary.is-set { color: var(--blue); font-weight: 600; }
+  .fs-chevron { flex: none; color: var(--ink-4); transition: transform 220ms var(--ease); }
+  .fs-fold.is-open .fs-chevron { transform: rotate(180deg); }
+  .fs-body {
+    display: grid;
+    gap: 12px;
+    padding: 2px 14px 16px;
+    animation: tx-parts-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  /* Chips a thumb can land on. */
+  html:not(#_) .fs-body .chip {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  html:not(#_) .fs-body .chip-row { gap: 8px; }
+  html:not(#_) .fs-body .cat-branch { display: grid; gap: 8px; }
+  html:not(#_) .fs-body .cat-children { gap: 8px; padding-left: 10px; }
+
+  /* The chips saying what the list is narrowed by sit clear of the pinned
+     head, which overlapped their tops by the margin it takes back. */
+  html:not(#_) .phone-ledger-head ~ .filter-summary { margin-top: 12px; padding-block: 4px; }
+}
+
+/* A sheet's footer on the phone sits into the home indicator's strip, as
+   iOS's own bottom bars do, rather than a full strip plus its own padding
+   below the buttons. */
+@media (max-width: 760px) {
+  html:not(#_) .sheet-foot {
+    padding-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 6px));
+  }
+}
