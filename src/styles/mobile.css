@@ -19,98 +19,6 @@
   --glass-ink: #fff;
 }
 
-/* ------------------------------------------------------------ fields
-
-   Every field on the phone is Liquid Glass: a text box, a dropdown, a date,
-   a search, the amount, the composer. Drawn in the page rather than by
-   UIKit (a UITextField can't live inside the web view's scroll), so these
-   follow Settings > Accessibility's Regular or Clear as the native glass
-   does: Regular a frosted pane, Clear a thinner one with the page showing
-   through. Under Reduce Transparency they go back to plain (tokens.css).
-
-   The form fields carry no backdrop blur: a sheet is one flat colour, so a
-   blur there would cost a layer per field on every frame the sheet moves
-   and show nothing. The fields that float over moving content — searches,
-   the composer — blur for real (`--field-blur-float`). */
-@media (max-width: 760px) {
-  :root {
-    --field-h: 46px;
-    --field-r: 16px;
-    --field-r-search: 999px;
-    --field-font: 16px;
-    /* Clear, the default: a thin pane, its edge drawn by the light on it. */
-    --field-bg:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0)),
-      color-mix(in srgb, var(--ink) 4.5%, transparent);
-    --field-border: color-mix(in srgb, var(--ink) 9%, transparent);
-    --field-border-hover: color-mix(in srgb, var(--ink) 14%, transparent);
-    --field-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.95),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.4),
-      0 1px 1px rgba(16, 24, 48, 0.03);
-    --field-blur: none;
-    --field-blur-float: blur(12px) saturate(1.7);
-    --field-focus-bg:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.5)),
-      color-mix(in srgb, var(--blue) 5%, transparent);
-    --field-focus-border: color-mix(in srgb, var(--blue) 55%, rgba(255, 255, 255, 0.6));
-    --field-focus-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      0 0 0 4px color-mix(in srgb, var(--blue) 16%, transparent),
-      0 10px 24px -14px color-mix(in srgb, var(--blue) 55%, transparent);
-    --field-disabled-bg: color-mix(in srgb, var(--ink) 5%, transparent);
-  }
-  /* Regular: frosted, more of the pane and less of what is behind it. */
-  :root[data-liquid='regular'] {
-    --field-bg:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.2)),
-      color-mix(in srgb, var(--ink) 6.5%, transparent);
-    --field-border: color-mix(in srgb, var(--ink) 8%, rgba(255, 255, 255, 0.6));
-    --field-shadow:
-      inset 0 1px 0 #fff,
-      inset 0 -1px 0 rgba(255, 255, 255, 0.5),
-      0 1px 2px rgba(16, 24, 48, 0.05),
-      0 6px 16px -12px rgba(16, 24, 48, 0.35);
-    --field-blur-float: blur(22px) saturate(1.9);
-  }
-  :root:not([data-theme='light']) {
-    --field-bg:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)),
-      rgba(40, 44, 60, 0.28);
-    --field-border: rgba(255, 255, 255, 0.12);
-    --field-border-hover: rgba(255, 255, 255, 0.2);
-    --field-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.03),
-      0 8px 20px -14px rgba(0, 0, 0, 0.7);
-    --field-focus-bg:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05)),
-      color-mix(in srgb, var(--blue) 10%, rgba(40, 44, 60, 0.4));
-    --field-focus-border: color-mix(in srgb, var(--blue) 60%, rgba(255, 255, 255, 0.2));
-    --field-focus-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.18),
-      0 0 0 4px color-mix(in srgb, var(--blue) 24%, transparent);
-    --field-disabled-bg: rgba(255, 255, 255, 0.04);
-  }
-  :root:not([data-theme='light'])[data-liquid='regular'] {
-    --field-bg:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05)),
-      rgba(40, 44, 60, 0.55);
-    --field-border: rgba(255, 255, 255, 0.16);
-  }
-
-  /* The ones that float: glass that blurs what passes under it. */
-  .search-box .input,
-  .filter-search,
-  .select-screen .select-search,
-  .ask-composer,
-  .add-chat-compose {
-    -webkit-backdrop-filter: var(--field-blur-float);
-    backdrop-filter: var(--field-blur-float);
-  }
-}
-html:root:root:root[data-transparency='reduce'] { --field-blur-float: none; }
-
 /* ==================================================================
    flow on a phone.
 
@@ -497,34 +405,36 @@ html:root:root:root[data-transparency='reduce'] { --field-blur-float: none; }
 
   /* --------------------------------------------------------------- fields */
 
-  /* Height, type size and glass come from the `--field-*` tokens at the top
-     of this file; only the insets are said here. The type is 16px for every
-     field alike, since below that iOS zooms the page the moment one takes
-     focus. */
-  .input { padding: 0 14px; }
-  .textarea { height: auto; min-height: var(--field-h); padding: 12px 14px; line-height: 1.3; }
-  .select-trigger { padding: 0 12px 0 14px; }
-  .date-field { padding: 0 12px 0 13px; }
+  /* 16px is not a taste: below it iOS zooms the page the moment a field takes
+     focus, and an app with no address bar has no way back out of that zoom.
+     Everything that is genuinely an <input> gets it; the controls that only
+     look like one — a select trigger, a date button — cannot trigger the
+     zoom and keep a size that suits the row they sit in. */
+  .input {
+    height: 42px;
+    font-size: 16px;
+  }
+  .textarea { height: auto; min-height: 42px; padding: 10px 12px; }
+  .select-trigger,
+  .date-field { height: 42px; font-size: 15px; }
   .field-label { margin-bottom: 5px; }
 
   /* The ones whose width is set by the column they sit in rather than by the
      form, and which the taller field would otherwise burst. */
   /* Wide enough for the hour, the minutes, AM or PM and the clock glyph;
      at 104 the meridiem was cut to its first letter. */
-  .time-input { width: 140px; }
+  .time-input { width: 128px; }
   .person-weight .input { width: 62px; height: 38px; padding: 0 8px; }
   .person-amount .input,
   .split-line-note { height: 38px; }
   .person-add .input { height: 40px; }
   .cat-sub-new .input { width: 148px; height: 34px; }
   .filter-search { width: 100%; }
-  .filter-search { padding: 0 8px 0 14px; }
-  .filter-search .input { height: calc(var(--field-h) - 2px); }
+  .filter-search .input { height: 34px; }
   .tpl-naming .input { height: 36px; }
   .import-until .date-field { min-height: 36px; }
   .name-input { width: 100%; }
   .search-box .input { padding-left: 38px; }
-  .search-box > svg { left: 14px; }
 
   .select-menu { max-height: min(48dvh, 320px); }
   .select-option { padding: 10px 9px; font-size: 14px; }
@@ -1817,16 +1727,9 @@ html:root:root:root[data-transparency='reduce'] { --field-blur-float: none; }
   margin: 0 12px;
   padding: 6px 6px 6px 8px;
   margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  border: 1px solid var(--field-border);
+  border: 1px solid var(--line);
   border-radius: 22px;
-  background: var(--field-bg);
-  box-shadow: var(--field-shadow);
-  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
-}
-.add-chat-compose:focus-within {
-  background: var(--field-focus-bg);
-  border-color: var(--field-focus-border);
-  box-shadow: var(--field-focus-shadow);
+  background: var(--surface);
 }
 .add-chat-compose textarea {
   flex: 1;
@@ -4384,13 +4287,8 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     margin: 0 12px max(8px, calc(env(safe-area-inset-bottom, 0px) + 10px - var(--kb, 0px)));
     padding: 5px;
     border-radius: 24px;
-    border-color: var(--field-border);
-    box-shadow: var(--field-shadow);
-  }
-  .ask-composer:focus-within {
-    background: var(--field-focus-bg);
-    border-color: var(--field-focus-border);
-    box-shadow: var(--field-focus-shadow);
+    border-color: var(--line);
+    box-shadow: 0 6px 20px -10px rgba(16, 24, 48, 0.28);
   }
   .ask-compose-row { align-items: flex-end; gap: 2px; }
   .ask-composer textarea {
@@ -4825,17 +4723,11 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   top: 0;
   z-index: 2;
   margin: 0 0 14px;
-  height: var(--field-h);
-  padding: 0 16px;
-  border: 1px solid var(--field-border);
-  border-radius: var(--field-r-search);
-  background: var(--field-bg);
-  box-shadow: var(--field-shadow);
-}
-.select-screen .select-search:focus-within {
-  background: var(--field-focus-bg);
-  border-color: var(--field-focus-border);
-  box-shadow: var(--field-focus-shadow);
+  padding: 11px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 0 0 8px var(--bg);
 }
 .select-screen-head .sheet-head-cancel {
   background: var(--surface);

@@ -411,29 +411,6 @@
   --amber: #f5c542;
 }
 
-/* ------------------------------------------------------------ fields
-
-   Every place you type or pick — a text field, a dropdown, a date, a
-   search, the composer — reads these, so they all change together. This is
-   the desktop's look: a white field with a hairline, ringed blue in focus.
-   On the phone `mobile.css` swaps them for Liquid Glass. */
-:root {
-  --field-h: 38px;
-  --field-r: var(--r-md);
-  /* Search is a capsule wherever it sits: it is a different kind of field. */
-  --field-r-search: var(--r-md);
-  --field-font: 13.5px;
-  --field-bg: var(--surface);
-  --field-border: var(--line);
-  --field-border-hover: var(--line-strong);
-  --field-shadow: none;
-  --field-blur: none;
-  --field-focus-bg: var(--field-bg);
-  --field-focus-border: var(--blue);
-  --field-focus-shadow: var(--ring);
-  --field-disabled-bg: var(--surface-inset);
-}
-
 /* ------------------------------------------------------------ less glass
 
    The glass circles and bars drawn solid: no blur, and the surface
@@ -443,16 +420,6 @@ html:root[data-transparency='reduce'] {
   --glass-bg: var(--surface);
   --glass-border: var(--line);
   --glass-blur: none;
-}
-/* Fields go back to the desktop's plain ones: solid, one hairline. Said
-   loudly enough to outrank the phone's glass in either theme. */
-html:root:root:root[data-transparency='reduce'] {
-  --field-bg: var(--surface);
-  --field-border: var(--line);
-  --field-border-hover: var(--line-strong);
-  --field-shadow: none;
-  --field-blur: none;
-  --field-focus-bg: var(--surface);
 }
 :root[data-transparency='reduce'] *,
 :root[data-transparency='reduce'] *::before,
