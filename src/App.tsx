@@ -363,9 +363,11 @@ function Shell() {
       if (canBack) swipedBack();
       else setRoute(isInvestmentRoute(route) ? 'investments' : 'overview');
     },
-    // The drawer is the Dashboard's: everywhere else a swipe from the left
-    // edge is back, and nothing else.
-    canOpen: route === 'overview',
+    // The drawer opens from every tab's own page (Dashboard, Assets, Cards,
+    // the Ledger), as on the Dashboard; a page stacked over a tab, or one
+    // from the drawer, has back there instead. A ledger row's own sideways
+    // swipe still wins (`data-no-swipe` on SwipeRow).
+    canOpen: NATIVE_TAB_ROUTES.has(route) && !stackedEarly,
   });
   /* Pages reached through the drawer are a step aside from the tabs, not a
      tab of their own: they take the whole screen, and back (the edge swipe)

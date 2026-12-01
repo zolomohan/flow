@@ -1485,7 +1485,9 @@ export function TransactionSheet({
               options={accountOptions}
               value={accountId}
               onChange={setAccountId}
-              placeholder="Choose an account"
+              // The field's label already says what goes here.
+              placeholder="-"
+              title="From account"
             />
           ) : (
             <OptionRail
@@ -1528,7 +1530,8 @@ export function TransactionSheet({
                     options={accountOptions.filter((o) => o.value !== accountId)}
                     value={toAccountId}
                     onChange={setToAccountId}
-                    placeholder="Choose an account"
+                    placeholder="-"
+                    title="To account"
                   />
                 )}
               </Field>

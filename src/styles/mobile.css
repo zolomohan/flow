@@ -5372,3 +5372,147 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   }
   html:not(#_) .split-recap-amount { font-size: 14.5px; }
 }
+
+/* ==================================================================
+   The ledger's select card on the phone: the count, Select all and a full
+   close on top; under them every change as a tile, three to a row, each
+   a glyph over its word and 60pt tall, so nothing has to be aimed at.
+   ================================================================== */
+@media (max-width: 760px) {
+  html:not(#_) .bulk-bar {
+    display: grid;
+    gap: 10px;
+    padding: 10px 12px 12px;
+    border-radius: 26px;
+  }
+  .bulk-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+  }
+  html:not(#_) .bulk-top .bulk-count { flex: 1; padding-left: 4px; font-size: 14px; }
+  html:not(#_) .bulk-top .bulk-count strong { font-size: 18px; }
+  .bulk-all {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: var(--r-full);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--blue);
+  }
+  .bulk-all:active { background: var(--surface-inset); }
+  html:not(#_) .bulk-top .icon-btn { border-radius: 99px; background: var(--surface-inset); color: var(--ink-2); }
+
+  .bulk-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .bulk-grid > .select { min-width: 0; }
+  html:not(#_) :is(.bulk-grid .select-trigger, .bulk-tile) {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 4px;
+    width: 100%;
+    height: 60px;
+    padding: 6px 4px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--surface-inset);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    text-align: center;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 160ms var(--ease), background-color 160ms var(--ease);
+  }
+  html:not(#_) .bulk-grid .select-trigger .select-caret { display: none; }
+  html:not(#_) .bulk-grid .select-placeholder {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  html:not(#_) :is(.bulk-grid .select-trigger, .bulk-tile):active:not(:disabled) {
+    transform: scale(0.95);
+    background: color-mix(in srgb, var(--ink) 12%, var(--surface-inset));
+    transition-duration: 0ms;
+  }
+  html:not(#_) :is(.bulk-grid .select-trigger, .bulk-tile):disabled { opacity: 0.4; }
+  .bulk-tile.is-ask { color: var(--blue); }
+  .bulk-tile.is-danger { color: var(--red); }
+}
+
+/* ==================================================================
+   Templates on the phone: a list that reads as the ledger does. Each row
+   is the whole width to tap (it writes a transaction from the template):
+   the category's tile, the name over what it holds on one line, and how
+   much it is used at the right, small. Edit and Delete are swiped to.
+   ================================================================== */
+@media (max-width: 760px) {
+  html:not(#_) .tpl-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 10px 14px;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 200ms var(--ease);
+  }
+  html:not(#_) .tpl-row:has(.tpl-name:active) {
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    transition-duration: 0ms;
+  }
+  html:not(#_) .tpl-row + .tpl-row { border-top: 0; }
+  html:not(#_) .tpl-row + .tpl-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 66px;
+    right: 0;
+    height: 1px;
+    background: var(--line-soft);
+  }
+  html:not(#_) .tpl-glyph {
+    grid-row: auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  html:not(#_) .tpl-glyph svg { width: 19px; height: 19px; }
+  html:not(#_) .tpl-name {
+    position: static;
+    gap: 3px;
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  /* The whole row is the name's to tap. */
+  html:not(#_) .tpl-name::after { content: ''; position: absolute; inset: 0; }
+  html:not(#_) .tpl-name em {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 450;
+    color: var(--ink-3);
+  }
+  html:not(#_) .tpl-name em .tx-label { margin-left: 6px; vertical-align: 1px; }
+  html:not(#_) .tpl-used {
+    align-self: center;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  html:not(#_) .tpl-used em { font-size: 11.5px; opacity: 1; color: var(--ink-4); }
+  /* The description under the title is the desktop's lead-in: on the phone
+     the list explains itself. */
+  .screen:has(> .card > .tpl-list) > .screen-head p { display: none; }
+}

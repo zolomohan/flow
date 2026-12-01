@@ -117,10 +117,12 @@ export function Templates({
 
                   <span className="tpl-used">
                     {template.usedCount === 0
-                      ? 'Not used yet'
-                      : `Used ${template.usedCount} ${
-                          template.usedCount === 1 ? 'time' : 'times'
-                        }`}
+                      ? phone ? 'New' : 'Not used yet'
+                      : phone
+                        ? `${template.usedCount}×`
+                        : `Used ${template.usedCount} ${
+                            template.usedCount === 1 ? 'time' : 'times'
+                          }`}
                     {template.lastUsedAt && <em>{dayLabel(template.lastUsedAt)}</em>}
                   </span>
 

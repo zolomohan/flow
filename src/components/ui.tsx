@@ -243,8 +243,11 @@ export interface SelectOption {
 /** Custom listbox — the native one can't carry colour swatches or groups. */
 export function Select({
   options, value, onChange, placeholder = 'Select…', disabled, allowClear, searchable,
-  searchPlaceholder = 'Type to filter…', clearLabel = 'None', menuWidth, title,
+  searchPlaceholder = 'Type to filter…', clearLabel = 'None', menuWidth, title, icon,
 }: {
+  /** A glyph before the placeholder, for a trigger that is an action's tile
+   *  (the phone's bulk card) rather than a field. */
+  icon?: string;
   options: SelectOption[];
   /** What the phone's full-screen list is headed with. Left out, the
    *  placeholder says it. */
@@ -495,7 +498,10 @@ export function Select({
             {selected.label}
           </span>
         ) : (
-          <span className="select-placeholder">{placeholder}</span>
+          <span className="select-placeholder">
+            {icon && <Icon name={icon} size={18} className="select-icon" />}
+            {placeholder}
+          </span>
         )}
         <Icon name="chevrons-up-down" size={15} className="select-caret" />
       </button>

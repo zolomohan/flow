@@ -661,18 +661,15 @@ export function Transactions({
       /* the store has already said what went wrong */
     }
   };
+  /* Swiping right (the left edge) is for changing the row itself: Delete at
+     the outside, then Owed and Split. Swiping left (the right edge) is for
+     filing it and asking about it: Folder, Label, and Ask AI at the end. */
+  const askAboutOne = (tx: Transaction) => {
+    if (onQuickAsk) onQuickAsk([tx.id], [tx]);
+    else setQuick({ ids: [tx.id], known: [tx] });
+  };
   const swipeActions = (tx: Transaction): { leading: SwipeAction[]; trailing: SwipeAction[] } => ({
     leading: [
-      { icon: 'bookmark', label: 'Label', tone: 'purple', onClick: () => openTags(tx, 'labels') },
-      { icon: 'folder', label: 'Folder', tone: 'blue', onClick: () => openTags(tx, 'folders') },
-    ],
-    trailing: [
-      ...(onSplitTransaction && tx.kind !== 'transfer'
-        ? [{ icon: 'split', label: 'Split', tone: 'orange' as const, onClick: () => onSplitTransaction(tx) }]
-        : []),
-      ...(onOweTransaction
-        ? [{ icon: 'user-round', label: 'Owed', tone: 'gray' as const, onClick: () => onOweTransaction(tx) }]
-        : []),
       {
         icon: 'trash-2',
         label: 'Delete',
@@ -683,6 +680,19 @@ export function Transactions({
           setConfirmingDelete(true);
         },
       },
+      ...(onOweTransaction
+        ? [{ icon: 'user-round', label: 'Owed', tone: 'gray' as const, onClick: () => onOweTransaction(tx) }]
+        : []),
+      ...(onSplitTransaction && tx.kind !== 'transfer'
+        ? [{ icon: 'split', label: 'Split', tone: 'orange' as const, onClick: () => onSplitTransaction(tx) }]
+        : []),
+    ],
+    trailing: [
+      { icon: 'folder', label: 'Folder', tone: 'blue', onClick: () => openTags(tx, 'folders') },
+      { icon: 'bookmark', label: 'Label', tone: 'purple', onClick: () => openTags(tx, 'labels') },
+      ...(onAskAbout || onQuickAsk
+        ? [{ icon: 'sparkles', label: 'Ask AI', tone: 'green' as const, onClick: () => askAboutOne(tx) }]
+        : []),
     ],
   });
 
@@ -1490,12 +1500,12 @@ export function Transactions({
             exit={{ opacity: 0, y: 12 }}
             transition={spring}
           >
+            {pickMany ? (
+              <>
             <span className="bulk-count">
               <strong>{pickedSet.size}</strong>
               selected
             </span>
-
-            {pickMany ? (
               <div className="bulk-actions">
                 <Button size="sm" tone="ghost" onClick={() => setPicked([])}>
                   Clear
@@ -1513,8 +1523,134 @@ export function Transactions({
                   {pickMany.label} {pickedSet.size}
                 </Button>
               </div>
+              </>
             ) : (
               <>
+            {phoneLedger ? (
+              /* The phone's card: what is picked and the way out on top, and
+                 every change as a tile a thumb can land on, rather than a
+                 strip of small menus scrolled sideways and 30pt glyphs. */
+              <>
+                <div className="bulk-top">
+                  <span className="bulk-count">
+                    <strong>{pickedSet.size}</strong>
+                    selected
+                  </span>
+                  {pickedSet.size < rows.length && (
+                    <button
+                      type="button"
+                      className="bulk-all"
+                      onClick={() => setPicked(rows.map((r) => r.id))}
+                      disabled={working}
+                    >
+                      Select all {rows.length.toLocaleString('en-IN')}
+                    </button>
+                  )}
+                  <IconButton icon="x" label="Clear selection" size={40} onClick={clearPicked} disabled={working} />
+                </div>
+                <div className="bulk-grid">
+              <Select
+                options={bulkCategories}
+                value={null}
+                onChange={(id) =>
+                  id &&
+                  applyToPicked(
+                    { categoryId: id },
+                    `Filed under ${categories.find((c) => c.id === id)?.name ?? 'category'}`,
+                  )
+                }
+                icon="shapes"
+                  placeholder={
+                  phoneLedger
+                    ? 'Category'
+                    : categorisable === pickedSet.size
+                      ? 'Change category'
+                      : `Change category · ${categorisable} of ${pickedSet.size}`
+                }
+                searchable
+                searchPlaceholder="Find a category"
+                disabled={working || categorisable === 0}
+              />
+              <Select
+                options={bulkAccounts}
+                value={null}
+                onChange={(id) =>
+                  id &&
+                  applyToPicked(
+                    { accountId: id },
+                    `Moved to ${accounts.find((a) => a.id === id)?.name ?? 'account'}`,
+                  )
+                }
+                icon="wallet"
+                  placeholder={phoneLedger ? 'Account' : 'Change account'}
+                searchable
+                searchPlaceholder="Find an account"
+                disabled={working}
+              />
+              <Select
+                options={bulkFolders}
+                value={null}
+                onChange={(id) => id && void fileInFolder(id)}
+                icon="folder"
+                  placeholder={phoneLedger ? 'Folder' : folders.length ? 'Into a folder' : 'No folders yet'}
+                menuWidth={440}
+                searchable
+                searchPlaceholder="Find a folder"
+                disabled={working || folders.length === 0}
+              />
+              {labels.length > 0 && (
+                <Select
+                  options={bulkLabels}
+                  value={null}
+                  onChange={(id) => id && void pinLabel(id, true)}
+                  icon="tag"
+                  placeholder={phoneLedger ? 'Label' : 'Pin a label'}
+                  searchable
+                  searchPlaceholder="Find a label"
+                  disabled={working}
+                />
+              )}
+              {wornByChosen.length > 0 && (
+                <Select
+                  options={wornByChosen}
+                  value={null}
+                  onChange={(id) => id && void pinLabel(id, false)}
+                  icon="tags"
+                  placeholder={phoneLedger ? 'Unlabel' : 'Take a label off'}
+                  searchable
+                  searchPlaceholder="Find a label"
+                  disabled={working}
+                />
+              )}
+                  {reviewable && (
+                    <button type="button" className="bulk-tile" onClick={confirmPicked} disabled={working}>
+                      <Icon name="check-check" size={18} />
+                      Reviewed
+                    </button>
+                  )}
+                  {onAskAbout && (
+                    <button type="button" className="bulk-tile is-ask" onClick={openQuick} disabled={working}>
+                      <Icon name="sparkles" size={18} />
+                      Ask AI
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="bulk-tile is-danger"
+                    onClick={() => setConfirmingDelete(true)}
+                    disabled={working}
+                  >
+                    <Icon name="trash-2" size={18} />
+                    Delete
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+            <span className="bulk-count">
+              <strong>{pickedSet.size}</strong>
+              selected
+            </span>
             <div className="bulk-fields">
               <Select
                 options={bulkCategories}
@@ -1663,6 +1799,8 @@ export function Transactions({
                 disabled={working}
               />
             </div>
+              </>
+            )}
               </>
             )}
           </motion.div>
