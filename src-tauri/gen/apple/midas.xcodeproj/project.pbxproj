@@ -17,9 +17,11 @@
 		710714ACDBC40EB52B2F8F0F /* FlowShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 04DB9F65C074A60B14D2CB19 /* FlowShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7FAC74DC1D91F3357777B02D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = C23A3DD6AB599C89F08CB10E /* LaunchScreen.storyboard */; };
 		81D87B886740BB3ADAAA2C37 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 51B5E42A060FD9230D096F54 /* UIKit.framework */; };
+		885D6481814F4BBC198D7187 /* OpenQuickChatIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92F3FB60ECA85E978EF49C54 /* OpenQuickChatIntent.swift */; };
 		92199B742AFFCE6D0B788ADC /* FlowControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4853F82B4B2C9B627BF47532 /* FlowControls.swift */; };
 		94F3BDDBFDA7492319A7DDF2 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 74159FFB421CA4F04A9C4849 /* Metal.framework */; };
 		B0E646ADFD5C4594643E39BE /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C96C4C65626E6BA7D8F68F16 /* QuartzCore.framework */; };
+		BE4A31F2CF8879AE183C3B7F /* OpenQuickChatIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92F3FB60ECA85E978EF49C54 /* OpenQuickChatIntent.swift */; };
 		D649724D56874C501A0340C0 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AAAE0140A30B91B7BB3E64D /* ShareViewController.swift */; };
 		DA5B4A10810D439D5E39924A /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 273D4BB0EA0DA9CA3FDCB2E9 /* CoreGraphics.framework */; };
 		DB8D03E1F40F67F4CDD77CE5 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 63E07ED8F7F2B18C30514465 /* WebKit.framework */; };
@@ -105,6 +107,7 @@
 		894664E74FE61321BEE769AF /* folders.rs */ = {isa = PBXFileReference; path = folders.rs; sourceTree = "<group>"; };
 		8B5ACEF48A15EEDC838A1570 /* capture.rs */ = {isa = PBXFileReference; path = capture.rs; sourceTree = "<group>"; };
 		8E502D89B7373C5C27300CC7 /* cards.rs */ = {isa = PBXFileReference; path = cards.rs; sourceTree = "<group>"; };
+		92F3FB60ECA85E978EF49C54 /* OpenQuickChatIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenQuickChatIntent.swift; sourceTree = "<group>"; };
 		944A319AB438E8FAB84751DD /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
 		A749B2C17B22991F1638E7ED /* backup.rs */ = {isa = PBXFileReference; path = backup.rs; sourceTree = "<group>"; };
 		AC80CDA6C9C9CE4321DFF691 /* shared.rs */ = {isa = PBXFileReference; path = shared.rs; sourceTree = "<group>"; };
@@ -181,6 +184,7 @@
 				38E8184A26AAB2F0BA25A737 /* FlowControls.entitlements */,
 				4853F82B4B2C9B627BF47532 /* FlowControls.swift */,
 				629E0F2A3B3A3A1371AEBEBC /* Info.plist */,
+				92F3FB60ECA85E978EF49C54 /* OpenQuickChatIntent.swift */,
 			);
 			path = FlowControls;
 			sourceTree = "<group>";
@@ -294,14 +298,14 @@
 			path = midas_iOS;
 			sourceTree = "<group>";
 		};
-		"TEMP_15FFAF4B-6DAE-41FD-8765-AD141100212B" /* x86_64 */ = {
+		"TEMP_573FD69D-8960-426A-A639-BCA37F6991A7" /* x86_64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
 			path = x86_64;
 			sourceTree = "<group>";
 		};
-		"TEMP_568072F4-32B4-488B-AC64-9514570C680F" /* arm64 */ = {
+		"TEMP_7C1F1253-3D6C-4FF8-8309-2EAEB749B219" /* arm64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
@@ -490,6 +494,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BE4A31F2CF8879AE183C3B7F /* OpenQuickChatIntent.swift in Sources */,
 				14F53B5D1379AA7582FD057C /* main.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -499,6 +504,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				92199B742AFFCE6D0B788ADC /* FlowControls.swift in Sources */,
+				885D6481814F4BBC198D7187 /* OpenQuickChatIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -623,6 +629,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas;
 				PRODUCT_NAME = "flow";
 				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
 			};
@@ -782,6 +789,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas;
 				PRODUCT_NAME = "flow";
 				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
 			};

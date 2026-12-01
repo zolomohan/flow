@@ -39,6 +39,8 @@ targets:
         buildPhase: resources
         type: folder
       - path: LaunchScreen.storyboard
+      # The Lock Screen control's intent, which runs in the app.
+      - path: FlowControls/OpenQuickChatIntent.swift
     info:
       path: midas_iOS/Info.plist
       properties:
@@ -67,6 +69,7 @@ targets:
     settings:
       base:
         DEVELOPMENT_TEAM: UV3UK25NGU
+        SWIFT_VERSION: "5.0"
         ENABLE_BITCODE: false
         ARCHS: [arm64]
         VALID_ARCHS: arm64 
