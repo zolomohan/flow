@@ -14,9 +14,9 @@
  * taken out of it, in the sidebar's own order.
  */
 
-import { useRef } from 'react';
-import { motion, useTransform } from 'motion/react';
-import { DRAWER_WIDTH, drawerProgress } from '../lib/drawer';
+import { useCallback, useRef } from 'react';
+import { motion } from 'motion/react';
+import { bindDrawerLayer } from '../lib/drawer';
 import { Icon, SiriMark } from './Icon';
 import { INVESTMENT_TABS, NAV, Sidebar, isInvestmentRoute, type Route } from './Sidebar';
 import { NATIVE_TAB_ROUTES } from '../lib/nativeTabs';
@@ -196,11 +196,12 @@ export function PhoneDrawer({
   route: Route;
   onNavigate: (route: Route) => void;
 }) {
-  const panelX = useTransform(drawerProgress, [0, 1], [-DRAWER_WIDTH / 3, 0]);
   const none = () => {};
+  // Moved and faded by `lib/drawer`, alongside the screen.
+  const bind = useCallback((el: HTMLDivElement | null) => bindDrawerLayer('panel', el), []);
 
   return (
-    <motion.div className="phone-drawer" style={{ x: panelX, opacity: drawerProgress }}>
+    <div ref={bind} className="phone-drawer">
       <Sidebar
         drawer
         hide={DRAWER_HIDES}
@@ -213,6 +214,6 @@ export function PhoneDrawer({
         canBack={false}
         canForward={false}
       />
-    </motion.div>
+    </div>
   );
 }

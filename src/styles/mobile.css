@@ -1620,6 +1620,16 @@
   z-index: 56;
   background: rgba(10, 14, 30, 0.32);
 }
+/* What the panel slides in and out in (`AddChat`): the window's own box, so
+   the fixed panel inside is placed exactly as it would be without it, and
+   touched only through the panel. */
+.add-chat-carrier {
+  position: fixed;
+  inset: 0;
+  z-index: 57;
+  pointer-events: none;
+}
+.add-chat-carrier > .add-chat { pointer-events: auto; }
 .add-chat {
   --lift: var(--kb, 0px);
   position: fixed;

@@ -10,7 +10,7 @@ import {
 import { INVESTMENT_TABS, Sidebar, isInvestmentRoute, type Route } from './components/Sidebar';
 import { MoreSheet, PhoneDrawer, TabBar } from './components/MobileChrome';
 import {
-  DRAWER_RADIUS, DRAWER_WIDTH, backFade, backProgress, drawerProgress, useDrawer, useDrawerMoving,
+  backFade, backProgress, bindDrawerLayer, drawerOut, useDrawer,
 } from './lib/drawer';
 import {
   NATIVE_TAB_ROUTES, allowGlassButtons, nativeTabsExpected, holdNativeTabs, onNativeAdd, onNativeAddLong, onNativeTab, selectNativeTab,
@@ -366,7 +366,6 @@ function Shell() {
     // edge is back, and nothing else.
     canOpen: route === 'overview',
   });
-  const drawerMoving = useDrawerMoving();
   /* Pages reached through the drawer are a step aside from the tabs, not a
      tab of their own: they take the whole screen, and back (the edge swipe)
      is the way out. */
@@ -379,15 +378,15 @@ function Shell() {
       : null),
     [phone, tabless, stacked, canBack, back, setRoute, route],
   );
-  /* The screen rides right off the panel, rounding the edge it leaves by;
-     the page inside follows a back swipe off the right edge. */
-  const screenX = useTransform(drawerProgress, [0, 1], [0, DRAWER_WIDTH]);
-  /* The corners round the moment the screen starts to move and square again
-     once it is home, rather than growing with the drag: a radius, and the
-     custom property the page inside reads it from, changed on every frame
-     restyled and repainted the whole screen to follow the thumb. Only the
-     transform moves now, which the compositor does alone. */
-  const screenRadius = drawerMoving ? DRAWER_RADIUS : 0;
+  /* The screen rides right off the panel, rounding the edge it leaves by.
+     `lib/drawer` moves it, and rounds it, straight on the element: the slide
+     runs on the compositor, and nothing of it renders the shell again. */
+  // After every render, since the shell is not there yet on the first one.
+  useLayoutEffect(() => {
+    bindDrawerLayer('screen', phone ? mainRef.current : null);
+  });
+  useEffect(() => () => bindDrawerLayer('screen', null), []);
+  // The page inside follows a back swipe off the right edge.
   const pageX = useTransform(backProgress, (v) => v * (mainRef.current?.clientWidth || window.innerWidth));
   /* The phone's +: a chat panel rather than the form (see `AddChat`). The
      tab bar steps away while it is up, half or full. */
@@ -453,10 +452,19 @@ function Shell() {
      frame by frame, so it steps down the moment the screen starts to move
      and comes back once the screen is home. */
   useEffect(() => {
-    if (!drawerMoving) return;
-    holdNativeTabs(true);
-    return () => holdNativeTabs(false);
-  }, [drawerMoving]);
+    let held = false;
+    const hold = (out: boolean) => {
+      if (out === held) return;
+      held = out;
+      holdNativeTabs(out);
+    };
+    hold(drawerOut.get());
+    const off = drawerOut.on('change', hold);
+    return () => {
+      off();
+      hold(false);
+    };
+  }, []);
   /* The glass UIKit draws into a page's head belongs to that page alone:
      anything another page left up comes down the moment the route moves. */
   useEffect(() => {
@@ -1018,20 +1026,7 @@ function Shell() {
           over one (a folder, a holding) draw their own, so this is null
           while one is up. */}
       <PageBackContext.Provider value={pageBack}>
-      <motion.main
-        ref={mainRef}
-        className={`main ${phone && drawerMoving ? 'is-moving' : ''}`}
-        style={
-          phone
-            ? ({
-                x: screenX,
-                borderTopLeftRadius: screenRadius,
-                borderBottomLeftRadius: screenRadius,
-                '--screen-radius': `${screenRadius}px`,
-              } as never)
-            : undefined
-        }
-      >
+      <main ref={mainRef} className="main">
         {/* A strip the window is dragged by, which a phone has no use for —
             and which would otherwise sit over the top of every screen
             swallowing the taps meant for it. */}
@@ -1068,7 +1063,7 @@ function Shell() {
             </AnimatePresence>
           </div>
         )}
-      </motion.main>
+      </main>
       </PageBackContext.Provider>
 
       <TransactionSheet

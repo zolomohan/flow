@@ -18,6 +18,14 @@ import type { Transaction } from '../lib/types';
 
 const SETTLE = { type: 'spring', stiffness: 380, damping: 38, mass: 0.8 } as const;
 
+/* In and out, the slide is a Web Animation of a transform on a carrier the
+   panel sits in, which WebKit runs on the compositor. As a spring stepped
+   from JavaScript it needed the main thread on every frame, on exactly the
+   frames the main thread was busiest: the chat mounting, the field taking
+   focus, the keyboard coming up and the panel laid out again above it. */
+const ARRIVE = { duration: 420, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
+const LEAVE = { duration: 240, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: 'forwards' as const };
+
 /** The half-open panel's height, as a share of the screen. */
 const COMPACT = 0.52;
 
@@ -61,7 +69,7 @@ export function AddChat({
      conversation, on screen at half. Only the box above it is laid out
      again, at its same width, which leaves the messages in it alone. */
   const p = useMotionValue(0);
-  const drop = useMotionValue(window.innerHeight * COMPACT + 40);
+  const drop = useMotionValue(0);
   const span = useMotionValue(0);
   const [full, setFull] = useState(false);
   const shade = useTransform(drop, [0, window.innerHeight * COMPACT], [1, 0]);
@@ -71,6 +79,9 @@ export function AddChat({
   // as it arrives at full; the shadow it casts on the page goes as it does.
   const cast = useTransform(p, (v) => 1 - v);
   const panel = useRef<HTMLElement>(null);
+  const carrier = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
+  const leaving = useRef(false);
   const body = useRef<HTMLDivElement>(null);
 
   /* The distance from full to half: the panel's height (the screen, less the
@@ -89,9 +100,18 @@ export function AddChat({
     return () => watch.disconnect();
   }, [span]);
 
+  // In from below, the way it goes out. Before the first paint, so it is
+  // never seen sitting in place for a frame first.
+  useLayoutEffect(() => {
+    carrier.current?.animate(
+      [{ transform: `translateY(${window.innerHeight * COMPACT + 40}px)` }, { transform: 'translateY(0px)' }],
+      ARRIVE,
+    );
+    shadeRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'linear' });
+  }, []);
+
   useEffect(() => {
-    // In from below, the way it goes out, with the field ready to type in.
-    animate(drop, 0, SETTLE);
+    // With the field ready to type in.
     input.current?.focus({ preventScroll: true });
     return () => chat.dispose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -139,14 +159,27 @@ export function AddChat({
 
   const settle = (to: 'compact' | 'full' | 'close') => {
     if (to === 'close') {
+      if (leaving.current) return;
+      leaving.current = true;
       onLeaving();
-      // Out on a short ease rather than the spring: a spring's last
-      // millimetres take as long as the rest of it, and nothing waits on them.
-      animate(drop, window.innerHeight * COMPACT + 40, {
-        duration: 0.24,
-        ease: [0.32, 0, 0.67, 0],
-        onComplete: onClose,
-      });
+      /* Out on a short ease rather than the spring: a spring's last
+         millimetres take as long as the rest of it, and nothing waits on
+         them. From wherever it is — still arriving, or part way down under
+         a finger — far enough that its top clears the bottom of the screen. */
+      const box = carrier.current;
+      if (!box) return onClose();
+      const at = new DOMMatrix(getComputedStyle(box).transform).m42;
+      const top = panel.current?.getBoundingClientRect().top ?? 0;
+      const end = at + Math.max(0, window.innerHeight - top) + 24;
+      for (const a of box.getAnimations()) a.cancel();
+      const shadeEl = shadeRef.current;
+      if (shadeEl) {
+        const from = Number(getComputedStyle(shadeEl).opacity);
+        for (const a of shadeEl.getAnimations()) a.cancel();
+        shadeEl.animate([{ opacity: from }, { opacity: 0 }], LEAVE);
+      }
+      box.animate([{ transform: `translateY(${at}px)` }, { transform: `translateY(${end}px)` }], LEAVE)
+        .finished.then(onClose, onClose);
       return;
     }
     setFull(to === 'full');
@@ -212,10 +245,12 @@ export function AddChat({
   return (
     <>
       <motion.div
+        ref={shadeRef}
         className="add-chat-shade"
         style={{ opacity: shade }}
         onClick={() => settle('close')}
       />
+      <div ref={carrier} className="add-chat-carrier">
       <motion.section
         ref={panel}
         className={`add-chat ${full ? 'is-full' : ''}`}
@@ -355,6 +390,7 @@ export function AddChat({
           <motion.div className="add-chat-room" style={{ height: room }} aria-hidden />
         </div>
       </motion.section>
+      </div>
     </>
   );
 }

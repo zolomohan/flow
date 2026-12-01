@@ -16,6 +16,17 @@
  * Both gestures are driven from motion values rather than state: the screen,
  * the panel and the shade move together on every frame of a drag, and a
  * render per frame would be the whole shell redrawn to follow a thumb.
+ *
+ * Under a finger the drawer is painted from JavaScript, since the finger is
+ * already a frame-by-frame thing. Once let go, though, the slide the rest of
+ * the way is handed to the browser as a Web Animation of a transform, which
+ * WebKit runs on the compositor (Core Animation on iOS). A spring stepped
+ * from JavaScript needs the main thread on every one of its frames, and the
+ * first frames of a slide are exactly when the main thread is busiest: the
+ * shell re-renders for the drawer it now has, the screen restyles for its
+ * rounded corners, the glass stops blurring, UIKit's tab bar is told to step
+ * down. Every frame those took was a frame the screen stood still and then
+ * jumped — the stutter, release build or not.
  */
 
 import { startTransition, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
@@ -29,8 +40,10 @@ export const DRAWER_WIDTH = Math.min(320, window.innerWidth * 0.8);
 /** The leading corners the screen rounds off to as it comes away. */
 export const DRAWER_RADIUS = 32;
 
-/** Quick, and barely any overshoot — a panel, not a toy. */
-export const DRAWER_SPRING: Transition = { type: 'spring', stiffness: 220, damping: 22, mass: 0.7 };
+/** The slide, let go: iOS's own deceleration curve, and over a full width
+ *  about as long as its sheets take. A shorter way left is quicker. */
+const SETTLE_MS = 380;
+const SETTLE_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
 /** Past this fraction of the way out, letting go settles open. */
 const OPEN_THRESHOLD = 0.5;
@@ -68,6 +81,130 @@ export const backProgress: MotionValue<number> = motionValue(0);
 /** The page's opacity, which hides the hand-over at the end of a back swipe:
  *  the page leaving is already off-screen, and the one arriving fades in. */
 export const backFade: MotionValue<number> = motionValue(1);
+/** Whether the screen is off the panel at all — from the first pixel of a
+ *  drag or a slide, until it is home again. */
+export const drawerOut: MotionValue<boolean> = motionValue(false);
+
+/* ------------------------------------------------------------ the layers */
+
+/** What the drawer moves, handed over by the shell (`App`, `PhoneDrawer`). */
+const layers: { screen: HTMLElement | null; panel: HTMLElement | null } = { screen: null, panel: null };
+
+/** A slide in flight on the compositor, and where it is headed. */
+let flight: { anims: Animation[]; target: number } | null = null;
+
+const screenAt = (p: number) => `translateX(${p * DRAWER_WIDTH}px)`;
+const panelAt = (p: number) => `translateX(${(p - 1) * (DRAWER_WIDTH / 3)}px)`;
+
+/** The screen rounds its leading corners, and the glass on it stops blurring,
+ *  only while it is off the panel. Written straight onto the element: as
+ *  React state it was the whole shell rendered again on the first frame of
+ *  every slide. */
+function setOut(next: boolean) {
+  if (drawerOut.get() === next) return;
+  const screen = layers.screen;
+  if (screen) {
+    screen.classList.toggle('is-moving', next);
+    const r = next ? `${DRAWER_RADIUS}px` : '';
+    screen.style.borderTopLeftRadius = r;
+    screen.style.borderBottomLeftRadius = r;
+    if (next) screen.style.setProperty('--screen-radius', r);
+    else screen.style.removeProperty('--screen-radius');
+  }
+  drawerOut.set(next);
+}
+
+/** Puts the layers where `p` says, as plain inline styles. At rest the screen
+ *  carries no transform at all, so what is fixed inside it is placed against
+ *  the window rather than the screen. */
+function paint(p: number) {
+  const { screen, panel } = layers;
+  if (screen) screen.style.transform = p > 0 ? screenAt(p) : '';
+  if (panel) {
+    panel.style.transform = panelAt(p);
+    panel.style.opacity = String(p);
+  }
+  setOut(p > 0.001);
+}
+drawerProgress.on('change', paint);
+
+/** Where the drawer is right now, a slide in flight included. */
+function current(): number {
+  if (!flight || !layers.screen) return drawerProgress.get();
+  const x = new DOMMatrix(getComputedStyle(layers.screen).transform).m41;
+  return Math.max(0, Math.min(1, x / DRAWER_WIDTH));
+}
+
+/** Stops a slide where it is and gives the drawer back to the motion value,
+ *  for a finger that has caught it on its way. */
+function halt(): number {
+  if (!flight) return drawerProgress.get();
+  const at = current();
+  const { anims } = flight;
+  flight = null;
+  drawerProgress.set(at);
+  paint(at);
+  for (const a of anims) a.cancel();
+  return at;
+}
+
+/** The rest of the way, on the compositor. */
+function settle(target: number) {
+  const from = halt();
+  const { screen, panel } = layers;
+  if (!screen || from === target) {
+    drawerProgress.set(target);
+    paint(target);
+    return;
+  }
+  if (target > 0) setOut(true);
+  const duration = Math.round(SETTLE_MS * (0.55 + 0.45 * Math.abs(target - from)));
+  const timing: KeyframeAnimationOptions = { duration, easing: SETTLE_EASE, fill: 'forwards' };
+  const anims = [screen.animate([{ transform: screenAt(from) }, { transform: screenAt(target) }], timing)];
+  if (panel) {
+    anims.push(panel.animate(
+      [{ transform: panelAt(from), opacity: from }, { transform: panelAt(target), opacity: target }],
+      timing,
+    ));
+  }
+  const mine = { anims, target };
+  flight = mine;
+  anims[0].finished.then(() => {
+    if (flight !== mine) return;
+    flight = null;
+    // The inline styles take over before the animation lets go of the
+    // layers, so there is no frame between the two.
+    drawerProgress.set(target);
+    paint(target);
+    for (const a of anims) a.cancel();
+  }, () => {});
+}
+
+/** Hands the drawer the element it moves; null when it goes away. */
+export function bindDrawerLayer(which: 'screen' | 'panel', el: HTMLElement | null) {
+  const was = layers[which];
+  if (was === el) return;
+  if (was && !el) {
+    // Off the phone layout: nothing of the drawer stays on it.
+    if (flight) halt();
+    was.style.transform = '';
+    if (which === 'screen') {
+      was.classList.remove('is-moving');
+      was.style.borderTopLeftRadius = '';
+      was.style.borderBottomLeftRadius = '';
+      was.style.removeProperty('--screen-radius');
+    }
+  }
+  layers[which] = el;
+  if (el) {
+    if (which === 'screen' && drawerOut.get()) {
+      // Bound while out: the corners and the glass follow at once.
+      drawerOut.set(false);
+      setOut(true);
+    }
+    paint(drawerProgress.get());
+  }
+}
 
 /** Anything the person is typing into, or a sheet over the page, keeps its
  *  touches: neither gesture means anything there. */
@@ -98,9 +235,9 @@ export function useDrawer({
 
   const setOpen = useCallback((next: boolean) => {
     openNow.current = next;
-    // The slide starts first; the redraw that follows from it waits its turn
-    // rather than holding up the first frames.
-    animate(drawerProgress, next ? 1 : 0, DRAWER_SPRING);
+    // The slide starts first, on the compositor; the redraw that follows from
+    // it waits its turn and can no longer hold the slide up if it is slow.
+    settle(next ? 1 : 0);
     startTransition(() => setOpenState(next));
   }, []);
 
@@ -148,7 +285,8 @@ export function useDrawer({
       /* Shut, or on its way shut: the screen still easing home after a
          pick in the drawer is not a drawer to drag. Read as open, a back
          swipe begun in that moment took the drawer out again instead. */
-      const shut = drawerProgress.get() === 0 || !openNow.current;
+      const now = current();
+      const shut = now === 0 || !openNow.current;
       if (shut && e.clientX <= BACK_EDGE && back.current.canBack) {
         mode = 'back';
         width = page.current?.clientWidth || window.innerWidth;
@@ -164,7 +302,7 @@ export function useDrawer({
       startX = lastX = e.clientX;
       startY = e.clientY;
       lastAt = e.timeStamp;
-      from = drawerProgress.get();
+      from = now;
       claimed = false;
       velocity = 0;
     };
@@ -185,9 +323,10 @@ export function useDrawer({
           if (from === 0 && dx < 0) return release();
         }
         claimed = true;
-        // The finger has it now: whatever spring was moving it lets go,
-        // rather than the two taking turns at the value every frame.
-        (mode === 'back' ? backProgress : drawerProgress).stop();
+        // The finger has it now: whatever slide was moving it lets go where
+        // it is, rather than the two taking turns at it every frame.
+        if (mode === 'back') backProgress.stop();
+        else from = halt();
       }
 
       const elapsed = e.timeStamp - lastAt;
@@ -298,7 +437,7 @@ export function useDrawer({
  * screen starts to move and comes back once it is home.
  */
 export function useDrawerMoving() {
-  const [moving, setMoving] = useState(drawerProgress.get() > 0);
-  useEffect(() => drawerProgress.on('change', (v) => setMoving(v > 0.001)), []);
+  const [moving, setMoving] = useState(drawerOut.get());
+  useEffect(() => drawerOut.on('change', (v) => startTransition(() => setMoving(v))), []);
   return moving;
 }
