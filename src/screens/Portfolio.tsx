@@ -12,7 +12,7 @@ import { motion } from 'motion/react';
 import { PriceChart, Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { BigMoney } from '../components/Money';
-import { RangePick, ValueHero } from '../components/InvestCards';
+import { HeroSplit, RangePick, ValueHero } from '../components/InvestCards';
 import { Card, CardHead, Segmented, type SegmentOption } from '../components/ui';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { api } from '../lib/api';
@@ -37,8 +37,8 @@ const CARD_DAYS = 366;
 
 const SLEEVES: { tab: InvestmentTab; name: string; icon: string; color: string }[] = [
   { tab: 'fund', name: 'Mutual funds', icon: 'trending-up', color: 'var(--violet)' },
-  { tab: 'gold', name: 'Gold', icon: 'coins', color: 'var(--amber)' },
   { tab: 'deposit', name: 'Deposits', icon: 'landmark', color: 'var(--blue)' },
+  { tab: 'gold', name: 'Gold', icon: 'coins', color: 'var(--amber)' },
 ];
 
 const sleeveOf = (kind: HoldingKind): InvestmentTab => (isDeposit(kind) ? 'deposit' : kind);
@@ -101,6 +101,7 @@ export function Portfolio({
       count: mine.length,
       worth: mine.reduce((s, h) => s + h.marketValue, 0),
       ret,
+      base,
       pct: base > 0 ? (ret / base) * 100 : null,
     }];
   });
@@ -158,11 +159,9 @@ export function Portfolio({
                 <span className="pf-sleeve-body">
                   <span className="pf-sleeve-figures">
                     <BigMoney value={group.worth} className="pf-sleeve-amount" />
-                    <span className="pf-sleeve-return">
-                      {group.pct !== null
-                        ? `${money(group.ret, { sign: true })} · ${percent(group.pct, { sign: true })}`
-                        : group.count ? "at today's rate" : 'Nothing held yet'}
-                    </span>
+                    {/* What it has made is the bar's, under; gold is weighed
+                        rather than bought, so it has neither. */}
+                    {group.count === 0 && <span className="pf-sleeve-return">Nothing held yet</span>}
                   </span>
                   <span className="pf-sleeve-chart">
                     <Sparkline
@@ -174,6 +173,13 @@ export function Portfolio({
                     />
                   </span>
                 </span>
+                {group.tab !== 'gold' && group.base > 0 && (
+                  <HeroSplit
+                    invested={group.base}
+                    gain={group.ret}
+                    {...(group.tab === 'deposit' ? { inLabel: 'Principal', gainLabel: 'Interest' } : {})}
+                  />
+                )}
               </motion.button>
             );
           })}

@@ -5711,3 +5711,6 @@ html:not(#_) .pf-sleeve-amount {
   text-overflow: ellipsis;
 }
 .pf-sleeve-chart { width: 42%; flex: none; }
+/* A sleeve card's invested/return bar runs to its edges too. */
+html:not(#_) .pf-sleeve .hero-split { margin-top: 2px; }
+html:not(#_) .pf-sleeve .hero-split-bar { margin-inline: -16px; }

@@ -96,7 +96,7 @@ export function ValueHero({
  * where the chart ends, and under it the two figures, the return with its
  * percentage. Money only, compact.
  */
-function HeroSplit({
+export function HeroSplit({
   invested, gain, inLabel = 'Invested', gainLabel = 'Return',
 }: { invested: Paise; gain: Paise; inLabel?: string; gainLabel?: string }) {
   const up = gain >= 0;
