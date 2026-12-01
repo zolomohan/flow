@@ -13,7 +13,7 @@ import {
   backFade, backProgress, bindDrawerLayer, drawerOut, useDrawer,
 } from './lib/drawer';
 import {
-  NATIVE_TAB_ROUTES, allowGlassButtons, nativeTabsExpected, holdNativeTabs, onNativeAdd, onNativeAddLong, onNativeMenu, onNativeTab, selectNativeTab,
+  NATIVE_TAB_ROUTES, allowGlassButtons, nativeTabsExpected, holdNativeTabs, onNativeAdd, onNativeAddLong, onNativeTab, selectNativeTab,
   showNativeTabs,
   type NativeTab,
 } from './lib/nativeTabs';
@@ -432,11 +432,6 @@ function Shell() {
         setRoute(tab);
       }),
       onNativeAdd(() => setAddChat(true)),
-      // The bar's menu item: the drawer, from whichever tab is up.
-      onNativeMenu(() => {
-        setAddChat(false);
-        setDrawer(true);
-      }),
       onNativeAddLong(() => {
         setAddChat(false);
         newTransactionRef.current();

@@ -17,15 +17,13 @@ const PLUGIN = 'native-tabs';
 export type NativeTab = 'overview' | 'transactions' | 'investments' | 'cards';
 /** Each tab's route and the SF Symbol it is drawn with, in order. Sent with
  *  `show`, so the bar can change without rebuilding the app. */
-const TABS: { id: NativeTab | 'menu'; symbol: string }[] = [
-  // Not a page: opens the drawer, from whichever tab is up (`onNativeMenu`).
-  { id: 'menu', symbol: 'line.3.horizontal' },
+const TABS: { id: NativeTab; symbol: string }[] = [
   { id: 'overview', symbol: 'square.grid.2x2' },
   { id: 'investments', symbol: 'chart.line.uptrend.xyaxis' },
   { id: 'cards', symbol: 'creditcard' },
   { id: 'transactions', symbol: 'list.bullet.rectangle' },
 ];
-export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id).filter((id) => id !== 'menu'));
+export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id));
 
 /** Every glass button or group the page has ever put up, so a reload or a
  *  route change can take down whichever outlived it. */
@@ -86,11 +84,6 @@ export function onNativeTab(handler: (tab: NativeTab) => void) {
 }
 
 /** The add button beside the bar. */
-/** The bar's menu item: the drawer, wanted open. */
-export function onNativeMenu(handler: () => void) {
-  return addPluginListener(PLUGIN, 'menu', () => handler());
-}
-
 export function onNativeAdd(handler: () => void) {
   return addPluginListener(PLUGIN, 'add', () => handler());
 }

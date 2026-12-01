@@ -921,12 +921,6 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
 
   @available(iOS 18.0, *)
   func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-    // The menu tab opens the drawer rather than being a page of its own.
-    if tab.identifier == "menu" {
-      UISelectionFeedbackGenerator().selectionChanged()
-      trigger("menu", data: [:])
-      return false
-    }
     if tab is UISearchTab {
       if let at = heldAt, Date().timeIntervalSince(at) < 3 {
         heldAt = nil
