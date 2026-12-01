@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-set-toasts"
+description = "Enables the set_toasts command without any pre-configured scope."
+commands.allow = ["set_toasts"]
+
+[[permission]]
+identifier = "deny-set-toasts"
+description = "Denies the set_toasts command without any pre-configured scope."
+commands.deny = ["set_toasts"]

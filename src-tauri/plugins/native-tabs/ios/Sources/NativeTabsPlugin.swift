@@ -622,6 +622,22 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     let keyboard = window.convert(end, from: window.screen.coordinateSpace)
     let page = webview.convert(webview.bounds, to: window)
     let covered = max(0, page.maxY - keyboard.minY)
+    // The composers ride the keyboard themselves, on its own curve.
+    keyboardCover = covered
+    let curve = (note.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt) ?? 7
+    if let host = webview.superview {
+      UIView.animate(
+        withDuration: duration, delay: 0,
+        options: [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState, .allowUserInteraction]
+      ) {
+        for (id, field) in self.fields where self.fieldArgs[id]?.bottom != nil {
+          if let args = self.fieldArgs[id] {
+            field.frame = self.fieldFrame(args, field, host: host, webview: webview)
+            field.layoutIfNeeded()
+          }
+        }
+      }
+    }
     let js =
       "window.dispatchEvent(new CustomEvent('native-keyboard',{detail:{height:\(Int(covered.rounded())),duration:\(Int(duration * 1000))}}))"
     webview.evaluateJavaScript(js, completionHandler: nil)
@@ -736,6 +752,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   /// the buttons, the capsules, the switches.
   private func reglass() {
     for button in buttons.values { glassButton(button) }
+    for field in fields.values { field.setClear(clearGlass) }
     for view in groups.values {
       if let control = view as? SegmentSwitch {
         control.setClear(clearGlass)
@@ -1114,6 +1131,16 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         return
       }
       let button = self.buttons[args.id] ?? self.makeButton(id: args.id, symbol: args.symbol, in: host)
+      // The same place can stand for another page's button (the ⋯, a +).
+      if !args.symbol.isEmpty, button.accessibilityIdentifier != args.symbol {
+        button.accessibilityIdentifier = args.symbol
+        var config = button.configuration
+        config?.image = UIImage(
+          systemName: args.symbol,
+          withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
+        button.configuration = config
+        if args.symbol == "plus" { button.accessibilityLabel = "New" }
+      }
       // A circle whatever the page measured: the slot's centre, and a square
       // of the size asked for around it.
       let side = CGFloat(args.size)
@@ -1272,6 +1299,285 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         host.addSubview(capsule)
       }
       self.groups[args.id] = capsule
+      invoke.resolve()
+    }
+  }
+
+  // MARK: - Glass fields
+
+  /// Fields the page has asked for, by id, and what it last said of each.
+  private var fields: [String: GlassField] = [:]
+  private var fieldArgs: [String: FieldArgs] = [:]
+  /// How much of the bottom of the web view the keyboard covers now.
+  private var keyboardCover: CGFloat = 0
+
+  /// Where a field stands: the page's frame across; down, at its `y`, or on
+  /// the keyboard (or `bottom` above the foot of the screen when it is down),
+  /// as tall as its text, growing upward.
+  private func fieldFrame(_ args: FieldArgs, _ field: GlassField, host: UIView, webview: UIView) -> CGRect {
+    let width = CGFloat(args.width)
+    let height = field.wantedHeight(width: width)
+    let origin = webview.convert(CGPoint(x: args.x, y: args.y ?? 0), to: host)
+    if let bottom = args.bottom {
+      let foot = host.bounds.height - max(CGFloat(bottom), keyboardCover + CGFloat(args.lift ?? 8))
+      return CGRect(x: origin.x, y: foot - height, width: width, height: height)
+    }
+    return CGRect(x: origin.x, y: origin.y, width: width, height: height)
+  }
+
+  private func makeField(_ id: String, in host: UIView) -> GlassField {
+    let field = GlassField(clear: clearGlass)
+    field.report = { [weak self] kind, data in
+      guard let self = self else { return }
+      if kind == "resize" {
+        self.refitField(id)
+        return
+      }
+      var payload = data
+      payload["id"] = id
+      payload["kind"] = kind
+      self.trigger("field", data: payload)
+    }
+    // Under the tab bar, as the glass buttons are; over the page.
+    if let container = container {
+      host.insertSubview(field, belowSubview: container)
+    } else {
+      host.addSubview(field)
+    }
+    fields[id] = field
+    return field
+  }
+
+  /// A field whose text has grown or shrunk a line: it stands taller or
+  /// shorter on the same foot, and the page hears how tall, to keep its
+  /// conversation clear of it.
+  private func refitField(_ id: String) {
+    guard let field = fields[id], let args = fieldArgs[id], let webview = webview,
+      let host = webview.superview
+    else { return }
+    let target = fieldFrame(args, field, host: host, webview: webview)
+    guard abs(target.height - field.frame.height) > 0.5 else { return }
+    UIView.animate(
+      withDuration: 0.22, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]
+    ) {
+      field.frame = target
+      field.layoutIfNeeded()
+    }
+    trigger("field", data: ["id": id, "kind": "height", "height": Double(target.height)])
+  }
+
+  /// Puts a glass field over the page, or updates the one there.
+  @objc public func placeField(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(FieldArgs.self) else {
+      invoke.reject("placeField needs id, x, width and height.")
+      return
+    }
+    DispatchQueue.main.async {
+      guard let webview = self.webview, let host = webview.superview else {
+        invoke.reject("The web view isn't in a window yet.")
+        return
+      }
+      let fresh = self.fields[args.id] == nil
+      let field = self.fields[args.id] ?? self.makeField(args.id, in: host)
+      let wasHeight = field.frame.height
+      self.fieldArgs[args.id] = args
+      field.accent = self.tint
+      field.apply(args)
+      let hidden = args.visible == false
+      let target = self.fieldFrame(args, field, host: host, webview: webview)
+      if fresh {
+        if let fx = args.fromX, let fy = args.fromY, let fw = args.fromWidth, let fh = args.fromHeight {
+          // Grows out of the button it was opened from: the button's glass
+          // stretching into a field.
+          let from = webview.convert(CGRect(x: fx, y: fy, width: fw, height: fh), to: host)
+          field.frame = from
+          field.layoutIfNeeded()
+          field.alpha = 0.4
+          UIView.animate(
+            withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0,
+            options: [.allowUserInteraction]
+          ) {
+            field.frame = target
+            field.alpha = 1
+            field.layoutIfNeeded()
+          }
+        } else {
+          field.frame = target
+          field.layoutIfNeeded()
+          field.alpha = 0
+          field.transform = CGAffineTransform(translationX: 0, y: 10).scaledBy(x: 0.97, y: 0.97)
+          UIView.animate(
+            withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0,
+            options: [.allowUserInteraction]
+          ) {
+            field.alpha = 1
+            field.transform = .identity
+          }
+        }
+        field.isHidden = hidden
+      } else {
+        if field.isHidden != hidden {
+          field.isHidden = hidden
+          if !hidden {
+            field.alpha = 0
+            UIView.animate(withDuration: 0.2) { field.alpha = 1 }
+          }
+        }
+        if field.frame != target {
+          UIView.animate(
+            withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]
+          ) {
+            field.frame = target
+            field.layoutIfNeeded()
+          }
+        }
+      }
+      if hidden, field.text.isFirstResponder { field.text.resignFirstResponder() }
+      if args.focus == true, !hidden, !field.text.isFirstResponder { field.text.becomeFirstResponder() }
+      if abs(target.height - wasHeight) > 0.5 {
+        self.trigger("field", data: ["id": args.id, "kind": "height", "height": Double(target.height)])
+      }
+      self.raiseToasts(in: host)
+      invoke.resolve()
+    }
+  }
+
+  /// Gives a field the keyboard, or takes it away.
+  @objc public func focusField(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(FieldFocusArgs.self) else {
+      invoke.reject("focusField needs id and focus.")
+      return
+    }
+    DispatchQueue.main.async {
+      if let field = self.fields[args.id] {
+        if args.focus { field.text.becomeFirstResponder() } else { field.text.resignFirstResponder() }
+      }
+      invoke.resolve()
+    }
+  }
+
+  /// Takes a field down: back into the button it came from, given its frame,
+  /// or faded out.
+  @objc public func removeField(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(FieldIdArgs.self) else {
+      invoke.reject("removeField needs an id.")
+      return
+    }
+    DispatchQueue.main.async {
+      self.fieldArgs.removeValue(forKey: args.id)
+      guard let field = self.fields.removeValue(forKey: args.id) else {
+        invoke.resolve()
+        return
+      }
+      if field.text.isFirstResponder { field.text.resignFirstResponder() }
+      field.report = nil
+      field.isUserInteractionEnabled = false
+      if let webview = self.webview, let host = webview.superview, let tx = args.toX, let ty = args.toY,
+        let tw = args.toWidth, let th = args.toHeight
+      {
+        let to = webview.convert(CGRect(x: tx, y: ty, width: tw, height: th), to: host)
+        UIView.animate(
+          withDuration: 0.36, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
+          options: [.beginFromCurrentState]
+        ) {
+          field.frame = to
+          field.alpha = 0
+          field.layoutIfNeeded()
+        } completion: { _ in field.removeFromSuperview() }
+      } else {
+        UIView.animate(withDuration: 0.18, delay: 0, options: [.beginFromCurrentState]) {
+          field.alpha = 0
+        } completion: { _ in field.removeFromSuperview() }
+      }
+      invoke.resolve()
+    }
+  }
+
+  // MARK: - Toasts
+
+  private var toasts: [GlassToast] = []
+  private var toastLayout: ToastsArgs?
+
+  /// Toasts on top of everything: the tab bar, the glass, the fields.
+  private func raiseToasts(in host: UIView) {
+    for toast in toasts { host.bringSubviewToFront(toast) }
+  }
+
+  /// The page's toasts, all of them, drawn as Liquid Glass capsules stacked
+  /// up from `bottom`: new ones rise in, gone ones fall away, the rest move
+  /// to make room. A tap on a toast's button is told back as `toast`.
+  @objc public func setToasts(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ToastsArgs.self) else {
+      invoke.reject("setToasts needs toasts and bottom.")
+      return
+    }
+    DispatchQueue.main.async {
+      guard let webview = self.webview, let host = webview.superview else {
+        invoke.resolve()
+        return
+      }
+      self.toastLayout = args
+      let wanted = Set(args.toasts.map { $0.id })
+      for gone in self.toasts where !wanted.contains(gone.id) {
+        gone.isUserInteractionEnabled = false
+        UIView.animate(
+          withDuration: 0.24, delay: 0, options: [.beginFromCurrentState, .curveEaseIn]
+        ) {
+          gone.alpha = 0
+          gone.transform = CGAffineTransform(translationX: 0, y: 8).scaledBy(x: 0.96, y: 0.96)
+        } completion: { _ in gone.removeFromSuperview() }
+      }
+      var next: [GlassToast] = []
+      var fresh: Set<String> = []
+      for arg in args.toasts {
+        if let have = self.toasts.first(where: { $0.id == arg.id }) {
+          if have.arg != arg { have.update(arg) }
+          next.append(have)
+        } else {
+          let toast = GlassToast(arg, clear: self.clearGlass)
+          toast.tapped = { [weak self] id in self?.trigger("toast", data: ["id": id]) }
+          host.addSubview(toast)
+          next.append(toast)
+          fresh.insert(arg.id)
+        }
+      }
+      self.toasts = next
+      let width = CGFloat(args.width ?? Double(host.bounds.width - 24))
+      let left = CGFloat(args.left ?? 12)
+      var foot = host.bounds.height - CGFloat(args.bottom)
+      var frames: [String: CGRect] = [:]
+      for toast in next.reversed() {
+        let h = toast.height(for: width)
+        frames[toast.id] = CGRect(x: left, y: foot - h, width: width, height: h)
+        foot -= h + 8
+      }
+      for toast in next {
+        guard let frame = frames[toast.id] else { continue }
+        host.bringSubviewToFront(toast)
+        if fresh.contains(toast.id) {
+          toast.transform = .identity
+          toast.frame = frame
+          toast.layoutIfNeeded()
+          toast.alpha = 0
+          toast.transform = CGAffineTransform(translationX: 0, y: 20).scaledBy(x: 0.94, y: 0.94)
+          UIView.animate(
+            withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: 0,
+            options: [.allowUserInteraction]
+          ) {
+            toast.alpha = 1
+            toast.transform = .identity
+          }
+        } else {
+          UIView.animate(
+            withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0,
+            options: [.beginFromCurrentState, .allowUserInteraction]
+          ) {
+            toast.bounds = CGRect(origin: .zero, size: frame.size)
+            toast.center = CGPoint(x: frame.midX, y: frame.midY)
+            toast.layoutIfNeeded()
+          }
+        }
+      }
       invoke.resolve()
     }
   }
@@ -1611,6 +1917,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       button.configuration = config
     }
     button.tintColor = tint
+    button.accessibilityIdentifier = symbol
     button.accessibilityLabel = id == "back" ? "Back" : id == "more" ? "More" : id
     button.addAction(UIAction { [weak self] _ in self?.trigger("button", data: ["id": id]) }, for: .touchUpInside)
     host.addSubview(button)

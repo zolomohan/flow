@@ -43,6 +43,11 @@ if (onIOS) invoke(`plugin:${PLUGIN}|set_hidden`, { hidden: true }).catch(() => {
 if (onIOS) {
   for (const id of KNOWN_GLASS) invoke(`plugin:${PLUGIN}|remove_button`, { id }).catch(() => {});
 }
+/* And the glass fields and toasts. */
+if (onIOS) {
+  for (const id of ['composer', 'ledger-search']) invoke(`plugin:${PLUGIN}|remove_field`, { id }).catch(() => {});
+  invoke(`plugin:${PLUGIN}|set_toasts`, { toasts: [], bottom: 0 }).catch(() => {});
+}
 /* And the glass bar behind the head, with the title drawn on it. */
 if (onIOS) invoke(`plugin:${PLUGIN}|set_bar`, { shown: false, animated: false, title: '' }).catch(() => {});
 
@@ -276,4 +281,81 @@ export function nativePickDate(args: {
 }): Promise<string | null> {
   if (!onIOS) return Promise.reject(new Error('No native calendar here.'));
   return invoke<{ value?: string }>(`plugin:${PLUGIN}|pick_date`, args).then((r) => r?.value ?? null);
+}
+
+
+/* ------------------------------------------------------------ glass fields */
+
+/** A button at either end of a glass field. `prominent` is the filled
+ *  accent disc (send); `on` lights it in the accent. */
+export interface FieldItem { id: string; symbol: string; on?: boolean; prominent?: boolean; disabled?: boolean }
+
+/** A field drawn by UIKit in Liquid Glass (`GlassField` in the plugin). Its
+ *  frame is the web view's points: across at `x`, `width` wide; down at `y`,
+ *  or riding the keyboard `lift` above it, `bottom` above the screen's foot
+ *  when it is down. `value` is only sent when the page changes the text. */
+export interface NativeFieldArgs {
+  id: string;
+  x: number;
+  width: number;
+  y?: number;
+  bottom?: number;
+  lift?: number;
+  height: number;
+  maxHeight?: number;
+  radius?: number;
+  placeholder?: string;
+  value?: string;
+  multiline?: boolean;
+  returnKey?: 'send' | 'search' | 'done';
+  icon?: string;
+  leading?: FieldItem[];
+  trailing?: FieldItem[];
+  enabled?: boolean;
+  visible?: boolean;
+  focus?: boolean;
+  fromX?: number;
+  fromY?: number;
+  fromWidth?: number;
+  fromHeight?: number;
+}
+
+export function placeNativeField(args: NativeFieldArgs) {
+  if (!onIOS) return;
+  invoke(`plugin:${PLUGIN}|place_field`, { ...args }).catch(() => {});
+}
+
+export function focusNativeField(id: string, focus: boolean) {
+  if (!onIOS) return;
+  invoke(`plugin:${PLUGIN}|focus_field`, { id, focus }).catch(() => {});
+}
+
+/** Takes a field down, into `to` (the button it came from) when given. */
+export function removeNativeField(id: string, to?: { x: number; y: number; width: number; height: number }) {
+  if (!onIOS) return;
+  invoke(`plugin:${PLUGIN}|remove_field`, {
+    id, toX: to?.x, toY: to?.y, toWidth: to?.width, toHeight: to?.height,
+  }).catch(() => {});
+}
+
+export interface NativeFieldEvent {
+  id: string;
+  kind: 'change' | 'submit' | 'focus' | 'blur' | 'height' | 'action';
+  value?: string;
+  action?: string;
+  height?: number;
+}
+export function onNativeField(handler: (e: NativeFieldEvent) => void) {
+  return addPluginListener<NativeFieldEvent>(PLUGIN, 'field', handler);
+}
+
+/* ------------------------------------------------------------ toasts */
+
+export interface NativeToast { id: string; tone: string; message: string; button?: string }
+export function setNativeToasts(args: { toasts: NativeToast[]; bottom: number; left?: number; width?: number }) {
+  if (!onIOS) return;
+  invoke(`plugin:${PLUGIN}|set_toasts`, args).catch(() => {});
+}
+export function onNativeToast(handler: (id: string) => void) {
+  return addPluginListener<{ id: string }>(PLUGIN, 'toast', (e) => handler(e.id));
 }

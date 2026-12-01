@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open as pickFiles } from '@tauri-apps/plugin-dialog';
 import { Icon } from '../components/Icon';
-import { Button, Confirm } from '../components/ui';
+import { Button, Confirm, GlassAction } from '../components/ui';
 import { Answer, PendingCard } from '../components/ChatParts';
 import { api, isDesktop } from '../lib/api';
 import {
@@ -14,6 +14,8 @@ import { spring } from '../lib/motion';
 import { usePhone } from '../lib/media';
 import type { AiStatus } from '../lib/types';
 import { HeadBack } from '../components/GlassBack';
+import { onIOS } from '../lib/nativeTabs';
+import { focusComposer, safeAreaBottom, useNativeComposer } from '../lib/nativeField';
 
 /** What Claude can read: statements, and order histories or other exports
  *  that tell it more about what's already in the book. */
@@ -62,6 +64,10 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
   }, [listOpen]);
   const input = useRef<HTMLTextAreaElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  /* On the iPhone the composer is UIKit's, in Liquid Glass (lib/nativeField). */
+  const native = phone && onIOS;
 
   // ⇧Tab turns auto mode on and off; ⌘S keeps the open chat.
   useEffect(() => {
@@ -126,14 +132,16 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
   // the keyboard rising under a page still on its way across is two moves
   // at once, and reads as a stutter.
   useEffect(() => {
-    if (!phone) return;
+    if (!phone || native) return;
     const t = window.setTimeout(() => input.current?.focus({ preventScroll: true }), 380);
     return () => window.clearTimeout(t);
   }, []);
 
   // Transactions brought over from the ledger wait for the question about them.
   useEffect(() => {
-    if (chat.selection) input.current?.focus({ preventScroll: true });
+    if (!chat.selection) return;
+    if (native) focusComposer();
+    else input.current?.focus({ preventScroll: true });
   }, [chat.selection]);
 
   const saveRename = async () => {
@@ -201,6 +209,42 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
       submit();
     }
   };
+
+  // In after the page has slid in, with the keyboard.
+  const [arrived, setArrived] = useState(!phone);
+  useEffect(() => {
+    const t = window.setTimeout(() => setArrived(true), 380);
+    return () => window.clearTimeout(t);
+  }, []);
+  const empty = !draft.trim() && chat.files.length === 0 && !chat.selection;
+  const field = useNativeComposer({
+    on: native,
+    anchor: composer,
+    value: draft,
+    onChange: setDraft,
+    onSubmit: (text) => submit(text),
+    onAction: (id) => {
+      if (id === 'auto') toggleAutoMode();
+      else if (id === 'attach') void browse();
+      else if (id === 'send') submit();
+      else if (id === 'stop') stop();
+    },
+    placeholder: waiting ? 'Apply or decline the change first' : 'Ask about your money',
+    enabled: !(waiting && !busy),
+    leading: [
+      { id: 'auto', symbol: auto ? 'bolt.fill' : 'bolt', on: auto },
+      { id: 'attach', symbol: 'paperclip', disabled: busy || waiting },
+    ],
+    trailing: [
+      busy
+        ? { id: 'stop', symbol: 'stop.fill', prominent: true }
+        : { id: 'send', symbol: 'arrow.up', prominent: true, disabled: empty || waiting },
+    ],
+    bottom: safeAreaBottom() + 10,
+    lift: 8,
+    hidden: !arrived,
+    focus: true,
+  });
 
 
   return (
@@ -325,10 +369,18 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
               Rename
             </Button>
           )}
-          {chat.chatId && (
+          {chat.chatId && !phone && (
             <Button icon="plus" onClick={() => { setListOpen(false); newChat(); }} title="New chat  ⌘⇧O">
               New chat
             </Button>
+          )}
+          {chat.chatId && phone && (
+            <GlassAction
+              icon="plus"
+              symbol="plus"
+              label="New chat"
+              onClick={() => { setListOpen(false); newChat(); }}
+            />
           )}
         </div>
       </header>
@@ -420,7 +472,7 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
         <div ref={bottom} />
       </div>
 
-      <div className="ask-composer">
+      <div className={`ask-composer ${field.active ? 'is-native' : ''}`} ref={composer}>
         {(chat.files.length > 0 || refused || chat.selection) && (
           <div className="ask-attached">
             {chat.selection && (
@@ -444,7 +496,12 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
             {refused && <span className="ask-refused">{refused}</span>}
           </div>
         )}
-        <div className="ask-compose-row">
+        <div
+          className="ask-compose-row"
+          ref={row}
+          style={field.active ? { height: field.height, visibility: 'hidden' } : undefined}
+          aria-hidden={field.active || undefined}
+        >
         <button
           className={`ask-auto ${auto ? 'is-on' : ''}`}
           onClick={toggleAutoMode}

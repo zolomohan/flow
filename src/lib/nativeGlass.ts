@@ -49,7 +49,11 @@ export function uncovered(el: HTMLElement, x: number, y: number) {
   const hit = document.elementFromPoint(x, y);
   if (!hit) return true;
   const pane = paneOf(el);
-  if (pane?.contains(hit)) return true;
+  // The same pane, not merely inside it: a page stacked over a list
+  // (`StackOverlay`) is drawn inside the list's own `.main-scroll`, so
+  // `contains` took the plan open over Planned for Planned itself, and the
+  // list's + stayed up over the plan.
+  if (pane && paneOf(hit) === pane) return true;
   return !hit.closest(COVERS);
 }
 
@@ -85,7 +89,7 @@ function findBack(): Spot | null {
 
 /** A page's ⋯ (`GlassMenu`), at the right of its head: pinned like the back
  *  button, and carrying the menu it opens. */
-function findMore(): (Spot & { menu: GlassMenuItem[]; host: HTMLElement }) | null {
+function findMore(): (Spot & { menu: GlassMenuItem[]; host: HTMLElement; symbol: string }) | null {
   const all = Array.from(document.querySelectorAll<HTMLElement>('.glass-menu'))
     .filter((m) => m.getClientRects().length > 0);
   for (const host of all.reverse()) {
@@ -102,7 +106,7 @@ function findMore(): (Spot & { menu: GlassMenuItem[]; host: HTMLElement }) | nul
     } catch {
       /* no menu, then: the tap opens the page's own */
     }
-    return { el, host, menu, x: r.left, y, size: r.width };
+    return { el, host, menu, symbol: host.dataset.glassSymbol || 'ellipsis', x: r.left, y, size: r.width };
   }
   return null;
 }
@@ -216,7 +220,7 @@ export function useNativeGlass(on: boolean, routeKey: string) {
     let views: SwitchSpot | null = null;
     const show = (id: string, spot: Spot | null, symbol: string, menu?: GlassMenuItem[]) => {
       const key = spot
-        ? `${Math.round(spot.x)},${Math.round(spot.y)},${Math.round(spot.size)},${menu ? JSON.stringify(menu) : ''}`
+        ? `${Math.round(spot.x)},${Math.round(spot.y)},${Math.round(spot.size)},${symbol},${menu ? JSON.stringify(menu) : ''}`
         : 'none';
       if (key === last[id]) return;
       last[id] = key;
@@ -229,7 +233,7 @@ export function useNativeGlass(on: boolean, routeKey: string) {
       show('add', add, 'plus');
       show('back', back, 'chevron.left');
       more = backProgress.get() > 0.001 ? null : findMore();
-      show('more', more, 'ellipsis', more?.menu.length ? more.menu : undefined);
+      show('more', more, more?.symbol ?? 'ellipsis', more?.menu.length ? more.menu : undefined);
       tools = findGroup();
       const key = tools
         ? `${Math.round(tools.x)},${Math.round(tools.y)},${Math.round(tools.width)},${JSON.stringify(tools.items)}`

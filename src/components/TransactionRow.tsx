@@ -1,7 +1,9 @@
-import { motion } from 'motion/react';
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from './Icon';
 import { AccountMark, MerchantLogo, accountTint } from './MerchantLogo';
 import { useStore } from '../lib/store';
+import { easeSlow } from '../lib/motion';
 import { Amount } from './Money';
 import { MoreMenu, type MenuItem } from './ui';
 import {
@@ -17,9 +19,16 @@ import type { Transaction } from '../lib/types';
  *  filling the ledger with entries the bank never saw. */
 export function TransactionRow({
   tx, onClick, onSplit, onDebt, onRefund, showDate, selected, onSelect, enterDelay = 0,
-  extraActions, hideFolder,
+  extraActions, hideFolder, foldParts, tapUnfolds = true,
 }: {
   tx: Transaction;
+  /** Keeps a split bill's parts folded away under an "N items" line until
+   *  the row is tapped. The ledger folds them; a short list elsewhere keeps
+   *  them out. */
+  foldParts?: boolean;
+  /** Whether a tap on a folded split unfolds it rather than doing `onClick`.
+   *  Off while rows are being picked, when a tap picks the row instead. */
+  tapUnfolds?: boolean;
   /** The folder the row is being shown inside, whose chip would only repeat
    *  the page's own title. */
   hideFolder?: string;
@@ -72,6 +81,17 @@ export function TransactionRow({
   const wholeDebt =
     tx.shares.length > 0 && tx.splits.length === 0 && owedTotal === tx.amount;
   const split = tx.splits.length > 0 || (tx.shares.length > 0 && !wholeDebt);
+  // Folded, a split bill is one line like any other, with a count of what it
+  // was cut into under the account. The first tap unfolds it; a tap on it
+  // open does what a tap on any row does.
+  const [unfolded, setUnfolded] = useState(false);
+  const folds = !!foldParts && split;
+  const partsOut = split && (!folds || unfolded);
+  const partCount = tx.splits.length + tx.shares.length;
+  const tap = () => {
+    if (folds && !unfolded && tapUnfolds) setUnfolded(true);
+    else onClick?.();
+  };
   const tint = isTransfer
     ? tx.accountColor
     : (tx.categoryColor ?? 'var(--ink-3)');
@@ -122,7 +142,7 @@ export function TransactionRow({
        the ledger measure itself on every render of the list — a search
        keystroke, a tick in select mode — to glide if it had moved. */
     <div
-      className={`tx-bill ${split ? 'is-open' : ''} ${selected ? 'is-picked' : ''} ${
+      className={`tx-bill ${partsOut ? 'is-open' : ''} ${selected ? 'is-picked' : ''} ${
         givenBack === 'all' || isRefund || isCashbackCredit ? 'is-undone' : ''
       }`}
     >
@@ -149,7 +169,8 @@ export function TransactionRow({
         type="button"
         style={enterDelay ? ({ '--enter-delay': `${enterDelay}s` } as never) : undefined}
         className="tx-row"
-        onClick={onClick}
+        onClick={tap}
+        aria-expanded={folds ? unfolded : undefined}
         whileTap={{ scale: 0.995 }}
       >
         {/* The account the money came out of — its bank's or platform's mark,
@@ -214,6 +235,12 @@ export function TransactionRow({
               </span>
             )}
           </span>
+          {folds && (
+            <span className={`tx-items ${unfolded ? 'is-unfolded' : ''}`}>
+              {partCount} {partCount === 1 ? 'item' : 'items'}
+              <Icon name="chevron-down" size={12} strokeWidth={2.4} />
+            </span>
+          )}
           {/* The note on a line of its own under the rest, so a long one
               never pushes the account or the category off the row. */}
           {/* Not on a split bill: its parts carry their own descriptions, and
@@ -304,12 +331,18 @@ export function TransactionRow({
         />
       </div>
 
-      {split && (
-        <>
-
-          {/* Always out: a split bill is read by its parts, so they are part
-              of the row rather than behind a fold. */}
-          <div className="tx-parts">
+      {/* Out when unfolded (or always, where the list doesn't fold them):
+          the strip opens to its height rather than appearing at it. */}
+      <AnimatePresence initial={false}>
+        {partsOut && (
+          <motion.div
+            key="parts"
+            className="tx-parts"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={easeSlow}
+          >
                 <div className="tx-parts-inner">
                   {tx.splits.map((part) => (
                     <div key={part.id} className="tx-part">
@@ -351,9 +384,9 @@ export function TransactionRow({
                     </div>
                   ))}
                 </div>
-          </div>
-        </>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

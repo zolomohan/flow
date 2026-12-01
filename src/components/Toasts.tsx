@@ -2,9 +2,23 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from './Icon';
 import { useStore } from '../lib/store';
 import { spring } from '../lib/motion';
+import { useEffect, useRef } from 'react';
+import { onIOS, onNativeToast, setNativeToasts } from '../lib/nativeTabs';
+
+/** A length the shell keeps in a custom property (`--tabs-h`), resolved. */
+function measure(css: string): number {
+  const host = document.querySelector('.app') ?? document.body;
+  const probe = document.createElement('div');
+  probe.style.cssText = `position:absolute;visibility:hidden;height:0;width:${css}`;
+  host.appendChild(probe);
+  const w = probe.getBoundingClientRect().width;
+  probe.remove();
+  return w;
+}
 
 export function Toasts() {
   const { toasts, dismissToast } = useStore();
+  if (onIOS) return <NativeToasts />;
   return (
     <div className="toasts">
       <AnimatePresence initial={false}>
@@ -50,4 +64,40 @@ export function Toasts() {
       </AnimatePresence>
     </div>
   );
+}
+
+/** On the iPhone the toasts are UIKit's, real Liquid Glass capsules over
+ *  everything, stacked just above the tab bar (or the home indicator on a
+ *  page without one), as wide as the bar's glass. */
+function NativeToasts() {
+  const { toasts, dismissToast } = useStore();
+  const latest = useRef(toasts);
+  latest.current = toasts;
+  useEffect(() => {
+    setNativeToasts({
+      toasts: toasts.map((t) => ({
+        id: String(t.id),
+        tone: t.tone,
+        message: t.message,
+        button: t.action?.label ?? (t.undo ? 'Undo' : undefined),
+      })),
+      bottom: measure('var(--tabs-h, 0px)') + 10,
+      left: measure('var(--tabs-left, 12px)'),
+      width: measure('var(--tabs-w, calc(100vw - 24px))'),
+    });
+  }, [toasts]);
+  useEffect(() => {
+    const off = onNativeToast((id) => {
+      const toast = latest.current.find((t) => String(t.id) === id);
+      if (!toast) return;
+      if (toast.action) toast.action.run();
+      else toast.undo?.();
+      dismissToast(toast.id);
+    });
+    return () => {
+      off.then((x) => x.unregister()).catch(() => {});
+      setNativeToasts({ toasts: [], bottom: 0 });
+    };
+  }, [dismissToast]);
+  return null;
 }

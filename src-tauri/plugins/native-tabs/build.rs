@@ -11,6 +11,10 @@ const COMMANDS: &[&str] = &[
     "haptic",
     "confirm",
     "pick_date",
+    "place_field",
+    "focus_field",
+    "remove_field",
+    "set_toasts",
     "register_listener",
     "remove_listener",
 ];

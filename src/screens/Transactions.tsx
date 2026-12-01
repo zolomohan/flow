@@ -20,7 +20,8 @@ import type {
   Folder, Transaction, TransactionPatch, TransactionSummary, TxKind,
 } from '../lib/types';
 import { accountLogo, accountTint } from '../components/MerchantLogo';
-import { nativeHaptic } from '../lib/nativeTabs';
+import { focusNativeField, nativeHaptic, onIOS } from '../lib/nativeTabs';
+import { useNativeSearch } from '../lib/nativeField';
 
 type KindFilter = 'all' | TxKind;
 /** The windows the strip names outright. */
@@ -750,6 +751,26 @@ export function Transactions({
   const closed = accounts.filter((a) => a.archived);
 
   const phoneLedger = phone && !picking;
+  /* On the iPhone, Search grows out of its glass button into a Liquid Glass
+     field across the top of the page, and stays there while it holds a
+     search; cleared, or let go of empty, it goes back into the button. */
+  const nativeSearch = phoneLedger && onIOS;
+  const searchShown = searchOpen || search !== '';
+  const searchSlot = useRef<HTMLDivElement>(null);
+  useNativeSearch({
+    on: nativeSearch && searchShown,
+    id: 'ledger-search',
+    slot: searchSlot,
+    from: () => ledgerHead.current?.querySelector<HTMLElement>('[data-glass-item="search"]') ?? null,
+    value: search,
+    placeholder: 'Search merchant, note, account…',
+    onChange: setSearch,
+    onBlur: (v) => {
+      if (!v.trim()) closeSearch(true);
+      else setSearchOpen(false);
+    },
+    onClear: () => closeSearch(true),
+  });
 
   /* On the phone select mode is the card: unpick the last row and both go,
      rather than leaving a mode with nothing on screen to leave it by. */
@@ -996,7 +1017,12 @@ export function Transactions({
                     icon="search"
                     label={search ? `Search: ${search}` : 'Search'}
                     size={36}
-                    onClick={() => setSearchOpen((o) => !o)}
+                    onClick={() => {
+                      if (nativeSearch && searchShown) {
+                        setSearchOpen(true);
+                        focusNativeField('ledger-search', true);
+                      } else setSearchOpen((o) => !o);
+                    }}
                   />
                 </span>
                 <span
@@ -1011,6 +1037,7 @@ export function Transactions({
               </div>
             </div>
           </div>
+          {nativeSearch && searchShown && <div className="phone-head-search" ref={searchSlot} />}
         </header>
       ) : (
       <header className="screen-head">
@@ -1052,7 +1079,7 @@ export function Transactions({
 
       <div className="tx-toolbar">
         <AnimatePresence initial={false}>
-          {searchOpen && (
+          {searchOpen && !nativeSearch && (
             <motion.div
               key="search"
               className="search-box"
@@ -1376,6 +1403,11 @@ export function Transactions({
                             : () => onRefundTransaction(tx)
                         }
                         selected={pickedSet.has(tx.id)}
+                        // A split bill folds to one line with a count of its
+                        // parts; the first tap unfolds it, unless rows are
+                        // being picked, when a tap picks it as any row's does.
+                        foldParts
+                        tapUnfolds={!(pickMany || selecting || pickedSet.size > 0)}
                         enterDelay={
                           // Long lists simply appear; past a point the stagger
                           // stops being a flourish and becomes a wait.

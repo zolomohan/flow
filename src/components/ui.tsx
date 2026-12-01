@@ -1110,6 +1110,21 @@ export function GlassMenu({ items, label = 'More' }: { items: (MenuItem & { dang
   );
 }
 
+/** One glass circle at the right of a page's head that does one thing
+ *  (Ask's new chat): the ⋯'s place and look, with its own symbol, drawn by
+ *  UIKit on iOS (`findMore` in lib/nativeGlass). */
+export function GlassAction({
+  icon, symbol, label, onClick, disabled,
+}: { icon: string; symbol: string; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <div className="glass-menu" data-glass-menu="[]" data-glass-symbol={symbol}>
+      <button type="button" className="more-trigger" onClick={onClick} aria-label={label} title={label} disabled={disabled}>
+        <Icon name={icon} size={22} />
+      </button>
+    </div>
+  );
+}
+
 /**
  * The quiet way to act on a row: one glyph that stays out of the way until
  * the pointer is over it, and a short list behind it. Rows have room for a

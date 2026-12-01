@@ -15,6 +15,8 @@ import { Answer, PendingCard } from './ChatParts';
 import { AttachButton, AttachedFiles } from './ChatAttach';
 import { createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
 import type { Transaction } from '../lib/types';
+import { onIOS } from '../lib/nativeTabs';
+import { safeAreaBottom, useNativeComposer } from '../lib/nativeField';
 
 const SETTLE = { type: 'spring', stiffness: 380, damping: 38, mass: 0.8 } as const;
 
@@ -112,7 +114,7 @@ export function AddChat({
 
   useEffect(() => {
     // With the field ready to type in.
-    input.current?.focus({ preventScroll: true });
+    if (!onIOS) input.current?.focus({ preventScroll: true });
     return () => chat.dispose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat]);
@@ -161,6 +163,7 @@ export function AddChat({
     if (to === 'close') {
       if (leaving.current) return;
       leaving.current = true;
+      setGoing(true);
       onLeaving();
       /* Out on a short ease rather than the spring: a spring's last
          millimetres take as long as the rest of it, and nothing waits on
@@ -223,9 +226,8 @@ export function AddChat({
     else settle(p.get() > 0.5 ? 'full' : 'compact');
   };
 
-  const submit = () => {
-    if ((!draft.trim() && !state.selection && state.files.length === 0) || busy || waiting) return;
-    const q = draft;
+  const submit = (q = draft) => {
+    if ((!q.trim() && !state.selection && state.files.length === 0) || busy || waiting) return;
     setDraft('');
     void chat.ask(q);
   };
@@ -241,6 +243,57 @@ export function AddChat({
       settle('close');
     }
   };
+
+  /* The composer is UIKit's Liquid Glass on the iPhone (lib/nativeField):
+     up once the panel has arrived, down while it is dragged below half or
+     on its way out, since it rides the keyboard rather than the panel. */
+  const compose = useRef<HTMLDivElement>(null);
+  const [arrived, setArrived] = useState(false);
+  const [dragged, setDragged] = useState(false);
+  const [going, setGoing] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setArrived(true), ARRIVE.duration - 60);
+    const off = drop.on('change', (v) => setDragged(v > 2));
+    return () => {
+      window.clearTimeout(t);
+      off();
+    };
+  }, [drop]);
+  const empty = !draft.trim() && !state.selection && state.files.length === 0;
+  const field = useNativeComposer({
+    on: onIOS,
+    anchor: compose,
+    value: draft,
+    onChange: setDraft,
+    onSubmit: (text) => submit(text),
+    onAction: (id) => {
+      if (id === 'auto') toggleAutoMode();
+      else if (id === 'attach') compose.current?.querySelector<HTMLButtonElement>('.ask-clip')?.click();
+      else if (id === 'send') submit();
+      else if (id === 'stop') chat.stop();
+    },
+    placeholder: waiting
+      ? 'Apply or decline the change first'
+      : started
+        ? 'Anything else?'
+        : about
+          ? 'Change these, or ask about them'
+          : 'Log a spend, or ask anything',
+    enabled: !(waiting && !busy),
+    leading: [
+      { id: 'auto', symbol: auto ? 'bolt.fill' : 'bolt', on: auto },
+      { id: 'attach', symbol: 'paperclip', disabled: busy || waiting },
+    ],
+    trailing: [
+      busy
+        ? { id: 'stop', symbol: 'stop.fill', prominent: true }
+        : { id: 'send', symbol: 'arrow.up', prominent: true, disabled: empty || waiting },
+    ],
+    bottom: safeAreaBottom() + 10,
+    lift: 6,
+    hidden: !arrived || dragged || going,
+    focus: true,
+  });
 
   return (
     <>
@@ -270,8 +323,8 @@ export function AddChat({
             onDoubleClick={() => settle(full ? 'compact' : 'full')}
           >
             <span className="add-chat-grip" aria-hidden />
-            {/* A sheet's head: the round close at the left, the title in the
-                middle, the way out to the form at the right. */}
+            {/* Ask's head: a glass circle to leave by, the title beside it,
+                the way out to the form at the right. */}
             <div className="add-chat-bar">
               <button
                 type="button"
@@ -279,16 +332,16 @@ export function AddChat({
                 onClick={() => (full ? settle('compact') : settle('close'))}
                 aria-label={full ? 'Shrink' : 'Close'}
               >
-                <Icon name={full ? 'chevron-down' : 'x'} size={17} />
+                <Icon name={full ? 'chevron-down' : 'x'} size={20} strokeWidth={2.4} />
               </button>
-              <span className="add-chat-title">
+              <h1 className="add-chat-title">
                 {about
                   ? `${count.toLocaleString('en-IN')} ${count === 1 ? 'transaction' : 'transactions'}`
                   : 'Quick chat'}
-              </span>
+              </h1>
               {!about && !full ? (
                 <button type="button" className="add-chat-manual" onClick={onManual} aria-label="Manual entry">
-                  <Icon name="pencil" size={16} />
+                  <Icon name="pencil" size={19} />
                 </button>
               ) : (
                 <span className="add-chat-manual is-spacer" aria-hidden />
@@ -342,7 +395,12 @@ export function AddChat({
           </div>
 
           <AttachedFiles chat={chat} files={state.files} />
-          <div className="add-chat-compose">
+          <div
+            className={`add-chat-compose ${field.active ? 'is-native' : ''}`}
+            ref={compose}
+            style={field.active ? { height: field.height, visibility: 'hidden' } : undefined}
+            aria-hidden={field.active || undefined}
+          >
             <button
               type="button"
               className={`ask-auto ${auto ? 'is-on' : ''}`}
@@ -379,7 +437,7 @@ export function AddChat({
               <button
                 type="button"
                 className="ask-send"
-                onClick={submit}
+                onClick={() => submit()}
                 disabled={(!draft.trim() && !state.selection && state.files.length === 0) || waiting}
                 aria-label="Send"
               >

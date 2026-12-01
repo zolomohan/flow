@@ -4847,7 +4847,148 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     right: 0;
     transform: translateY(-50%);
   }
-  .plan-detail-meta { margin-top: 2px; font-size: 13px; color: var(--ink-3); }
+}
+
+/* ───────────────── A plan's hero on the phone (`PlanHero`): the category's
+   glyph and what kind of plan it is, the next payment as the one big figure
+   with when it lands in a pill, a bar of how it is going, and four figures
+   in an inset grid, the way a thing's own page is set on iOS. */
+@media (max-width: 760px) {
+  html:not(#_) .plan-hero {
+    display: grid;
+    gap: 18px;
+    padding: 22px 16px 16px;
+    text-align: center;
+  }
+  .plan-hero-head { display: grid; justify-items: center; gap: 8px; }
+  html:not(#_) .plan-hero-glyph { border-radius: 16px; }
+  .plan-hero-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .plan-hero-kind i { font-style: normal; color: var(--ink-4); }
+
+  .plan-hero-figure { display: grid; justify-items: center; gap: 4px; }
+  .plan-hero-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: var(--wide);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  html:not(#_) .plan-hero .hero-amount { color: var(--ink); margin: 0; }
+  .plan-hero-when {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .plan-hero-pill {
+    --pill: var(--ink-3);
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: var(--r-full);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--pill);
+    background: color-mix(in srgb, var(--pill) 13%, transparent);
+  }
+  .plan-hero-pill.is-good { --pill: var(--green); }
+  .plan-hero-pill.is-warn { --pill: var(--amber); }
+  .plan-hero-pill.is-bad { --pill: var(--red); }
+
+  .plan-hero-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -6px; }
+
+  .plan-hero-progress { display: grid; gap: 8px; text-align: left; }
+  .plan-hero-progress-text {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .plan-hero-progress-text b { font-weight: 600; color: var(--ink); }
+  .plan-hero-progress-text > span:last-child { text-align: right; }
+  .plan-hero-progress-text .is-down { color: var(--red); }
+  .plan-hero-bar {
+    height: 6px;
+    border-radius: var(--r-full);
+    background: var(--surface-inset);
+    overflow: hidden;
+  }
+  .plan-hero-bar i {
+    display: block;
+    height: 100%;
+    min-width: 6px;
+    border-radius: inherit;
+    transition: width var(--slow) var(--ease-out);
+  }
+
+  /* Four figures as an inset group: one tile, hairlines between. */
+  .plan-hero-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+    border-radius: var(--r-lg);
+    background: var(--surface-2);
+    border: 1px solid var(--line-soft);
+    overflow: hidden;
+    text-align: left;
+  }
+  .plan-hero-stats > div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 14px;
+  }
+  .plan-hero-stats > div:nth-child(odd) { border-right: 1px solid var(--line-soft); }
+  .plan-hero-stats > div:nth-child(-n + 2) { border-bottom: 1px solid var(--line-soft); }
+  .plan-hero-stats dt {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: var(--wide);
+    text-transform: uppercase;
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .plan-hero-stats dd {
+    margin: 0;
+    font-size: 17px;
+    font-weight: var(--num-weight, 600);
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .plan-hero-stats small {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .plan-hero-meta { margin: -6px 0 0; font-size: 12.5px; color: var(--ink-3); }
 }
 @media (max-width: 760px) {
   html:not(#_) .plan-detail-phone .plan-history-card.ledger { overflow: clip; }
@@ -4860,4 +5001,86 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   html:not(#_) .plan-detail-phone .plan-history-when strong { font-size: 15px; }
   html:not(#_) .plan-detail-phone .plan-history-when span { font-size: 12.5px; }
   html:not(#_) .plan-detail-phone .plan-history-amount { font-size: 15px; }
+}
+
+/* ───────────────── The composers on the iPhone are UIKit's Liquid Glass
+   (lib/nativeField): the page's own box steps back to an unseen row as tall
+   as the native field, so what is above still ends where the field starts. */
+@media (max-width: 760px) {
+  .ask-composer.is-native,
+  .add-chat-compose.is-native {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .ask-composer.is-native .ask-attached { padding: 0 2px 6px; }
+}
+
+/* The + panel's head reads as Ask's: a glass circle, the title beside it at
+   a page title's size, and the one action as a glass circle at the right. */
+.add-chat-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px;
+}
+.add-chat-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: var(--tight);
+}
+@media (max-width: 400px) { .add-chat-title { font-size: 21px; } }
+.add-chat-manual,
+.add-chat-close {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+  color: var(--ink);
+}
+.add-chat-manual.is-spacer { display: none; }
+:root:not([data-theme='light']) :is(.add-chat-manual, .add-chat-close) { color: var(--glass-ink); }
+.add-chat-log { border-top: 0; }
+
+/* Where the ledger's native search field stands, in its pinned head. */
+.phone-head-search { height: 44px; margin-top: 12px; }
+
+/* No rubber band past either end of a page: pulled down from the top, the
+   page (and the head it carries) slid down and sprang back while UIKit's
+   glass buttons, which stand where the head rests, stayed put, so the two
+   came apart and back together. The page now stops at its ends. */
+@media (max-width: 760px) {
+  .app.is-phone .main-scroll,
+  .stack-overlay-inner {
+    overscroll-behavior-y: none;
+  }
+}
+
+/* The drawer answers a touch: the row under the finger fills in and gives
+   a little, at once, and lets go on the way back. */
+@media (max-width: 760px) {
+  .phone-drawer :is(.nav-item, .side-search, .side-add) {
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--fast) var(--ease), background-color 220ms var(--ease), transform 220ms var(--ease);
+  }
+  .phone-drawer :is(.nav-item, .side-search, .side-add):active {
+    background-color: color-mix(in srgb, var(--ink) 9%, transparent);
+    transform: scale(0.97);
+    transition-duration: 0ms;
+  }
+}
+
+/* With the keyboard up the + panel's composer sits just above it, not a
+   home indicator's height above it. */
+.add-chat-compose {
+  margin-bottom: max(6px, calc(10px + env(safe-area-inset-bottom, 0px) - var(--kb, 0px)));
+  transition: margin-bottom var(--kb-ms, 0ms) var(--kb-ease);
 }

@@ -11,7 +11,7 @@ import { Button, Card, CardHead, Empty, GlassMenu, MoreMenu } from '../component
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { cadenceLabel, cadenceSuffix, dueLabel, hasRisen } from '../lib/plans';
-import { compactMoney, money, percent, shortDayLabel } from '../lib/format';
+import { compactMoney, dayLabel, money, percent, shortDayLabel } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Plan, PlanOccurrence } from '../lib/types';
 
@@ -170,7 +170,7 @@ export function PlanDetail({
               ends in an ellipsis rather than wrapping. */}
           {!phone && (
             <MerchantLogo
-              merchant={plan.merchant || plan.name}
+              merchant={null}
               icon={plan.categoryIcon ?? 'repeat'}
               tint={tint}
               size={42}
@@ -198,92 +198,85 @@ export function PlanDetail({
         )}
       </header>
 
-      <Card className="detail-summary">
-        <div className="detail-top">
-          <div className="detail-hero-main">
-            <span className="detail-label">
-              {plan.status === 'ended'
-                ? 'Finished'
-                : late
-                  ? 'Overdue'
-                  : plan.kind === 'income'
-                    ? 'Next payment in'
-                    : 'Next payment'}
-            </span>
-            <BigMoney value={expected} className="hero-amount" />
-            <p className="detail-hero-sub">
-              {plan.nextDue
-                ? `${dueLabel(plan)} · ${shortDayLabel(plan.nextDue)}`
-                : 'nothing more due'}
-              {` · ${cadenceSuffix(plan.cadence, plan.every)}`}
-            </p>
-            {phone && (
-              <p className="plan-detail-meta">
-                {[
-                  plan.accountName ? `from ${plan.accountName}` : null,
-                  plan.categoryName,
-                  stats.first ? `since ${shortDayLabel(stats.first.dueOn)}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+      {phone ? (
+        <PlanHero plan={plan} stats={stats} loaded={timeline !== null} late={late} tint={tint} />
+      ) : (
+        <Card className="detail-summary">
+          <div className="detail-top">
+            <div className="detail-hero-main">
+              <span className="detail-label">
+                {plan.status === 'ended'
+                  ? 'Finished'
+                  : late
+                    ? 'Overdue'
+                    : plan.kind === 'income'
+                      ? 'Next payment in'
+                      : 'Next payment'}
+              </span>
+              <BigMoney value={expected} className="hero-amount" />
+              <p className="detail-hero-sub">
+                {plan.nextDue
+                  ? `${dueLabel(plan)} · ${shortDayLabel(plan.nextDue)}`
+                  : 'nothing more due'}
+                {` · ${cadenceSuffix(plan.cadence, plan.every)}`}
               </p>
-            )}
+            </div>
+            <div className="plan-detail-tags">
+              {hasRisen(plan) && (
+                <span className="plan-tag is-warn">
+                  <Icon name="trending-up" size={11} /> {money(plan.drift)} above plan
+                </span>
+              )}
+              {plan.status === 'lapsed' && (
+                <span className="plan-tag is-warn">
+                  <Icon name="circle-dashed" size={11} /> Looks stopped
+                </span>
+              )}
+              {stats.count === 0 && timeline !== null && (
+                <span className="plan-tag">
+                  <Icon name="link" size={11} /> Nothing linked yet
+                </span>
+              )}
+            </div>
           </div>
-          <div className="plan-detail-tags">
-            {hasRisen(plan) && (
-              <span className="plan-tag is-warn">
-                <Icon name="trending-up" size={11} /> {money(plan.drift)} above plan
-              </span>
-            )}
-            {plan.status === 'lapsed' && (
-              <span className="plan-tag is-warn">
-                <Icon name="circle-dashed" size={11} /> Looks stopped
-              </span>
-            )}
-            {stats.count === 0 && timeline !== null && (
-              <span className="plan-tag">
-                <Icon name="link" size={11} /> Nothing linked yet
-              </span>
-            )}
-          </div>
-        </div>
 
-        <div className="detail-figures">
-          <Figure
-            label="Paid so far"
-            value={money(stats.total)}
-            hint={`${stats.count} ${stats.count === 1 ? 'payment' : 'payments'}`}
-          />
-          <Figure
-            label="Average paid"
-            value={stats.count ? money(stats.average) : '—'}
-            hint={
-              !stats.count
-                ? `${money(plan.amount)} a time is what it is for`
-                : stats.lowest !== stats.highest
-                  ? `${compactMoney(stats.lowest)} – ${compactMoney(stats.highest)}`
-                  : 'the same every time'
-            }
-          />
-          <Figure
-            label="A year of this"
-            value={money(plan.yearlyAmount)}
-            hint={`${money(plan.monthlyAmount)} a month`}
-          />
-          <Figure
-            label="Kept up"
-            value={stats.owed ? `${stats.count} of ${stats.owed}` : '—'}
-            hint={
-              stats.missed > 0
-                ? `${stats.missed} ${stats.missed === 1 ? 'cycle' : 'cycles'} unpaid`
-                : stats.skipped > 0
-                  ? `${stats.skipped} skipped on purpose`
-                  : 'every cycle paid'
-            }
-            tone={stats.missed > 0 ? 'bad' : undefined}
-          />
-        </div>
-      </Card>
+          <div className="detail-figures">
+            <Figure
+              label="Paid so far"
+              value={money(stats.total)}
+              hint={`${stats.count} ${stats.count === 1 ? 'payment' : 'payments'}`}
+            />
+            <Figure
+              label="Average paid"
+              value={stats.count ? money(stats.average) : '—'}
+              hint={
+                !stats.count
+                  ? `${money(plan.amount)} a time is what it is for`
+                  : stats.lowest !== stats.highest
+                    ? `${compactMoney(stats.lowest)} – ${compactMoney(stats.highest)}`
+                    : 'the same every time'
+              }
+            />
+            <Figure
+              label="A year of this"
+              value={money(plan.yearlyAmount)}
+              hint={`${money(plan.monthlyAmount)} a month`}
+            />
+            <Figure
+              label="Kept up"
+              value={stats.owed ? `${stats.count} of ${stats.owed}` : '—'}
+              hint={
+                stats.missed > 0
+                  ? `${stats.missed} ${stats.missed === 1 ? 'cycle' : 'cycles'} unpaid`
+                  : stats.skipped > 0
+                    ? `${stats.skipped} skipped on purpose`
+                    : 'every cycle paid'
+              }
+              tone={stats.missed > 0 ? 'bad' : undefined}
+            />
+          </div>
+        </Card>
+      )}
 
       <div className="detail-grid">
         {/* On the phone a plan with nothing linked skips the empty chart:
@@ -413,6 +406,182 @@ export function PlanDetail({
         </Card>
       </div>
     </div>
+  );
+}
+
+/** How many cycles a plan with an end still has to run, the next one
+ *  included. Null for a plan that runs until it is stopped. */
+function cyclesLeft(plan: Plan): number | null {
+  if (!plan.endsOn) return null;
+  if (!plan.nextDue) return 0;
+  const step = Math.max(1, plan.every);
+  const days = plan.cadence === 'weekly' ? 7 : plan.cadence === 'fortnightly' ? 14 : 0;
+  const months = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 }[plan.cadence as string] ?? 0;
+  const start = new Date(`${plan.nextDue}T00:00`);
+  const end = new Date(`${plan.endsOn}T00:00`);
+  let n = 0;
+  for (; n < 1000; n++) {
+    const d = new Date(start);
+    if (days) d.setDate(d.getDate() + n * days * step);
+    else d.setMonth(d.getMonth() + n * months * step);
+    if (d > end) break;
+  }
+  return n;
+}
+
+/**
+ * The plan's hero on the phone, set the way iOS sets a thing's own page:
+ * its category's glyph, what falls due next as the one big figure, when,
+ * and how often, centred over a bar of how it is going — paid against
+ * what is left for a plan that ends, the cycles kept up for one that
+ * doesn't — and the four figures worth knowing in a grouped grid under it.
+ */
+function PlanHero({
+  plan, stats, loaded, late, tint,
+}: {
+  plan: Plan;
+  stats: { count: number; total: number; average: number; lowest: number; highest: number;
+    owed: number; missed: number; skipped: number; first: PlanOccurrence | null };
+  loaded: boolean;
+  late: boolean;
+  tint: string;
+}) {
+  const ended = plan.status === 'ended' || !plan.nextDue;
+  const left = cyclesLeft(plan);
+  const tone = ended || plan.archived
+    ? 'flat'
+    : late
+      ? 'bad'
+      : (plan.daysUntil ?? 99) <= 3
+        ? 'warn'
+        : 'good';
+  const pill = plan.archived ? 'Put away' : ended ? 'Finished' : dueLabel(plan);
+
+  // The bar: paid against the whole run for a plan that ends, else the
+  // cycles owed so far that were paid.
+  const whole = left !== null ? stats.count + left : stats.owed;
+  const share = whole ? Math.min(1, stats.count / whole) : 0;
+  const barHead = left !== null ? 'Paid off' : 'Kept up';
+  const barSide = left !== null
+    ? left === 0 ? 'all paid' : `${left} ${left === 1 ? 'payment' : 'payments'} · ${compactMoney(left * plan.amount)} to go`
+    : stats.missed > 0
+      ? `${stats.missed} ${stats.missed === 1 ? 'cycle' : 'cycles'} unpaid`
+      : stats.skipped > 0
+        ? `${stats.skipped} skipped on purpose`
+        : stats.owed ? 'every cycle paid' : 'nothing owed yet';
+
+  const meta = [
+    plan.accountName ? `From ${plan.accountName}` : null,
+    stats.first ? `since ${shortDayLabel(stats.first.dueOn)}` : null,
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <Card className={`plan-hero is-${tone}`}>
+      <div className="plan-hero-head" style={{ ['--tint' as any]: tint }}>
+        <MerchantLogo
+          merchant={null}
+          icon={plan.categoryIcon ?? 'repeat'}
+          tint={tint}
+          size={52}
+          glyphSize={24}
+          className="plan-hero-glyph"
+        />
+        <span className="plan-hero-kind">
+          {plan.categoryName ?? (plan.kind === 'income' ? 'Income' : 'Uncategorised')}
+          <i>·</i>
+          {cadenceLabel(plan.cadence, plan.every)}
+        </span>
+      </div>
+
+      <div className="plan-hero-figure">
+        <span className="plan-hero-label">
+          {ended ? 'Last planned' : plan.kind === 'income' ? 'Next coming in' : 'Next payment'}
+        </span>
+        <BigMoney value={plan.amount} className="hero-amount" />
+        <span className="plan-hero-when">
+          <span className={`plan-hero-pill is-${tone}`}>{pill}</span>
+          {plan.nextDue && !ended && <span>{dayLabel(`${plan.nextDue}T00:00`)}</span>}
+        </span>
+      </div>
+
+      {(hasRisen(plan) || plan.status === 'lapsed' || (loaded && stats.count === 0)) && (
+        <div className="plan-hero-tags">
+          {hasRisen(plan) && (
+            <span className="plan-tag is-warn">
+              <Icon name="trending-up" size={11} /> {money(plan.drift)} above plan
+            </span>
+          )}
+          {plan.status === 'lapsed' && (
+            <span className="plan-tag is-warn">
+              <Icon name="circle-dashed" size={11} /> Looks stopped
+            </span>
+          )}
+          {loaded && stats.count === 0 && (
+            <span className="plan-tag">
+              <Icon name="link" size={11} /> Nothing linked yet
+            </span>
+          )}
+        </div>
+      )}
+
+      {loaded && whole > 0 && (
+        <div className="plan-hero-progress">
+          <div className="plan-hero-progress-text">
+            <span>
+              {barHead} <b>{stats.count} of {whole}</b>
+            </span>
+            <span className={stats.missed > 0 && left === null ? 'is-down' : undefined}>{barSide}</span>
+          </div>
+          <div className="plan-hero-bar" role="progressbar" aria-valuenow={Math.round(share * 100)}
+            aria-valuemin={0} aria-valuemax={100}>
+            <i style={{ width: `${share * 100}%`, background: tint }} />
+          </div>
+        </div>
+      )}
+
+      <dl className="plan-hero-stats">
+        <div>
+          <dt>Paid so far</dt>
+          <dd>{money(stats.total)}</dd>
+          <small>{stats.count} {stats.count === 1 ? 'payment' : 'payments'}</small>
+        </div>
+        <div>
+          <dt>Average</dt>
+          <dd>{stats.count ? money(stats.average) : '—'}</dd>
+          <small>
+            {!stats.count
+              ? 'none linked'
+              : stats.lowest !== stats.highest
+                ? `${compactMoney(stats.lowest)} – ${compactMoney(stats.highest)}`
+                : 'the same every time'}
+          </small>
+        </div>
+        <div>
+          <dt>A year of this</dt>
+          <dd>{money(plan.yearlyAmount)}</dd>
+          <small>{money(plan.monthlyAmount)} a month</small>
+        </div>
+        <div>
+          <dt>{plan.endsOn ? 'Ends' : 'Last paid'}</dt>
+          <dd>
+            {plan.endsOn
+              ? shortDayLabel(plan.endsOn)
+              : plan.lastPaidOn
+                ? shortDayLabel(plan.lastPaidOn)
+                : '—'}
+          </dd>
+          <small>
+            {plan.endsOn
+              ? left ? `${left} to go` : 'run out'
+              : plan.lastPaidOn
+                ? since(plan.lastPaidOn.slice(0, 10))
+                : 'never'}
+          </small>
+        </div>
+      </dl>
+
+      {meta && <p className="plan-hero-meta">{meta}</p>}
+    </Card>
   );
 }
 

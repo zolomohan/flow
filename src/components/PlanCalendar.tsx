@@ -183,7 +183,7 @@ export function PlanCalendar({
                       }
                     >
                       <MerchantLogo
-                        merchant={o.merchant || o.name}
+                        merchant={null}
                         icon={o.categoryIcon ?? 'repeat'}
                         tint={tint(o)}
                         size={32}

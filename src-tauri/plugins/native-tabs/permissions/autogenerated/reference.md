@@ -16,6 +16,10 @@ Everything the page needs to drive the native tab bar.
 - `allow-haptic`
 - `allow-confirm`
 - `allow-pick-date`
+- `allow-place-field`
+- `allow-focus-field`
+- `allow-remove-field`
+- `allow-set-toasts`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -50,6 +54,32 @@ Enables the confirm command without any pre-configured scope.
 <td>
 
 Denies the confirm command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-focus-field`
+
+</td>
+<td>
+
+Enables the focus_field command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-focus-field`
+
+</td>
+<td>
+
+Denies the focus_field command without any pre-configured scope.
 
 </td>
 </tr>
@@ -135,6 +165,32 @@ Denies the place_button command without any pre-configured scope.
 <tr>
 <td>
 
+`native-tabs:allow-place-field`
+
+</td>
+<td>
+
+Enables the place_field command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-place-field`
+
+</td>
+<td>
+
+Denies the place_field command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `native-tabs:allow-register-listener`
 
 </td>
@@ -180,6 +236,32 @@ Enables the remove_button command without any pre-configured scope.
 <td>
 
 Denies the remove_button command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-remove-field`
+
+</td>
+<td>
+
+Enables the remove_field command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-remove-field`
+
+</td>
+<td>
+
+Denies the remove_field command without any pre-configured scope.
 
 </td>
 </tr>
@@ -362,6 +444,32 @@ Enables the set_tint command without any pre-configured scope.
 <td>
 
 Denies the set_tint command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-set-toasts`
+
+</td>
+<td>
+
+Enables the set_toasts command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-set-toasts`
+
+</td>
+<td>
+
+Denies the set_toasts command without any pre-configured scope.
 
 </td>
 </tr>

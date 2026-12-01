@@ -307,6 +307,18 @@
           "markdownDescription": "Denies the confirm command without any pre-configured scope."
         },
         {
+          "description": "Enables the focus_field command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-focus-field",
+          "markdownDescription": "Enables the focus_field command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the focus_field command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-focus-field",
+          "markdownDescription": "Denies the focus_field command without any pre-configured scope."
+        },
+        {
           "description": "Enables the haptic command without any pre-configured scope.",
           "type": "string",
           "const": "allow-haptic",
@@ -343,6 +355,18 @@
           "markdownDescription": "Denies the place_button command without any pre-configured scope."
         },
         {
+          "description": "Enables the place_field command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-place-field",
+          "markdownDescription": "Enables the place_field command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the place_field command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-place-field",
+          "markdownDescription": "Denies the place_field command without any pre-configured scope."
+        },
+        {
           "description": "Enables the register_listener command without any pre-configured scope.",
           "type": "string",
           "const": "allow-register-listener",
@@ -365,6 +389,18 @@
           "type": "string",
           "const": "deny-remove-button",
           "markdownDescription": "Denies the remove_button command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remove_field command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-field",
+          "markdownDescription": "Enables the remove_field command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_field command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-field",
+          "markdownDescription": "Denies the remove_field command without any pre-configured scope."
         },
         {
           "description": "Enables the remove_listener command without any pre-configured scope.",
@@ -451,6 +487,18 @@
           "markdownDescription": "Denies the set_tint command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_toasts command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-toasts",
+          "markdownDescription": "Enables the set_toasts command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_toasts command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-toasts",
+          "markdownDescription": "Denies the set_toasts command without any pre-configured scope."
+        },
+        {
           "description": "Enables the show command without any pre-configured scope.",
           "type": "string",
           "const": "allow-show",
@@ -463,10 +511,10 @@
           "markdownDescription": "Denies the show command without any pre-configured scope."
         },
         {
-          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

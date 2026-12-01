@@ -333,7 +333,7 @@ function PlanLedgerRow({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
   return (
     <button type="button" className={`tx-row plan-ledger-row ${late ? 'is-late' : ''}`} onClick={onOpen}>
       <MerchantLogo
-        merchant={plan.merchant || plan.name}
+        merchant={null}
         icon={plan.categoryIcon ?? 'repeat'}
         tint={tint(plan)}
       />
@@ -380,7 +380,7 @@ function PlanRow({
     >
       <button className="plan-row-main" onClick={onOpen}>
         <MerchantLogo
-          merchant={plan.merchant || plan.name}
+          merchant={null}
           icon={plan.categoryIcon ?? 'repeat'}
           tint={tint(plan)}
           size={38}

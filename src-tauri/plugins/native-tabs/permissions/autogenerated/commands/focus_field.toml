@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-focus-field"
+description = "Enables the focus_field command without any pre-configured scope."
+commands.allow = ["focus_field"]
+
+[[permission]]
+identifier = "deny-focus-field"
+description = "Denies the focus_field command without any pre-configured scope."
+commands.deny = ["focus_field"]
