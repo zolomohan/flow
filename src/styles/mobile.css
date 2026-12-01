@@ -5970,3 +5970,31 @@ html:not(#_) .pf-sleeve .hero-split-bar { margin-inline: -16px; }
   html:not(#_) .ask-chats.is-sheet .ask-chat-item.is-active .ask-chat-title { color: var(--blue); }
   html:not(#_) .ask-chats.is-sheet .ask-chats-label { display: none; }
 }
+
+/* Assets' sleeve cards, plain (Portfolio): the page's card, ink on it, the
+   sleeve's colour only on its glyph and its line; the invested/return foot
+   a shade of the card rather than of a colour. */
+html:not(#_) .pf-sleeve.is-plain {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-3xl, 24px);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  box-shadow: var(--shadow-sm, none);
+  color: var(--ink);
+}
+html:not(#_) .pf-sleeve.is-plain .pf-sleeve-icon {
+  background: color-mix(in srgb, var(--sleeve) 16%, transparent);
+  color: var(--sleeve);
+}
+html:not(#_) .pf-sleeve.is-plain .pf-sleeve-count { color: var(--ink-3); }
+html:not(#_) .pf-sleeve.is-plain .pf-sleeve-amount { color: var(--ink); }
+html:not(#_) .pf-sleeve.is-plain .pf-sleeve-return { color: var(--ink-3); }
+html:not(#_) .pf-sleeve.is-plain .hero-split { background: var(--surface-2); }
+html:not(#_) .pf-sleeve.is-plain .hero-split-bar .is-in { background: var(--line-strong); }
+html:not(#_) .pf-sleeve.is-plain .hero-split-bar .is-up { background: var(--green); }
+html:not(#_) .pf-sleeve.is-plain .hero-split-bar .is-down { background: var(--red); }
+html:not(#_) .pf-sleeve.is-plain .hero-split-figs small { color: var(--ink-3); }
+html:not(#_) .pf-sleeve.is-plain .hero-split-figs strong { color: var(--ink); }
+html:not(#_) .pf-sleeve.is-plain .hero-split-figs em.is-up { color: var(--green); }
+html:not(#_) .pf-sleeve.is-plain .hero-split-figs em.is-down { color: var(--red); }

@@ -142,8 +142,10 @@ export function Portfolio({
                 key={group.tab}
                 type="button"
                 variants={itemVariants}
-                className="hero is-tinted pf-sleeve"
-                style={{ ['--hero-tint' as string]: group.color }}
+                // A plain card: the colour is the hero's alone; the sleeve's
+                // own is kept to its glyph and its line.
+                className="pf-sleeve is-plain"
+                style={{ ['--sleeve' as string]: group.color }}
                 onClick={() => onOpenSleeve(group.tab)}
               >
                 <span className="pf-sleeve-top">
@@ -167,7 +169,7 @@ export function Portfolio({
                     <Sparkline
                       values={values}
                       height={52}
-                      stroke="rgba(255, 255, 255, 0.92)"
+                      stroke={group.color}
                       loading={lines === null}
                       morph
                     />
