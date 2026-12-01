@@ -1086,7 +1086,9 @@ export interface MenuItem {
 
 /** A page's ⋯ at the top right, as a glass circle: on iOS UIKit draws it
  *  and opens a native menu from it (lib/nativeGlass), which answers here. */
-const SF_SYMBOL: Record<string, string> = { pencil: 'pencil', 'trash-2': 'trash', 'refresh-cw': 'arrow.clockwise', tags: 'tag', copy: 'doc.on.doc' };
+const SF_SYMBOL: Record<string, string> = { pencil: 'pencil', 'trash-2': 'trash', 'refresh-cw': 'arrow.clockwise', tags: 'tag', copy: 'doc.on.doc',
+  check: 'checkmark', link: 'link', 'corner-up-left': 'arrow.uturn.left', 'circle-dashed': 'circle.dashed',
+  'undo-2': 'arrow.uturn.backward' };
 export function GlassMenu({ items, label = 'More' }: { items: (MenuItem & { danger?: boolean })[]; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const latest = useRef(items);

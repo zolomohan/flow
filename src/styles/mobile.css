@@ -4829,3 +4829,35 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   border-color: var(--solid);
   color: var(--on-solid);
 }
+
+/* ───────────────── A plan on the phone: the back button, the title on the
+   rest of the line (cut short with an ellipsis, clear of the ⋯), and every
+   action behind the glass ⋯. What it is drawn from sits on the hero. */
+@media (max-width: 760px) {
+  html:not(#_) .plan-detail-phone .detail-head .detail-id { width: 100%; max-width: 100%; box-sizing: border-box; padding-right: 56px; }
+  .plan-detail-phone .plan-detail-title { flex: 1; min-width: 0; }
+  html:not(#_) .plan-detail-phone .plan-detail-title h1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .plan-detail-phone .detail-head .head-actions {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+  }
+  .plan-detail-meta { margin-top: 2px; font-size: 13px; color: var(--ink-3); }
+}
+@media (max-width: 760px) {
+  html:not(#_) .plan-detail-phone .plan-history-card.ledger { overflow: clip; }
+  html:not(#_) .plan-detail-phone .plan-history-card .day-head { margin: 0; border-top: 0; }
+  html:not(#_) .plan-detail-phone .plan-history { max-height: none; overflow: visible; padding: 0; }
+  html:not(#_) .plan-detail-phone .plan-history li { padding-right: 6px; border-bottom: 1px solid var(--line-soft); }
+  html:not(#_) .plan-detail-phone .plan-history li:last-child { border-bottom: 0; }
+  html:not(#_) .plan-detail-phone .plan-history-row { padding: 11px 10px 11px 16px; column-gap: 12px; }
+  html:not(#_) .plan-detail-phone .plan-history-mark { width: 26px; height: 26px; }
+  html:not(#_) .plan-detail-phone .plan-history-when strong { font-size: 15px; }
+  html:not(#_) .plan-detail-phone .plan-history-when span { font-size: 12.5px; }
+  html:not(#_) .plan-detail-phone .plan-history-amount { font-size: 15px; }
+}

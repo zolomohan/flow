@@ -7,7 +7,7 @@ import { useStackPage } from '../lib/stack';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { MerchantLogo } from '../components/MerchantLogo';
 import { BigMoney } from '../components/Money';
-import { Button, Card, CardHead, Empty, MoreMenu } from '../components/ui';
+import { Button, Card, CardHead, Empty, GlassMenu, MoreMenu } from '../components/ui';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { cadenceLabel, cadenceSuffix, dueLabel, hasRisen } from '../lib/plans';
@@ -145,19 +145,39 @@ export function PlanDetail({
     </>
   );
 
+  const menu = [
+    ...(plan.status !== 'ended' && !plan.archived
+      ? [{ icon: 'check', label: 'Mark paid', onClick: onPay }]
+      : []),
+    { icon: 'link', label: 'Link payments', onClick: onLink },
+    { icon: 'pencil', label: 'Edit plan', onClick: onEdit },
+    ...(plan.status !== 'ended' && !plan.archived
+      ? [{ icon: 'corner-up-left', label: 'Skip this one', onClick: () => skipPlan(plan.id) }]
+      : []),
+    {
+      icon: plan.archived ? 'undo-2' : 'circle-dashed',
+      label: plan.archived ? 'Bring back' : 'Put away',
+      onClick: () => setPlanArchived(plan.id, !plan.archived),
+    },
+  ];
+
   return (
-    <div ref={topRef} className="screen">
+    <div ref={topRef} className={`screen ${phone ? 'plan-detail-phone' : ''}`}>
       <header className="screen-head detail-head">
         <div className="detail-id">
           <GlassBack onBack={onBack} label="Back to Planned" />
-          <MerchantLogo
-            merchant={plan.merchant || plan.name}
-            icon={plan.categoryIcon ?? 'repeat'}
-            tint={tint}
-            size={42}
-            glyphSize={19}
-          />
-          <div>
+          {/* No logo on the phone: the title has the line to itself, and
+              ends in an ellipsis rather than wrapping. */}
+          {!phone && (
+            <MerchantLogo
+              merchant={plan.merchant || plan.name}
+              icon={plan.categoryIcon ?? 'repeat'}
+              tint={tint}
+              size={42}
+              glyphSize={19}
+            />
+          )}
+          <div className="plan-detail-title">
             <h1>{plan.name}</h1>
             <p>
               {cadenceLabel(plan.cadence, plan.every)}
@@ -167,11 +187,16 @@ export function PlanDetail({
             </p>
           </div>
         </div>
-        {!phone && <div className="head-actions">{actions}</div>}
+        {phone ? (
+          /* Every action on the glass ⋯ across from the back button, which
+             UIKit draws as Liquid Glass with a native menu. */
+          <div className="head-actions">
+            <GlassMenu label="Plan actions" items={menu} />
+          </div>
+        ) : (
+          <div className="head-actions">{actions}</div>
+        )}
       </header>
-      {/* On the phone, just under the pinned head rather than in it, where
-          the glass bar would blur them. */}
-      {phone && <div className="head-below">{actions}</div>}
 
       <Card className="detail-summary">
         <div className="detail-top">
@@ -192,6 +217,17 @@ export function PlanDetail({
                 : 'nothing more due'}
               {` · ${cadenceSuffix(plan.cadence, plan.every)}`}
             </p>
+            {phone && (
+              <p className="plan-detail-meta">
+                {[
+                  plan.accountName ? `from ${plan.accountName}` : null,
+                  plan.categoryName,
+                  stats.first ? `since ${shortDayLabel(stats.first.dueOn)}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
           </div>
           <div className="plan-detail-tags">
             {hasRisen(plan) && (
@@ -250,6 +286,10 @@ export function PlanDetail({
       </Card>
 
       <div className="detail-grid">
+        {/* On the phone a plan with nothing linked skips the empty chart:
+            the hero already says nothing is linked, and Link payments is on
+            the ⋯. */}
+        {!(phone && timeline !== null && stats.count === 0) && (
         <Card className="chart-card">
           <CardHead
             title="What it has cost"
@@ -279,8 +319,22 @@ export function PlanDetail({
             <CycleBars occurrences={timeline} today={today} tint={tint} />
           )}
         </Card>
+        )}
 
-        <Card padded={false} className="plan-history-card">
+        <Card padded={false} className={`plan-history-card ${phone ? 'ledger' : ''}`}>
+          {phone ? (
+            /* Set like the ledger on the phone: a band held at the top, and
+               every cycle in the page's own scroll rather than a box of its
+               own. */
+            <header className="day-head">
+              <span>Every cycle</span>
+              <span className="day-net">
+                {timeline
+                  ? `${timeline.length} since ${shortDayLabel(timeline[0]?.dueOn ?? plan.anchorOn)}`
+                  : ''}
+              </span>
+            </header>
+          ) : (
           <div className="card-pad card-head-only">
             <CardHead
               title="Every cycle"
@@ -291,6 +345,7 @@ export function PlanDetail({
               }
             />
           </div>
+          )}
           {timeline === null ? (
             <div className="plan-history-loading" />
           ) : timeline.length === 0 ? (
