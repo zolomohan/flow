@@ -27,7 +27,7 @@ import {
 } from './nativeTabs';
 
 const CLASS = 'has-native-glass';
-const COVERS = '.stack-overlay, .stack-card, .sheet, .sheet-backdrop, .modal, .nav-scrim, .confirm';
+const COVERS = '.stack-overlay, .stack-card, .sheet, .sheet-backdrop, .modal, .nav-scrim, .confirm, .select-screen';
 
 interface Spot { el: HTMLElement; x: number; y: number; size: number }
 

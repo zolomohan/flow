@@ -15,6 +15,7 @@ Everything the page needs to drive the native tab bar.
 - `allow-set-bar`
 - `allow-haptic`
 - `allow-confirm`
+- `allow-pick-date`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -75,6 +76,32 @@ Enables the haptic command without any pre-configured scope.
 <td>
 
 Denies the haptic command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-pick-date`
+
+</td>
+<td>
+
+Enables the pick_date command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-pick-date`
+
+</td>
+<td>
+
+Denies the pick_date command without any pre-configured scope.
 
 </td>
 </tr>

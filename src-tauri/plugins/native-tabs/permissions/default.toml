@@ -14,6 +14,7 @@ permissions = [
   "allow-set-bar",
   "allow-haptic",
   "allow-confirm",
+  "allow-pick-date",
   "allow-register-listener",
   "allow-remove-listener",
 ]

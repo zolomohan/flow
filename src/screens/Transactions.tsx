@@ -13,7 +13,7 @@ import { MonthNav, periodLabel } from '../components/MonthNav';
 import { useStore } from '../lib/store';
 import { PHONE, useMediaQuery } from '../lib/media';
 import {
-  dayKey, dayLabel, effectiveAmount, isCashbackCredit, money, monthWindowBounds,
+  dayKey, dayLabel, effectiveAmount, shortDayLabel, isCashbackCredit, money, monthWindowBounds,
 } from '../lib/format';
 import { itemVariants, listVariants, popover, spring } from '../lib/motion';
 import type {
@@ -528,11 +528,14 @@ export function Transactions({
   // Where a run of rows can be gathered to. A folder holds names rather than
   // money, so this is the one bulk action that changes nothing about the rows
   // it is applied to.
+  // Newest first: by when it was made or last had something put in it.
+  const foldersByRecency = useMemo(
+    () => [...folders].sort((a, b) => folderRecency(b).localeCompare(folderRecency(a))),
+    [folders],
+  );
   const bulkFolders = useMemo<SelectOption[]>(
     () =>
-      // Newest first: by when it was made or last had something put in it.
-      [...folders]
-        .sort((a, b) => folderRecency(b).localeCompare(folderRecency(a)))
+      foldersByRecency
         .map((f) => ({
         value: f.id,
         label: f.name,
@@ -540,7 +543,7 @@ export function Transactions({
         color: f.color,
         hint: f.count ? `${f.count} in it` : 'empty',
       })),
-    [folders],
+    [foldersByRecency],
   );
 
   // Pins, on and off. Only labels something in the selection already wears
@@ -1637,6 +1640,7 @@ export function Transactions({
           open={!!tagging}
           onClose={() => setTagging(null)}
           title={tagging?.showing === 'folders' ? 'Folders' : 'Labels'}
+          subtitle={tagging?.tx.merchant || undefined}
         >
           {tagging && (
             <div className="filter-sheet">
@@ -1661,25 +1665,44 @@ export function Transactions({
               </div>
               )}
               {tagging.showing === 'folders' && (
-              <div className="filter-group">
-                {folders.length === 0 ? (
+                folders.length === 0 ? (
                   <p className="filter-note">No folders yet. Make one under Folders.</p>
                 ) : (
-                  <div className="chip-row">
-                    {folders.map((folder) => (
-                      <Chip
-                        key={folder.id}
-                        color={folder.color}
-                        active={tagging.folders.has(folder.id)}
-                        onClick={() => void toggleTag('folders', folder.id)}
-                      >
-                        <Icon name={folder.icon || 'folder'} size={12} />
-                        {folder.name}
-                      </Chip>
-                    ))}
-                  </div>
-                )}
-              </div>
+                  /* One row a folder, the one used last at the top: the
+                     folder a posting goes into is nearly always the one
+                     the last few went into. */
+                  <ul className="folder-pick">
+                    {foldersByRecency.map((folder) => {
+                      const on = tagging.folders.has(folder.id);
+                      const last = folderRecency(folder);
+                      return (
+                        <li key={folder.id}>
+                          <button
+                            type="button"
+                            className={`folder-pick-row ${on ? 'is-on' : ''}`}
+                            aria-pressed={on}
+                            onClick={() => void toggleTag('folders', folder.id)}
+                          >
+                            <span className="folder-pick-tile" style={{ background: folder.color }}>
+                              <Icon name={folder.icon || 'folder'} size={17} strokeWidth={2.2} />
+                            </span>
+                            <span className="folder-pick-text">
+                              <span className="folder-pick-name">{folder.name}</span>
+                              <span className="folder-pick-sub">
+                                {folder.count
+                                  ? `${folder.count} ${folder.count === 1 ? 'entry' : 'entries'} · latest ${whenLabel(last)}`
+                                  : `Empty · made ${whenLabel(last)}`}
+                              </span>
+                            </span>
+                            <span className="folder-pick-check" aria-hidden>
+                              {on && <Icon name="check" size={14} strokeWidth={3} />}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )
               )}
             </div>
           )}
@@ -1737,6 +1760,12 @@ function Total({
       <strong>{money(value, { sign: signed && value > 0 })}</strong>
     </motion.div>
   );
+}
+
+/** "today", "yesterday", else "7 Aug". */
+function whenLabel(day: string): string {
+  const label = dayLabel(`${day}T12:00:00`);
+  return label === 'Today' || label === 'Yesterday' ? label.toLowerCase() : shortDayLabel(`${day}T12:00:00`);
 }
 
 /** When a folder was last in use: made, or the newest posting put in it. */

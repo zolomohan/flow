@@ -352,6 +352,62 @@ struct ConfirmArgs: Decodable {
   let destructive: Bool?
 }
 
+/// A date the page asks UIKit to pick, from a field at this frame in the web
+/// view's points. Dates are `YYYY-MM-DD`.
+struct PickDateArgs: Decodable {
+  let value: String?
+  let max: String?
+  let x: Double
+  let y: Double
+  let width: Double
+  let height: Double
+}
+
+/// iOS's own calendar in a Liquid Glass popover over the field that opened
+/// it, as a compact `UIDatePicker` opens its own. A day picked closes it.
+final class DatePopover: UIViewController, UIPopoverPresentationControllerDelegate {
+  let picker = UIDatePicker()
+  var finish: ((Date?) -> Void)?
+  private var done = false
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    picker.datePickerMode = .date
+    picker.preferredDatePickerStyle = .inline
+    picker.tintColor = GlassStyle.accent
+    picker.translatesAutoresizingMaskIntoConstraints = false
+    picker.addAction(UIAction { [weak self] _ in self?.close(with: self?.picker.date) }, for: .valueChanged)
+    view.addSubview(picker)
+    NSLayoutConstraint.activate([
+      picker.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
+      picker.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
+      picker.topAnchor.constraint(equalTo: view.topAnchor, constant: 8),
+      picker.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
+    ])
+    let fits = picker.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+    preferredContentSize = CGSize(width: max(fits.width, 320) + 16, height: fits.height + 16)
+  }
+
+  private func close(with date: Date?) {
+    guard !done else { return }
+    done = true
+    finish?(date)
+    dismiss(animated: true)
+  }
+
+  /// A popover on the phone too, rather than UIKit turning it into a sheet.
+  func adaptivePresentationStyle(
+    for controller: UIPresentationController, traitCollection: UITraitCollection
+  ) -> UIModalPresentationStyle { .none }
+
+  /// Tapped away: nothing picked.
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    guard !done else { return }
+    done = true
+    finish?(nil)
+  }
+}
+
 struct ButtonIdArgs: Decodable {
   let id: String
 }
@@ -1475,6 +1531,54 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       // A delete is never the default: Return should not fire it.
       if args.destructive != true { alert.preferredAction = go }
       top.present(alert, animated: true)
+    }
+  }
+
+  /// The day as `YYYY-MM-DD` on the phone's own calendar, both ways.
+  private static let isoDay: DateFormatter = {
+    let format = DateFormatter()
+    format.calendar = Calendar(identifier: .gregorian)
+    format.locale = Locale(identifier: "en_US_POSIX")
+    format.timeZone = .current
+    format.dateFormat = "yyyy-MM-dd"
+    return format
+  }()
+
+  /// A date field's calendar, drawn by UIKit: the system's inline calendar
+  /// in a glass popover pointing at the field. Resolves with the day picked,
+  /// or with none when it was tapped away.
+  @objc public func pickDate(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(PickDateArgs.self) else {
+      invoke.reject("pickDate needs the field's frame.")
+      return
+    }
+    DispatchQueue.main.async {
+      guard let webview = self.webview, var top = self.manager.viewController else {
+        invoke.reject("There is nothing to present the calendar from.")
+        return
+      }
+      while let shown = top.presentedViewController, !shown.isBeingDismissed { top = shown }
+      let popover = DatePopover()
+      popover.loadViewIfNeeded()
+      if let value = args.value, let date = NativeTabsPlugin.isoDay.date(from: value) {
+        popover.picker.date = date
+      }
+      if let max = args.max, let date = NativeTabsPlugin.isoDay.date(from: max) {
+        popover.picker.maximumDate = date
+      }
+      popover.finish = { date in
+        var reply: [String: Any] = [:]
+        if let date = date { reply["value"] = NativeTabsPlugin.isoDay.string(from: date) }
+        invoke.resolve(reply)
+      }
+      popover.modalPresentationStyle = .popover
+      if let place = popover.popoverPresentationController {
+        place.sourceView = webview
+        place.sourceRect = CGRect(x: args.x, y: args.y, width: args.width, height: args.height)
+        place.permittedArrowDirections = [.up, .down]
+        place.delegate = popover
+      }
+      top.present(popover, animated: true)
     }
   }
 

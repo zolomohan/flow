@@ -267,3 +267,13 @@ export function nativeConfirm(args: {
   if (!onIOS) return Promise.reject(new Error('No native alert here.'));
   return invoke<{ confirmed: boolean }>(`plugin:${PLUGIN}|confirm`, args).then((r) => !!r?.confirmed);
 }
+
+/** A date field's calendar as iOS's own, in a glass popover pointing at the
+ *  field (`DateField`). Resolves with the day picked as `YYYY-MM-DD`, or null
+ *  when it was tapped away; rejects where there is no native calendar. */
+export function nativePickDate(args: {
+  value?: string; max?: string; x: number; y: number; width: number; height: number;
+}): Promise<string | null> {
+  if (!onIOS) return Promise.reject(new Error('No native calendar here.'));
+  return invoke<{ value?: string }>(`plugin:${PLUGIN}|pick_date`, args).then((r) => r?.value ?? null);
+}

@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { AnimatePresence, motion } from 'motion/react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { nativePickDate, onIOS } from '../lib/nativeTabs';
 import { monthKey, monthName, shiftMonth, shortMonthLabel, weekdayLabels, weekLead } from '../lib/format';
 import { itemVariants, popover, press, spring } from '../lib/motion';
 
@@ -72,6 +73,9 @@ export function DateField({
   max?: string;
 }) {
   const [open, setOpen] = useState(false);
+  /** The native calendar is up (iPhone), and whether it couldn't be. */
+  const [nativeOpen, setNativeOpen] = useState(false);
+  const [nativeFailed, setNativeFailed] = useState(false);
   const [cursor, setCursor] = useState(() => (value || isoOf(new Date())).slice(0, 7));
   const [view, setView] = useState<View>('days');
   const [rect, setRect] = useState<DOMRect | null>(null);
@@ -229,8 +233,22 @@ export function DateField({
       <button
         ref={trigger}
         type="button"
-        className={`date-field ${open ? 'is-open' : ''} ${value ? '' : 'is-empty'}`}
-        onClick={() => setOpen((o) => !o)}
+        className={`date-field ${open || nativeOpen ? 'is-open' : ''} ${value ? '' : 'is-empty'}`}
+        onClick={() => {
+          // On the iPhone the calendar is iOS's own, in glass, over the field.
+          if (onIOS && !nativeFailed && trigger.current) {
+            const r = trigger.current.getBoundingClientRect();
+            setNativeOpen(true);
+            nativePickDate({
+              value: value || undefined, max, x: r.left, y: r.top, width: r.width, height: r.height,
+            })
+              .then((iso) => { if (iso && iso !== value) onChange(iso); })
+              .catch(() => { setNativeFailed(true); setOpen(true); })
+              .finally(() => setNativeOpen(false));
+            return;
+          }
+          setOpen((o) => !o);
+        }}
       >
         <Icon name="calendar-days" size={15} />
         <span>{value ? dateFieldLabel(value) : placeholder}</span>

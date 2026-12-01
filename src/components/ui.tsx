@@ -243,9 +243,12 @@ export interface SelectOption {
 /** Custom listbox — the native one can't carry colour swatches or groups. */
 export function Select({
   options, value, onChange, placeholder = 'Select…', disabled, allowClear, searchable,
-  searchPlaceholder = 'Type to filter…', clearLabel = 'None', menuWidth,
+  searchPlaceholder = 'Type to filter…', clearLabel = 'None', menuWidth, title,
 }: {
   options: SelectOption[];
+  /** What the phone's full-screen list is headed with. Left out, the
+   *  placeholder says it. */
+  title?: string;
   value: string | null;
   onChange: (value: string | null) => void;
   placeholder?: string;
@@ -266,15 +269,29 @@ export function Select({
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const selected = options.find((o) => o.value === value) ?? null;
+  /* On the phone a dropdown opens as a screen of its own: every option on a
+     full-width row, nothing cut short, and a filter whenever the list is
+     long enough to want one. */
+  const phone = usePhone();
+  const screen = phone;
+  const filterable = searchable || (screen && options.length > 8);
+
+  // The tab bar steps down under the full-screen list, as under a sheet.
+  useEffect(() => {
+    if (!open || !screen) return;
+    holdNativeTabs(true);
+    return () => holdNativeTabs(false);
+  }, [open, screen]);
 
   // Each opening starts from the whole list, and the box takes the keys so
-  // the filter is there the moment the menu is.
+  // the filter is there the moment the menu is. Not on the phone, where the
+  // keyboard would cover the list it filters before a word is typed.
   useEffect(() => {
     if (!open) return setQuery('');
-    if (!searchable) return;
+    if (!searchable || screen) return;
     const focus = window.setTimeout(() => search.current?.focus(), 40);
     return () => window.clearTimeout(focus);
-  }, [open, searchable]);
+  }, [open, searchable, screen]);
 
   // The menu is portalled to <body>, so the sheet's scroll container can never
   // clip it. That means measuring the trigger ourselves, and re-measuring on
@@ -299,7 +316,7 @@ export function Select({
     const onDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (root.current?.contains(target)) return;
-      if ((target as HTMLElement).closest?.('.select-menu')) return;
+      if ((target as HTMLElement).closest?.('.select-menu, .select-screen')) return;
       setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
@@ -331,29 +348,9 @@ export function Select({
   const dropUp = !!rect && rect.bottom + MENU_MAX + 12 > window.innerHeight
     && rect.top > window.innerHeight - rect.bottom;
 
-  const menu = rect && (
-    <motion.div
-      className="select-menu"
-      variants={popover}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      style={{
-        position: 'fixed',
-        ...(() => {
-          const width = Math.min(Math.max(rect.width, menuWidth ?? 0), window.innerWidth - 16);
-          return { width, left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) };
-        })(),
-        ...(dropUp
-          ? { bottom: window.innerHeight - rect.top + 6, transformOrigin: 'bottom center' }
-          : { top: rect.bottom + 6, transformOrigin: 'top center' }),
-        maxHeight: Math.min(
-          MENU_MAX,
-          (dropUp ? rect.top : window.innerHeight - rect.bottom) - 16,
-        ),
-      }}
-    >
-      {searchable && (
+  const body = (
+    <>
+      {filterable && (
         <div className="select-search">
           <Icon name="search" size={14} />
           <input
@@ -420,6 +417,52 @@ export function Select({
           ))}
         </div>
       ))}
+    </>
+  );
+
+  const menu = screen ? (
+    <motion.div
+      className="select-screen"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title ?? placeholder}
+      initial={{ y: '100%' }}
+      animate={{ y: 0 }}
+      exit={{ y: '100%' }}
+      transition={{ type: 'spring', stiffness: 420, damping: 40 }}
+    >
+      <header className="select-screen-head">
+        <button type="button" className="sheet-head-cancel" onClick={() => setOpen(false)} aria-label="Close">
+          <Icon name="x" size={18} strokeWidth={2.4} />
+        </button>
+        <h2 className="sheet-title">{title ?? placeholder.replace(/…$/, '')}</h2>
+        <span aria-hidden />
+      </header>
+      <div className="select-screen-list">{body}</div>
+    </motion.div>
+  ) : rect && (
+    <motion.div
+      className="select-menu"
+      variants={popover}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      style={{
+        position: 'fixed',
+        ...(() => {
+          const width = Math.min(Math.max(rect.width, menuWidth ?? 0), window.innerWidth - 16);
+          return { width, left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) };
+        })(),
+        ...(dropUp
+          ? { bottom: window.innerHeight - rect.top + 6, transformOrigin: 'bottom center' }
+          : { top: rect.bottom + 6, transformOrigin: 'top center' }),
+        maxHeight: Math.min(
+          MENU_MAX,
+          (dropUp ? rect.top : window.innerHeight - rect.bottom) - 16,
+        ),
+      }}
+    >
+      {body}
     </motion.div>
   );
 
@@ -429,7 +472,11 @@ export function Select({
         type="button"
         className={`select-trigger ${open ? 'is-open' : ''}`}
         disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          // The keyboard goes, so the list has the whole screen.
+          if (phone) (document.activeElement as HTMLElement | null)?.blur?.();
+          setOpen((o) => !o);
+        }}
       >
         {selected ? (
           <span className="select-value">
