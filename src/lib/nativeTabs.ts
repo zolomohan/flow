@@ -377,3 +377,15 @@ export function setNativeToasts(args: { toasts: NativeToast[]; bottom: number; l
 export function onNativeToast(handler: (id: string) => void) {
   return addPluginListener<{ id: string }>(PLUGIN, 'toast', (e) => handler(e.id));
 }
+
+/* ------------------------------------------------------------ attachments */
+
+/** The paperclip on the iPhone: Take Photo, Photo Library or Choose File,
+ *  UIKit's own sheet and pickers. Resolves to the picked files' paths, empty
+ *  when cancelled. `at` is the button, for the sheet to point at on iPad. */
+export function nativePickAttachments(at?: { x: number; y: number; width: number; height: number }) {
+  if (!onIOS) return Promise.resolve([] as string[]);
+  return invoke<{ paths?: string[] }>(`plugin:${PLUGIN}|pick_attachments`, { ...(at ?? {}) })
+    .then((r) => r?.paths ?? [])
+    .catch(() => [] as string[]);
+}

@@ -19,6 +19,7 @@ permissions = [
   "allow-focus-field",
   "allow-remove-field",
   "allow-set-toasts",
+  "allow-pick-attachments",
   "allow-register-listener",
   "allow-remove-listener",
 ]

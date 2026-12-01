@@ -14,7 +14,7 @@ import { spring } from '../lib/motion';
 import { usePhone } from '../lib/media';
 import type { AiStatus } from '../lib/types';
 import { HeadBack } from '../components/GlassBack';
-import { onIOS } from '../lib/nativeTabs';
+import { nativePickAttachments, onIOS } from '../lib/nativeTabs';
 import { focusComposer, safeAreaBottom, useNativeComposer } from '../lib/nativeField';
 
 /** What Claude can read: statements, and order histories or other exports
@@ -117,6 +117,12 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
   }, []);
 
   const browse = async () => {
+    // On the iPhone: Camera, Photos or Files, the way iOS offers them.
+    if (onIOS) {
+      const paths = await nativePickAttachments();
+      if (paths.length) attach(paths);
+      return;
+    }
     const picked = await pickFiles({
       title: 'Which files should Claude read?',
       multiple: true,

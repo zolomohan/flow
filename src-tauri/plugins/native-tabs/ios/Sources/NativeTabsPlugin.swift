@@ -2016,6 +2016,34 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     }
   }
 
+  /// The paperclip's choices (`AttachPicker`): held while it is up.
+  private var attaching: AttachPicker?
+
+  /// Take a photo, pick from Photos, or choose a file; answers with the
+  /// paths of what was picked (none when cancelled).
+  @objc public func pickAttachments(_ invoke: Invoke) {
+    let args = try? invoke.parseArgs(PickAttachmentsArgs.self)
+    DispatchQueue.main.async {
+      guard let webview = self.webview, var top = self.manager.viewController else {
+        invoke.reject("There is nothing to present the picker from.")
+        return
+      }
+      while let shown = top.presentedViewController, !shown.isBeingDismissed { top = shown }
+      // The keyboard goes, so the sheet and the pickers have the screen.
+      webview.endEditing(true)
+      for field in self.fields.values { field.endEditing(true) }
+      let picker = AttachPicker { [weak self] paths in
+        self?.attaching = nil
+        invoke.resolve(["paths": paths])
+      }
+      self.attaching = picker
+      let anchor = CGRect(
+        x: args?.x ?? Double(webview.bounds.midX), y: args?.y ?? Double(webview.bounds.maxY - 80),
+        width: args?.width ?? 1, height: args?.height ?? 1)
+      picker.present(from: top, anchor: anchor, in: webview)
+    }
+  }
+
   /// A light tap under the finger, for a long press that changed mode.
   @objc public func haptic(_ invoke: Invoke) {
     DispatchQueue.main.async {

@@ -15,6 +15,7 @@ const COMMANDS: &[&str] = &[
     "focus_field",
     "remove_field",
     "set_toasts",
+    "pick_attachments",
     "register_listener",
     "remove_listener",
 ];

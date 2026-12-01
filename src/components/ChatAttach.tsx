@@ -1,5 +1,6 @@
 import { open as pickFiles } from '@tauri-apps/plugin-dialog';
 import { Icon } from './Icon';
+import { nativePickAttachments, onIOS } from '../lib/nativeTabs';
 import type { ChatSession } from '../lib/chat';
 
 /** What Claude can read in a chat: statements, receipts and exports. Kept the
@@ -20,7 +21,19 @@ export function AttachButton({
   /** After a pick, so the box can take focus back. */
   onPicked?: () => void;
 }) {
-  const browse = async () => {
+  const browse = async (e?: { currentTarget: HTMLElement }) => {
+    // On the iPhone: Camera, Photos or Files, the way iOS offers them.
+    if (onIOS) {
+      const r = e?.currentTarget.getBoundingClientRect();
+      const paths = await nativePickAttachments(
+        r ? { x: r.left, y: r.top, width: r.width, height: r.height } : undefined,
+      );
+      if (paths.length) {
+        chat.attach(paths);
+        onPicked?.();
+      }
+      return;
+    }
     const picked = await pickFiles({
       title: 'Which files should Claude read?',
       multiple: true,

@@ -20,6 +20,7 @@ Everything the page needs to drive the native tab bar.
 - `allow-focus-field`
 - `allow-remove-field`
 - `allow-set-toasts`
+- `allow-pick-attachments`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -106,6 +107,32 @@ Enables the haptic command without any pre-configured scope.
 <td>
 
 Denies the haptic command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-pick-attachments`
+
+</td>
+<td>
+
+Enables the pick_attachments command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-pick-attachments`
+
+</td>
+<td>
+
+Denies the pick_attachments command without any pre-configured scope.
 
 </td>
 </tr>

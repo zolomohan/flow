@@ -331,6 +331,18 @@
           "markdownDescription": "Denies the haptic command without any pre-configured scope."
         },
         {
+          "description": "Enables the pick_attachments command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pick-attachments",
+          "markdownDescription": "Enables the pick_attachments command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pick_attachments command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pick-attachments",
+          "markdownDescription": "Denies the pick_attachments command without any pre-configured scope."
+        },
+        {
           "description": "Enables the pick_date command without any pre-configured scope.",
           "type": "string",
           "const": "allow-pick-date",
@@ -511,10 +523,10 @@
           "markdownDescription": "Denies the show command without any pre-configured scope."
         },
         {
-          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-pick-attachments`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-pick-attachments`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }
