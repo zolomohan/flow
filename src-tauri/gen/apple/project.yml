@@ -78,6 +78,7 @@ targets:
     dependencies:
       - target: FlowShare
       - target: FlowIntents
+      - target: FlowControls
       - framework: libapp.a
         embed: false
       - sdk: CoreGraphics.framework
@@ -132,6 +133,28 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mohanraj.midas.intents
         INFOPLIST_FILE: FlowIntents/Info.plist
+        ENABLE_BITCODE: false
+        ARCHS: [arm64]
+        APPLICATION_EXTENSION_API_ONLY: true
+        SKIP_INSTALL: YES
+        DEVELOPMENT_TEAM: UV3UK25NGU
+        SWIFT_VERSION: "5.0"
+  # The Lock Screen / Control Center / Action Button control: Log an
+  # expense, which opens quick chat. See FlowControls/FlowControls.swift.
+  FlowControls:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: FlowControls
+    entitlements:
+      path: FlowControls/FlowControls.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mohanraj.midas]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohanraj.midas.controls
+        INFOPLIST_FILE: FlowControls/Info.plist
         ENABLE_BITCODE: false
         ARCHS: [arm64]
         APPLICATION_EXTENSION_API_ONLY: true

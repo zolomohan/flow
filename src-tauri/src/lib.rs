@@ -1398,6 +1398,7 @@ pub fn run() {
             shared_list,
             shared_log_file,
             file_preview,
+            take_open_url,
             shared_claim,
             shared_done,
             list_accounts,
@@ -1528,8 +1529,49 @@ pub fn run() {
             restore_backup,
             reset_all,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, _event| {
+            // A `flowapp://` link (the Lock Screen's Log an expense): kept
+            // for a page still loading, and told to one already up.
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            if let tauri::RunEvent::Opened { urls } = &_event {
+                use tauri::Emitter;
+                for url in urls {
+                    if url.scheme() == "flowapp" {
+                        *OPENED.lock().unwrap() = Some(url.to_string());
+                        let _ = _app.emit("open-url", url.to_string());
+                    }
+                }
+            }
+        });
+}
+
+/// The last `flowapp://` link the app was opened with, until the page has
+/// taken it (`take_open_url`): one that launched the app arrives before the
+/// page is listening.
+static OPENED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Where the app was asked to open to, taken once: a `flowapp://` link it
+/// was opened with, or the note the Lock Screen's control leaves in the App
+/// Group (`<group>/Siri/open.json`) before opening the app, which also
+/// covers a cold launch, when the link arrives before anyone is listening.
+/// A note more than a minute old is stale and only cleared.
+#[tauri::command]
+fn take_open_url() -> Option<String> {
+    let link = OPENED.lock().unwrap().take();
+    let note = capture::siri_dir().map(|d| d.join("open.json")).and_then(|path| {
+        let raw = std::fs::read_to_string(&path).ok()?;
+        let _ = std::fs::remove_file(&path);
+        let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
+        let at = v["at"].as_f64()?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_secs_f64();
+        (now - at < 60.0).then(|| v["to"].as_str().map(|t| format!("flowapp://{t}")))?
+    });
+    link.or(note)
 }
 
 #[cfg(test)]

@@ -18,7 +18,8 @@ import {
   showNativeTabs,
   type NativeTab,
 } from './lib/nativeTabs';
-import { api } from './lib/api';
+import { api, isDesktop } from './lib/api';
+import { listen } from '@tauri-apps/api/event';
 import { newChat } from './lib/chat';
 import { CommandPalette } from './components/CommandPalette';
 import {
@@ -404,6 +405,33 @@ function Shell() {
       setChatAbout(null);
     }
   }, [addChat]);
+  /* Opened to somewhere: the Lock Screen's Log an expense (`flowapp://quick`)
+     opens quick chat, ready to say or type it. Asked on coming forward, which
+     covers a cold launch, and on the link event while already open. */
+  useEffect(() => {
+    if (!phone || !isDesktop) return;
+    let live = true;
+    const take = () => {
+      void api.takeOpenUrl().then((url) => {
+        if (!live || !url) return;
+        if (url.startsWith('flowapp://quick')) {
+          setDrawer(false);
+          setAddChat(true);
+        }
+      }).catch(() => {});
+    };
+    take();
+    const onVisible = () => document.visibilityState === 'visible' && take();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', take);
+    const off = listen('open-url', take);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', take);
+      void off.then((f) => f());
+    };
+  }, [phone, setDrawer]);
   /* A long press on + is the manual form. A ref, because the listener is set
      up once and `newTransaction` is declared further down. */
   const newTransactionRef = useRef<() => void>(() => {});
