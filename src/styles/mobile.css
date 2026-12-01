@@ -5415,26 +5415,16 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     color: var(--glass-ink);
   }
 
-  /* ✕ and the count, one pill: the way out says what it lets go of. */
+  /* ✕ alone, a circle: the way out of select mode. */
   html:not(#_) .dock-done {
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-width: 54px;
-    padding: 0 16px 0 14px;
-    font: inherit;
+    display: grid;
+    place-items: center;
+    width: 54px;
+    padding: 0;
     transition: transform 180ms var(--ease);
   }
-  .dock-done svg { flex: none; opacity: 0.75; }
-  .dock-done strong {
-    display: inline-block;
-    font-size: 17px;
-    font-weight: 650;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
-  }
+  .dock-done svg { display: block; }
 
   /* The capsule: each change a glyph in a wide slot, iOS toolbar style. */
   .dock-tools {

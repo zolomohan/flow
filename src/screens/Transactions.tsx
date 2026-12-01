@@ -1659,17 +1659,9 @@ export function Transactions({
                   className="dock-glass dock-done"
                   onClick={clearPicked}
                   disabled={working}
-                  aria-label={`Clear selection of ${pickedSet.size}`}
+                  aria-label="Clear selection"
                 >
-                  <Icon name="x" size={17} strokeWidth={2.4} />
-                  <motion.strong
-                    key={pickedSet.size}
-                    initial={{ opacity: 0.4, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={spring}
-                  >
-                    {pickedSet.size}
-                  </motion.strong>
+                  <Icon name="x" size={20} strokeWidth={2.4} />
                 </button>
                 <div className="dock-glass dock-tools">
                   <Select

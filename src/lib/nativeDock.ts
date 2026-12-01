@@ -1,6 +1,6 @@
 /**
  * The ledger's selection toolbar on the iPhone, drawn by UIKit as real
- * Liquid Glass in the tab bar's place: a capsule with ✕ and the count, a
+ * Liquid Glass in the tab bar's place: a ✕ circle, a
  * capsule of the changes made most, and ⋯ opening a native menu.
  *
  * The page lays out its own toolbar (`.bulk-bar.is-dock`) and hides it under
@@ -76,10 +76,10 @@ export function useNativeDock(args: {
       const more = box('.dock-more-trigger');
       const at = (r: DOMRect) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
       if (done) {
-        put('dock-done', `${at(done)}|${a.count}|${a.disabled}`, () =>
+        put('dock-done', `${at(done)}|${a.disabled}`, () =>
           placeGlassButton({
-            id: 'dock-done', symbol: 'xmark', title: a.count.toLocaleString('en-IN'),
-            x: done.left, y: done.top, size: done.height, width: done.width, visible: true, disabled: a.disabled,
+            id: 'dock-done', symbol: 'xmark',
+            x: done.left, y: done.top, size: done.height, visible: true, disabled: a.disabled,
           }));
       } else take('dock-done');
       if (tools && a.tools.length) {
