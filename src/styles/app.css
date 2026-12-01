@@ -826,18 +826,40 @@ kbd {
   .terms-pane + .terms-pane { border-left: 0; border-top: 1px solid var(--line); }
 }
 
-.input {
+/* One field. A text box, a dropdown's trigger, a date, a search: each is
+   drawn from the `--field-*` tokens (tokens.css; Liquid Glass on the phone,
+   mobile.css), so no screen keeps a field of its own. */
+.input,
+.select-trigger,
+.date-field {
   width: 100%;
-  height: 38px;
-  padding: 0 12px;
-  border-radius: var(--r-md);
-  background: var(--surface);
-  border: 1px solid var(--line);
+  height: var(--field-h);
+  border-radius: var(--field-r);
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  box-shadow: var(--field-shadow);
+  -webkit-backdrop-filter: var(--field-blur);
+  backdrop-filter: var(--field-blur);
   outline: none;
   min-width: 0;
-  font-size: 13.5px;
+  font-size: var(--field-font);
   font-weight: 500;
-  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  color: var(--ink);
+  transition:
+    border-color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease),
+    background-color var(--fast) var(--ease);
+}
+.input { padding: 0 12px; }
+.input:hover,
+.select-trigger:hover,
+.date-field:hover { border-color: var(--field-border-hover); }
+.input:focus,
+.select-trigger.is-open,
+.date-field.is-open {
+  background: var(--field-focus-bg);
+  border-color: var(--field-focus-border);
+  box-shadow: var(--field-focus-shadow);
 }
 .textarea {
   height: auto;
@@ -850,12 +872,11 @@ kbd {
 }
 
 .input::placeholder { color: var(--ink-4); font-weight: 400; }
-.input:hover { border-color: var(--line-strong); }
-.input:focus { border-color: var(--blue); box-shadow: var(--ring); }
 /* A figure the app worked out for you: legible, but plainly not yours to type. */
 .input:disabled {
-  background: var(--surface-inset);
+  background: var(--field-disabled-bg);
   border-color: transparent;
+  box-shadow: none;
   color: var(--ink-3);
   cursor: default;
 }
@@ -886,18 +907,8 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  width: 100%;
-  height: 38px;
   padding: 0 10px 0 12px;
-  border-radius: var(--r-md);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  font-size: 13.5px;
-  font-weight: 500;
-  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
-.select-trigger:hover { border-color: var(--line-strong); }
-.select-trigger.is-open { border-color: var(--blue); box-shadow: var(--ring); }
 .select-trigger:disabled { opacity: 0.5; pointer-events: none; }
 
 .select-value { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -2714,20 +2725,9 @@ kbd {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  height: 38px;
   padding: 0 10px 0 11px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line);
-  background: var(--surface);
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--ink);
   text-align: left;
-  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
-.date-field:hover { border-color: var(--line-strong); }
-.date-field.is-open { border-color: var(--blue); box-shadow: var(--ring); }
 .date-field.is-empty { color: var(--ink-4); }
 .date-field svg { color: var(--ink-3); flex: none; }
 .date-field > span:first-of-type { flex: 1; }
@@ -2999,13 +2999,17 @@ kbd {
   gap: 6px;
   padding: 18px 18px 16px;
   border-radius: var(--r-xl);
-  background: var(--surface-inset);
-  border: 1px solid var(--line-soft);
-  transition: border-color var(--base) var(--ease), background var(--base) var(--ease);
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  box-shadow: var(--field-shadow);
+  -webkit-backdrop-filter: var(--field-blur);
+  backdrop-filter: var(--field-blur);
+  transition: border-color var(--base) var(--ease), background var(--base) var(--ease), box-shadow var(--base) var(--ease);
 }
 .amount-well:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  background: color-mix(in srgb, var(--accent) 5%, var(--surface-inset));
+  background: var(--field-focus-bg);
+  border-color: var(--field-focus-border);
+  box-shadow: var(--field-focus-shadow);
 }
 
 .amount-symbol {
@@ -3448,13 +3452,16 @@ kbd {
 .search-box { position: relative; flex: 1; min-width: 240px; display: flex; align-items: center; }
 .search-box > svg {
   position: absolute;
+  /* Over the field, which is its own layer once it is glass. */
+  z-index: 1;
   left: 12px;
   color: var(--ink-3);
   pointer-events: none;
 }
-.search-box .input { padding-left: 35px; padding-right: 32px; }
+.search-box .input { padding-left: 35px; padding-right: 32px; border-radius: var(--field-r-search); }
 .search-clear {
   position: absolute;
+  z-index: 1;
   right: 9px;
   display: grid;
   place-items: center;
@@ -4251,19 +4258,29 @@ kbd {
   gap: 6px;
   width: 190px;
   padding: 0 8px;
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  border: 1px solid var(--line);
+  border-radius: var(--field-r-search);
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  box-shadow: var(--field-shadow);
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.filter-search:focus-within {
+  background: var(--field-focus-bg);
+  border-color: var(--field-focus-border);
+  box-shadow: var(--field-focus-shadow);
 }
 .filter-search svg { color: var(--ink-4); flex: none; }
 .filter-search .input {
   height: 28px;
   border: 0;
   background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   padding: 0;
   font-size: 12.5px;
 }
-.filter-search .input:focus { box-shadow: none; }
+.filter-search .input:focus { background: transparent; box-shadow: none; }
 .filter-search > button {
   display: grid;
   place-items: center;
@@ -9006,13 +9023,13 @@ kbd {
   flex-direction: column;
   gap: 6px;
   padding: 8px 8px 8px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   border-radius: var(--r-xl);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
+  background: var(--field-bg);
+  box-shadow: var(--field-shadow), var(--shadow-md);
   z-index: 2;
 }
-.ask-composer:focus-within { border-color: var(--line-strong); }
+.ask-composer:focus-within { border-color: var(--field-border-hover); }
 .ask-compose-row { display: flex; align-items: flex-end; gap: 6px; }
 .ask-clip {
   display: grid;
@@ -9188,9 +9205,10 @@ kbd {
   min-width: 0;
   margin: 4px 4px 4px 6px;
   padding: 6px 8px;
-  border: 1px solid var(--blue);
+  border: 1px solid var(--field-focus-border);
   border-radius: var(--r-sm);
-  background: var(--surface);
+  background: var(--field-focus-bg);
+  box-shadow: var(--field-focus-shadow);
   color: var(--ink);
   font: inherit;
   font-size: 13px;
