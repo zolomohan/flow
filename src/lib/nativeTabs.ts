@@ -30,7 +30,9 @@ export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id));
 /** The glass buttons in the head of whichever sheet or panel is on top
  *  (lib/sheetGlass): they stand over everything and belong to no page. */
 const SHEET_GLASS = ['sheet-leading', 'sheet-trailing', 'chat-close', 'chat-manual'];
-const KNOWN_GLASS = ['back', 'add', 'more', 'tools', 'switch', 'ledger-select', 'ledger-find'];
+/** The ledger's selection toolbar (`lib/nativeDock`). */
+export const DOCK_GLASS = ['dock-done', 'dock-tools', 'dock-more'];
+const KNOWN_GLASS = ['back', 'add', 'more', 'tools', 'switch', 'ledger-select', 'ledger-find', ...DOCK_GLASS];
 
 export const onIOS = isDesktop && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
@@ -179,6 +181,9 @@ export interface GlassMenuItem { id: string; title: string; symbol?: string; des
 
 export function placeGlassButton(b: {
   id: string; symbol: string; x: number; y: number; size: number; visible: boolean;
+  /** Words beside the symbol; the button is then a capsule `width` wide. */
+  title?: string;
+  disabled?: boolean;
   /** Given, the button opens this menu instead of reporting a tap. */
   menu?: GlassMenuItem[];
   /** Given, a capsule of these buttons side by side, `width` wide and `size`

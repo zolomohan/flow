@@ -22,7 +22,7 @@
 import { useEffect } from 'react';
 import { backProgress, drawerProgress } from './drawer';
 import {
-  GLASS_PICK, GLASS_RESTORE, allowGlassButtons, onGlassButton, placeGlassButton, removeGlassButton,
+  DOCK_GLASS, GLASS_PICK, GLASS_RESTORE, allowGlassButtons, onGlassButton, placeGlassButton, removeGlassButton,
   type GlassMenuItem, type SegmentLook,
 } from './nativeTabs';
 
@@ -211,7 +211,7 @@ export function useNativeGlass(on: boolean, routeKey: string) {
   useEffect(() => {
     if (!on) return;
     document.documentElement.classList.add(CLASS);
-    allowGlassButtons(['add', 'back', 'more', 'tools', 'switch']);
+    allowGlassButtons(['add', 'back', 'more', 'tools', 'switch', ...DOCK_GLASS]);
     const last: Record<string, string> = {};
     let add: Spot | null = null;
     let back: Spot | null = null;

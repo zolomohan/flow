@@ -48,6 +48,9 @@ struct ButtonArgs: Decodable {
   let x: Double
   let y: Double
   let size: Double
+  /// Given, words beside the symbol (the selection toolbar's count): the
+  /// button is then a capsule `width` wide rather than a circle.
+  let title: String?
   /// False while the place it stands for is off screen.
   let visible: Bool?
   /// Given, the button opens this as a native menu rather than reporting a
@@ -789,6 +792,8 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     var config: UIButton.Configuration =
       prominent ? .prominentGlass() : clearGlass ? .clearGlass() : .glass()
     config.image = button.configuration?.image
+    config.attributedTitle = button.configuration?.attributedTitle
+    config.imagePadding = button.configuration?.imagePadding ?? 0
     config.cornerStyle = .capsule
     // No insets of its own: the frame decides the size, so it stays round.
     config.contentInsets = .zero
@@ -1189,6 +1194,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         invoke.reject("The web view isn't in a window yet.")
         return
       }
+      let fresh = self.buttons[args.id] == nil
       let button = self.buttons[args.id] ?? self.makeButton(id: args.id, symbol: args.symbol, in: host)
       // The same place can stand for another page's button (the ⋯, a +).
       if !args.symbol.isEmpty, button.accessibilityIdentifier != args.symbol {
@@ -1200,12 +1206,24 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         button.configuration = config
         if args.symbol == "plus" { button.accessibilityLabel = "New" }
       }
+      // Words beside the glyph, in the glyph's weight.
+      if let title = args.title, button.configuration?.title != title {
+        var config = button.configuration
+        var font = AttributeContainer()
+        font.font = UIFont.systemFont(ofSize: 17, weight: .semibold)
+        config?.attributedTitle = AttributedString(title, attributes: font)
+        config?.imagePadding = 6
+        button.configuration = config
+        button.accessibilityValue = title
+      }
       // A circle whatever the page measured: the slot's centre, and a square
       // of the size asked for around it.
+      // A capsule instead, when the page gave it a width (a titled button).
       let side = CGFloat(args.size)
+      let wide = CGFloat(args.width ?? args.size)
       let centre = webview.convert(
-        CGPoint(x: args.x + args.size / 2, y: args.y + args.size / 2), to: host)
-      let target = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+        CGPoint(x: args.x + Double(wide) / 2, y: args.y + args.size / 2), to: host)
+      let target = CGRect(x: centre.x - wide / 2, y: centre.y - side / 2, width: wide, height: side)
       // Where it is on screen this moment, mid-ride or not.
       let shown = button.layer.presentation()?.frame ?? button.frame
       let wasShowing = !button.isHidden && button.superview != nil
@@ -1216,8 +1234,8 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         // from wherever it is (a slide joining one already under way).
         if let fromY = args.fromY {
           let start = webview.convert(
-            CGPoint(x: (args.fromX ?? args.x) + args.size / 2, y: fromY + args.size / 2), to: host)
-          button.frame = CGRect(x: start.x - side / 2, y: start.y - side / 2, width: side, height: side)
+            CGPoint(x: (args.fromX ?? args.x) + Double(wide) / 2, y: fromY + args.size / 2), to: host)
+          button.frame = CGRect(x: start.x - wide / 2, y: start.y - side / 2, width: wide, height: side)
         } else {
           button.frame = shown
         }
@@ -1275,6 +1293,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       } else {
         host.bringSubviewToFront(button)
       }
+      if fresh, args.id.hasPrefix("dock-"), !button.isHidden { self.riseIn(button) }
       invoke.resolve()
     }
   }
@@ -1285,9 +1304,39 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       return
     }
     DispatchQueue.main.async {
-      self.buttons.removeValue(forKey: args.id)?.removeFromSuperview()
-      self.groups.removeValue(forKey: args.id)?.removeFromSuperview()
+      let gone: [UIView] = [
+        self.buttons.removeValue(forKey: args.id) as UIView?, self.groups.removeValue(forKey: args.id),
+      ].compactMap { $0 }
+      for view in gone {
+        // The selection toolbar sinks away as the tab bar comes back up.
+        if args.id.hasPrefix("dock-"), !view.isHidden, view.window != nil {
+          UIView.animate(
+            withDuration: 0.24, delay: 0, options: [.curveEaseIn, .beginFromCurrentState]
+          ) {
+            view.transform = CGAffineTransform(translationX: 0, y: 90)
+            view.alpha = 0
+          } completion: { _ in
+            view.removeFromSuperview()
+          }
+        } else {
+          view.removeFromSuperview()
+        }
+      }
       invoke.resolve()
+    }
+  }
+
+  /// The selection toolbar's glass rising into the tab bar's place as the
+  /// bar sinks out of it.
+  private func riseIn(_ view: UIView) {
+    view.transform = CGAffineTransform(translationX: 0, y: 90)
+    view.alpha = 0
+    UIView.animate(
+      withDuration: 0.5, delay: 0.04, usingSpringWithDamping: 0.84, initialSpringVelocity: 0,
+      options: [.allowUserInteraction, .beginFromCurrentState]
+    ) {
+      view.transform = .identity
+      view.alpha = 1
     }
   }
 
@@ -1388,6 +1437,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         invoke.reject("The web view isn't in a window yet.")
         return
       }
+      let fresh = self.groups[args.id] == nil
       self.groups.removeValue(forKey: args.id)?.removeFromSuperview()
       let height = CGFloat(args.size)
       let width = CGFloat(args.width ?? args.size * Double(items.count))
@@ -1437,6 +1487,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         host.addSubview(capsule)
       }
       self.groups[args.id] = capsule
+      if fresh, args.id.hasPrefix("dock-"), !capsule.isHidden { self.riseIn(capsule) }
       invoke.resolve()
     }
   }
@@ -2096,7 +2147,8 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     }
     button.tintColor = tint
     button.accessibilityIdentifier = symbol
-    button.accessibilityLabel = id == "back" ? "Back" : id == "more" ? "More" : id
+    button.accessibilityLabel =
+      id == "back" ? "Back" : id == "more" || id == "dock-more" ? "More" : id == "dock-done" ? "Clear selection" : id
     button.addAction(UIAction { [weak self] _ in self?.trigger("button", data: ["id": id]) }, for: .touchUpInside)
     host.addSubview(button)
     buttons[id] = button

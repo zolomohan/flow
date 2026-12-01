@@ -22,6 +22,7 @@ import type {
 import { accountLogo, accountTint } from '../components/MerchantLogo';
 import { GLASS_RESTORE, holdNativeTabs, nativeHaptic, onIOS } from '../lib/nativeTabs';
 import { useNativeSearch } from '../lib/nativeField';
+import { useNativeDock } from '../lib/nativeDock';
 
 type KindFilter = 'all' | TxKind;
 /** The windows the strip names outright. */
@@ -802,14 +803,57 @@ export function Transactions({
   const dock = phoneLedger && !pickMany && pickedSet.size > 0;
   const [dockMenu, setDockMenu] = useState(false);
   const unlabelRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  /* On iOS the toolbar is UIKit's Liquid Glass (lib/nativeDock), standing
+     where the page's own lays out, hidden, below it. The capsule's glyphs
+     in the page's order, and ⋯'s menu as a native one. */
+  const dockTools = [
+    { id: 'category', symbol: 'square.on.circle' },
+    { id: 'account', symbol: 'wallet.bifold' },
+    { id: 'folder', symbol: 'folder' },
+    ...(labels.length > 0 ? [{ id: 'label', symbol: 'tag' }] : []),
+    ...(onAskAbout ? [{ id: 'ask', symbol: 'sparkles' }] : []),
+  ];
+  const removeLabel = () =>
+    unlabelRef.current?.querySelector<HTMLButtonElement>('.select-trigger')?.click();
+  const dockMenuItems = [
+    ...(pickedSet.size < rows.length
+      ? [{ id: 'all', title: `Select All ${rows.length.toLocaleString('en-IN')}`, symbol: 'checkmark.circle',
+          run: () => setPicked(rows.map((r) => r.id)) }]
+      : []),
+    ...(reviewable
+      ? [{ id: 'reviewed', title: 'Mark Reviewed', symbol: 'checkmark.seal', run: () => void confirmPicked() }]
+      : []),
+    ...(wornByChosen.length > 0
+      ? [{ id: 'unlabel', title: 'Remove a Label', symbol: 'tag.slash', run: removeLabel }]
+      : []),
+    { id: 'delete', title: `Delete ${pickedSet.size}`, symbol: 'trash', destructive: true,
+      run: () => setConfirmingDelete(true) },
+  ];
+  const dockLive = useNativeDock({
+    on: dock,
+    root: dockRef,
+    count: pickedSet.size,
+    disabled: working,
+    tools: dockTools,
+    menu: dockMenuItems,
+    onDone: clearPicked,
+    onTool: (id) => {
+      const slot = dockRef.current?.querySelectorAll<HTMLElement>('.dock-tools > *')[
+        dockTools.findIndex((t) => t.id === id)
+      ];
+      (slot?.querySelector<HTMLElement>('.select-trigger') ?? slot)?.click();
+    },
+  });
   useEffect(() => {
-    if (!dock) {
-      setDockMenu(false);
-      return;
-    }
+    if (!dock) setDockMenu(false);
+  }, [dock]);
+  // The tab bar steps down while the toolbar stands in its place.
+  useEffect(() => {
+    if (!dockLive) return;
     holdNativeTabs(true, { barOnly: true });
     return () => holdNativeTabs(false, { barOnly: true });
-  }, [dock]);
+  }, [dockLive]);
   // The menu goes at a touch anywhere outside it, as iOS's does.
   useEffect(() => {
     if (!dockMenu) return;
@@ -1568,9 +1612,11 @@ export function Transactions({
       <AnimatePresence>
         {pickedSet.size > 0 && (
           <motion.div
+            ref={dockRef}
             className={`bulk-bar ${dock ? 'is-dock' : ''}`}
-            // The phone's toolbar rises from where the tab bar went down.
-            initial={dock ? { opacity: 0, y: 40, scale: 0.94 } : { opacity: 0, y: 16 }}
+            // The phone's toolbar rises from where the tab bar went down;
+            // on iOS UIKit's glass does the rising, so the page's is in place.
+            initial={dock && onIOS ? false : dock ? { opacity: 0, y: 40, scale: 0.94 } : { opacity: 0, y: 16 }}
             animate={dock ? { opacity: 1, y: 0, scale: 1 } : { opacity: 1, y: 0 }}
             exit={dock ? { opacity: 0, y: 40, scale: 0.94 } : { opacity: 0, y: 12 }}
             transition={spring}
@@ -1770,7 +1816,7 @@ export function Transactions({
                             role="menuitem"
                             onClick={() => {
                               setDockMenu(false);
-                              unlabelRef.current?.querySelector<HTMLButtonElement>('.select-trigger')?.click();
+                              removeLabel();
                             }}
                           >
                             <span>Remove a label</span>

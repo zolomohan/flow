@@ -5562,6 +5562,16 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     background: color-mix(in srgb, var(--ink) 10%, transparent);
   }
   .dock-menu-gap:first-child { display: none; }
+
+  /* On iOS the three pieces are UIKit's Liquid Glass, laid over these
+     (lib/nativeDock): the page's stay as the frames they are measured from,
+     unseen and untouchable. */
+  .has-native-glass .bulk-bar.is-dock :is(.dock-glass, .dock-menu) {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* ==================================================================
