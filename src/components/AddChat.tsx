@@ -290,7 +290,7 @@ export function AddChat({
         : { id: 'send', symbol: 'arrow.up', prominent: true, disabled: empty || waiting },
     ],
     bottom: safeAreaBottom() + 10,
-    lift: 6,
+    lift: 2,
     hidden: !arrived || dragged || going,
     focus: true,
   });

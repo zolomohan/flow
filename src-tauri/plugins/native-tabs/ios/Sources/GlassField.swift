@@ -1,3 +1,4 @@
+import Tauri
 import UIKit
 
 /// One button at either end of a glass field (`place_field`): an SF Symbol,
@@ -85,7 +86,7 @@ final class GlassField: UIView, UITextViewDelegate {
   var radius: CGFloat?
   /// Told of every change, by kind: `change`, `submit`, `focus`, `blur`,
   /// `height`, or `action` with the item's id.
-  var report: ((String, [String: Any]) -> Void)?
+  var report: ((String, JSObject) -> Void)?
   var accent: UIColor = GlassStyle.accent
   private var clear: Bool
 
