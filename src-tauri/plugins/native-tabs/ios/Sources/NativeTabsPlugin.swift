@@ -1206,12 +1206,21 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       let centre = webview.convert(
         CGPoint(x: args.x + args.size / 2, y: args.y + args.size / 2), to: host)
       let target = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+      // Where it is on screen this moment, mid-ride or not.
+      let shown = button.layer.presentation()?.frame ?? button.frame
+      let wasShowing = !button.isHidden && button.superview != nil
       self.rides[args.id]?.stopAnimation(true)
       self.rides[args.id] = nil
-      if let fromY = args.fromY, let duration = args.duration, duration > 0.02 {
-        let start = webview.convert(
-          CGPoint(x: (args.fromX ?? args.x) + args.size / 2, y: fromY + args.size / 2), to: host)
-        button.frame = CGRect(x: start.x - side / 2, y: start.y - side / 2, width: side, height: side)
+      if let duration = args.duration, duration > 0.02 {
+        // A ride: from `fromY` when the page says where it starts, else on
+        // from wherever it is (a slide joining one already under way).
+        if let fromY = args.fromY {
+          let start = webview.convert(
+            CGPoint(x: (args.fromX ?? args.x) + args.size / 2, y: fromY + args.size / 2), to: host)
+          button.frame = CGRect(x: start.x - side / 2, y: start.y - side / 2, width: side, height: side)
+        } else {
+          button.frame = shown
+        }
         let c = (args.curve?.count ?? 0) >= 4 ? args.curve! : [0.32, 0.72, 0, 1]
         let ride = UIViewPropertyAnimator(
           duration: duration,
@@ -1221,6 +1230,15 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         ride.addCompletion { [weak self] _ in self?.rides[args.id] = nil }
         self.rides[args.id] = ride
         ride.startAnimation()
+      } else if wasShowing, args.visible != false, hypot(shown.midX - target.midX, shown.midY - target.midY) > 0.5,
+        hypot(shown.midX - target.midX, shown.midY - target.midY) < 60
+      {
+        // A little off where a ride left it: eased the last bit, not snapped.
+        button.frame = shown
+        let settle = UIViewPropertyAnimator(duration: 0.18, curve: .easeOut) { button.frame = target }
+        settle.addCompletion { [weak self] _ in self?.rides[args.id] = nil }
+        self.rides[args.id] = settle
+        settle.startAnimation()
       } else {
         button.frame = target
       }

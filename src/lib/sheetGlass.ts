@@ -154,7 +154,9 @@ export function useSheetGlass(on: boolean) {
       if (prev !== undefined) placeSheetButton({ id, symbol, x: 0, y: 0, size: 40, visible: false });
     };
 
-    const put = (id: string, slot: Slot | null, still: boolean, slide: Slide | null, fresh: boolean) => {
+    const put = (
+      id: string, slot: Slot | null, still: boolean, slide: Slide | null, fresh: boolean, joining: boolean,
+    ) => {
       const r = slot?.el.getBoundingClientRect();
       if (!slot || !r || r.width < 20) return hide(id, slot?.symbol);
       if (slide) {
@@ -165,7 +167,10 @@ export function useSheetGlass(on: boolean) {
         placeSheetButton({
           id, symbol: slot.symbol, x: r.left, y: r.top + slide.dy, size: r.width, visible: true,
           prominent: slot.prominent, disabled: slot.disabled,
-          fromX: r.left, fromY: r.top, duration: slide.seconds, curve: slide.curve,
+          // Joining a ride already under way, it goes on from where UIKit
+          // has it rather than from this guess at where it should be.
+          ...(joining ? {} : { fromX: r.left, fromY: r.top }),
+          duration: slide.seconds, curve: slide.curve,
         });
         return;
       }
@@ -200,14 +205,15 @@ export function useSheetGlass(on: boolean) {
       // A new slide joining (the keyboard's, after the panel's had begun)
       // sends the glass again, from where it is to where they all end.
       const fresh = !!slide && !same(slide.anims, riding);
+      const joining = fresh && riding.length > 0;
       if (slide) riding = slide.anims;
       const still = !slide && head === lastHead && rect === lastRect;
       if (!slide) riding = [];
       lastHead = head;
       lastRect = rect;
       const { leading, trailing } = slotsOf(head);
-      put('sheet-leading', leading, still, slide, fresh);
-      put('sheet-trailing', trailing, still, slide, fresh);
+      put('sheet-leading', leading, still, slide, fresh, joining);
+      put('sheet-trailing', trailing, still, slide, fresh, joining);
       return true;
     };
 
