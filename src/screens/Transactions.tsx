@@ -20,7 +20,7 @@ import type {
   Folder, Transaction, TransactionPatch, TransactionSummary, TxKind,
 } from '../lib/types';
 import { accountLogo, accountTint } from '../components/MerchantLogo';
-import { GLASS_RESTORE, nativeHaptic, onIOS } from '../lib/nativeTabs';
+import { GLASS_RESTORE, holdNativeTabs, nativeHaptic, onIOS } from '../lib/nativeTabs';
 import { useNativeSearch } from '../lib/nativeField';
 
 type KindFilter = 'all' | TxKind;
@@ -796,6 +796,30 @@ export function Transactions({
     if (phoneLedger && selecting && picked.length === 0) setSelecting(false);
   }, [phoneLedger, selecting, picked.length]);
 
+  /* On the phone what is picked is changed from a toolbar in the tab bar's
+     place, as Mail and Photos do it: UIKit's bar steps down for as long as
+     anything is picked. */
+  const dock = phoneLedger && !pickMany && pickedSet.size > 0;
+  const [dockMenu, setDockMenu] = useState(false);
+  const unlabelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!dock) {
+      setDockMenu(false);
+      return;
+    }
+    holdNativeTabs(true, { barOnly: true });
+    return () => holdNativeTabs(false, { barOnly: true });
+  }, [dock]);
+  // The menu goes at a touch anywhere outside it, as iOS's does.
+  useEffect(() => {
+    if (!dockMenu) return;
+    const away = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest?.('.dock-menu, .dock-more-trigger')) setDockMenu(false);
+    };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [dockMenu]);
+
   const selectable = !(picking && !pickMany) && (!phoneLedger || selecting || pickedSet.size > 0);
   /* Whether the boxes have stood at all on this visit: only then is their
      going a slide (`.was-selectable` in mobile.css), not the ledger opening. */
@@ -1544,17 +1568,11 @@ export function Transactions({
       <AnimatePresence>
         {pickedSet.size > 0 && (
           <motion.div
-            className="bulk-bar"
-            // On the phone the card swipes down to go, and select mode with it.
-            drag={phoneLedger ? 'y' : false}
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.7 }}
-            onDragEnd={(_, info) => {
-              if (info.offset.y > 60 || info.velocity.y > 500) clearPicked();
-            }}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
+            className={`bulk-bar ${dock ? 'is-dock' : ''}`}
+            // The phone's toolbar rises from where the tab bar went down.
+            initial={dock ? { opacity: 0, y: 40, scale: 0.94 } : { opacity: 0, y: 16 }}
+            animate={dock ? { opacity: 1, y: 0, scale: 1 } : { opacity: 1, y: 0 }}
+            exit={dock ? { opacity: 0, y: 40, scale: 0.94 } : { opacity: 0, y: 12 }}
             transition={spring}
           >
             {pickMany ? (
@@ -1584,123 +1602,197 @@ export function Transactions({
             ) : (
               <>
             {phoneLedger ? (
-              /* The phone's card: what is picked and the way out on top, and
-                 every change as a tile a thumb can land on, rather than a
-                 strip of small menus scrolled sideways and 30pt glyphs. */
+              /* The phone's selection toolbar, the way Mail and Photos have
+                 it in iOS 26: the tab bar steps down and a row of Liquid
+                 Glass takes its place. A circle on the left leaves select
+                 mode and says how many are picked, one capsule holds the
+                 changes made most, and the rest sit behind ⋯ in a menu. */
               <>
-                <div className="bulk-top">
-                  <span className="bulk-count">
-                    <strong>{pickedSet.size}</strong>
-                    selected
-                  </span>
-                  {pickedSet.size < rows.length && (
-                    <button
-                      type="button"
-                      className="bulk-all"
-                      onClick={() => setPicked(rows.map((r) => r.id))}
+                <button
+                  type="button"
+                  className="dock-glass dock-done"
+                  onClick={clearPicked}
+                  disabled={working}
+                  aria-label={`Clear selection of ${pickedSet.size}`}
+                >
+                  <Icon name="x" size={17} strokeWidth={2.4} />
+                  <motion.strong
+                    key={pickedSet.size}
+                    initial={{ opacity: 0.4, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={spring}
+                  >
+                    {pickedSet.size}
+                  </motion.strong>
+                </button>
+                <div className="dock-glass dock-tools">
+                  <Select
+                    options={bulkCategories}
+                    value={null}
+                    onChange={(id) =>
+                      id &&
+                      applyToPicked(
+                        { categoryId: id },
+                        `Filed under ${categories.find((c) => c.id === id)?.name ?? 'category'}`,
+                      )
+                    }
+                    icon="shapes"
+                    placeholder="Category"
+                    title={
+                      categorisable === pickedSet.size
+                        ? `Category for ${pickedSet.size}`
+                        : `Category for ${categorisable} of ${pickedSet.size}`
+                    }
+                    searchable
+                    searchPlaceholder="Find a category"
+                    disabled={working || categorisable === 0}
+                  />
+                  <Select
+                    options={bulkAccounts}
+                    value={null}
+                    onChange={(id) =>
+                      id &&
+                      applyToPicked(
+                        { accountId: id },
+                        `Moved to ${accounts.find((a) => a.id === id)?.name ?? 'account'}`,
+                      )
+                    }
+                    icon="wallet"
+                    placeholder="Account"
+                    title={`Move ${pickedSet.size} to`}
+                    searchable
+                    searchPlaceholder="Find an account"
+                    disabled={working}
+                  />
+                  <Select
+                    options={bulkFolders}
+                    value={null}
+                    onChange={(id) => id && void fileInFolder(id)}
+                    icon="folder"
+                    placeholder="Folder"
+                    title={`Put ${pickedSet.size} in a folder`}
+                    searchable
+                    searchPlaceholder="Find a folder"
+                    disabled={working || folders.length === 0}
+                  />
+                  {labels.length > 0 && (
+                    <Select
+                      options={bulkLabels}
+                      value={null}
+                      onChange={(id) => id && void pinLabel(id, true)}
+                      icon="tag"
+                      placeholder="Label"
+                      title={`Label ${pickedSet.size}`}
+                      searchable
+                      searchPlaceholder="Find a label"
                       disabled={working}
-                    >
-                      Select all {rows.length.toLocaleString('en-IN')}
-                    </button>
-                  )}
-                  <IconButton icon="x" label="Clear selection" size={40} onClick={clearPicked} disabled={working} />
-                </div>
-                <div className="bulk-grid">
-              <Select
-                options={bulkCategories}
-                value={null}
-                onChange={(id) =>
-                  id &&
-                  applyToPicked(
-                    { categoryId: id },
-                    `Filed under ${categories.find((c) => c.id === id)?.name ?? 'category'}`,
-                  )
-                }
-                icon="shapes"
-                  placeholder={
-                  phoneLedger
-                    ? 'Category'
-                    : categorisable === pickedSet.size
-                      ? 'Change category'
-                      : `Change category · ${categorisable} of ${pickedSet.size}`
-                }
-                searchable
-                searchPlaceholder="Find a category"
-                disabled={working || categorisable === 0}
-              />
-              <Select
-                options={bulkAccounts}
-                value={null}
-                onChange={(id) =>
-                  id &&
-                  applyToPicked(
-                    { accountId: id },
-                    `Moved to ${accounts.find((a) => a.id === id)?.name ?? 'account'}`,
-                  )
-                }
-                icon="wallet"
-                  placeholder={phoneLedger ? 'Account' : 'Change account'}
-                searchable
-                searchPlaceholder="Find an account"
-                disabled={working}
-              />
-              <Select
-                options={bulkFolders}
-                value={null}
-                onChange={(id) => id && void fileInFolder(id)}
-                icon="folder"
-                  placeholder={phoneLedger ? 'Folder' : folders.length ? 'Into a folder' : 'No folders yet'}
-                menuWidth={440}
-                searchable
-                searchPlaceholder="Find a folder"
-                disabled={working || folders.length === 0}
-              />
-              {labels.length > 0 && (
-                <Select
-                  options={bulkLabels}
-                  value={null}
-                  onChange={(id) => id && void pinLabel(id, true)}
-                  icon="tag"
-                  placeholder={phoneLedger ? 'Label' : 'Pin a label'}
-                  searchable
-                  searchPlaceholder="Find a label"
-                  disabled={working}
-                />
-              )}
-              {wornByChosen.length > 0 && (
-                <Select
-                  options={wornByChosen}
-                  value={null}
-                  onChange={(id) => id && void pinLabel(id, false)}
-                  icon="tags"
-                  placeholder={phoneLedger ? 'Unlabel' : 'Take a label off'}
-                  searchable
-                  searchPlaceholder="Find a label"
-                  disabled={working}
-                />
-              )}
-                  {reviewable && (
-                    <button type="button" className="bulk-tile" onClick={confirmPicked} disabled={working}>
-                      <Icon name="check-check" size={18} />
-                      Reviewed
-                    </button>
+                    />
                   )}
                   {onAskAbout && (
-                    <button type="button" className="bulk-tile is-ask" onClick={openQuick} disabled={working}>
-                      <Icon name="sparkles" size={18} />
-                      Ask AI
+                    <button
+                      type="button"
+                      className="dock-tool is-ask"
+                      onClick={openQuick}
+                      disabled={working}
+                      aria-label="Ask AI about these"
+                    >
+                      <Icon name="sparkles" size={21} />
                     </button>
                   )}
+                </div>
+                <div className="dock-more">
                   <button
                     type="button"
-                    className="bulk-tile is-danger"
-                    onClick={() => setConfirmingDelete(true)}
+                    className={`dock-glass dock-more-trigger ${dockMenu ? 'is-open' : ''}`}
+                    onClick={() => setDockMenu((o) => !o)}
                     disabled={working}
+                    aria-label="More actions"
+                    aria-expanded={dockMenu}
                   >
-                    <Icon name="trash-2" size={18} />
-                    Delete
+                    <Icon name="more-horizontal" size={21} strokeWidth={2.2} />
                   </button>
+                  {/* Take a label off opens from the menu: its list lives
+                      here, out of sight, and the menu presses its trigger. */}
+                  {wornByChosen.length > 0 && (
+                    <div className="dock-hidden" ref={unlabelRef} aria-hidden>
+                      <Select
+                        options={wornByChosen}
+                        value={null}
+                        onChange={(id) => id && void pinLabel(id, false)}
+                        placeholder="Remove a label"
+                        title={`Take a label off ${pickedSet.size}`}
+                        searchable
+                        searchPlaceholder="Find a label"
+                        disabled={working}
+                      />
+                    </div>
+                  )}
                 </div>
+                <AnimatePresence>
+                  {dockMenu && (
+                      <motion.div
+                        className="dock-menu"
+                        role="menu"
+                        initial={{ opacity: 0, scale: 0.6, y: 12 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.7, y: 8 }}
+                        transition={{ type: 'spring', stiffness: 520, damping: 34 }}
+                      >
+                        {pickedSet.size < rows.length && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setDockMenu(false);
+                              setPicked(rows.map((r) => r.id));
+                            }}
+                          >
+                            <span>Select all {rows.length.toLocaleString('en-IN')}</span>
+                            <Icon name="check-circle-2" size={19} />
+                          </button>
+                        )}
+                        {reviewable && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setDockMenu(false);
+                              void confirmPicked();
+                            }}
+                          >
+                            <span>Mark reviewed</span>
+                            <Icon name="check-check" size={19} />
+                          </button>
+                        )}
+                        {wornByChosen.length > 0 && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setDockMenu(false);
+                              unlabelRef.current?.querySelector<HTMLButtonElement>('.select-trigger')?.click();
+                            }}
+                          >
+                            <span>Remove a label</span>
+                            <Icon name="tags" size={19} />
+                          </button>
+                        )}
+                        <div className="dock-menu-gap" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="is-danger"
+                          onClick={() => {
+                            setDockMenu(false);
+                            setConfirmingDelete(true);
+                          }}
+                        >
+                          <span>Delete {pickedSet.size}</span>
+                          <Icon name="trash-2" size={19} />
+                        </button>
+                      </motion.div>
+                  )}
+                </AnimatePresence>
               </>
             ) : (
               <>

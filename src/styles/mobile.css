@@ -5374,76 +5374,194 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
 }
 
 /* ==================================================================
-   The ledger's select card on the phone: the count, Select all and a full
-   close on top; under them every change as a tile, three to a row, each
-   a glyph over its word and 60pt tall, so nothing has to be aimed at.
+   The ledger's selection toolbar on the phone, as iOS 26's Mail and Photos
+   draw theirs: the tab bar steps down and one row of Liquid Glass stands
+   where it was, as wide as its glass. A circle on the left (✕ and how many
+   are picked), a capsule of the changes made most, ⋯ on the right with the
+   rest in a menu that grows out of it.
    ================================================================== */
 @media (max-width: 760px) {
-  html:not(#_) .bulk-bar {
-    display: grid;
-    gap: 10px;
-    padding: 10px 12px 12px;
-    border-radius: 26px;
-  }
-  .bulk-top {
+  html:not(#_) .bulk-bar.is-dock {
+    left: var(--tabs-left, 12px);
+    right: auto;
+    width: var(--tabs-w, calc(100% - 24px));
+    bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px));
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 8px;
-    min-height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    overflow: visible;
+    transform-origin: 50% 100%;
   }
-  html:not(#_) .bulk-top .bulk-count { flex: 1; padding-left: 4px; font-size: 14px; }
-  html:not(#_) .bulk-top .bulk-count strong { font-size: 18px; }
-  .bulk-all {
-    height: 36px;
-    padding: 0 12px;
-    border-radius: var(--r-full);
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--blue);
+  .dock-glass {
+    height: 54px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
+    color: var(--glass-ink);
+    -webkit-tap-highlight-color: transparent;
   }
-  .bulk-all:active { background: var(--surface-inset); }
-  html:not(#_) .bulk-top .icon-btn { border-radius: 99px; background: var(--surface-inset); color: var(--ink-2); }
+  :root:not([data-theme='light']) .dock-glass {
+    border-color: var(--glass-border);
+    background: var(--glass-bg);
+    color: var(--glass-ink);
+  }
 
-  .bulk-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+  /* ✕ and the count, one pill: the way out says what it lets go of. */
+  html:not(#_) .dock-done {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 54px;
+    padding: 0 16px 0 14px;
+    font: inherit;
+    transition: transform 180ms var(--ease);
   }
-  .bulk-grid > .select { min-width: 0; }
-  html:not(#_) :is(.bulk-grid .select-trigger, .bulk-tile) {
+  .dock-done svg { flex: none; opacity: 0.75; }
+  .dock-done strong {
+    display: inline-block;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The capsule: each change a glyph in a wide slot, iOS toolbar style. */
+  .dock-tools {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: center;
+    padding: 0 5px;
+  }
+  html:not(#_) .dock-tools > .select { width: auto; min-width: 0; max-width: none; }
+  html:not(#_) :is(.dock-tools .select-trigger, .dock-tool) {
     display: grid;
     place-items: center;
-    align-content: center;
-    gap: 4px;
+    place-content: center;
     width: 100%;
-    height: 60px;
-    padding: 6px 4px;
+    height: 44px;
+    min-height: 0;
+    padding: 0;
     border: 0;
-    border-radius: 16px;
-    background: var(--surface-inset);
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--ink);
-    text-align: center;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--glass-ink);
+    font-size: 0;
+    line-height: 0;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 160ms var(--ease), background-color 160ms var(--ease);
+    transition: transform 180ms var(--ease), background-color 180ms var(--ease);
   }
-  html:not(#_) .bulk-grid .select-trigger .select-caret { display: none; }
-  html:not(#_) .bulk-grid .select-placeholder {
+  html:not(#_) .dock-tools .select-trigger .select-caret { display: none; }
+  html:not(#_) .dock-tools .select-placeholder {
     display: grid;
-    justify-items: center;
-    gap: 4px;
-    color: var(--ink);
-    white-space: nowrap;
+    place-items: center;
+    font-size: 0;
+    line-height: 0;
+    color: inherit;
   }
-  html:not(#_) :is(.bulk-grid .select-trigger, .bulk-tile):active:not(:disabled) {
-    transform: scale(0.95);
-    background: color-mix(in srgb, var(--ink) 12%, var(--surface-inset));
+  html:not(#_) .dock-tools .select-icon,
+  html:not(#_) .dock-tool svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    stroke-width: 2.1;
+    color: inherit;
+  }
+  html:not(#_) .dock-tool.is-ask { color: var(--blue); }
+
+  /* Pressed: the glass under the finger lifts, as UIKit's does. */
+  html:not(#_) :is(.dock-tools .select-trigger, .dock-tool):active:not(:disabled) {
+    transform: scale(0.88);
+    background: color-mix(in srgb, var(--glass-ink) 10%, transparent);
     transition-duration: 0ms;
   }
-  html:not(#_) :is(.bulk-grid .select-trigger, .bulk-tile):disabled { opacity: 0.4; }
-  .bulk-tile.is-ask { color: var(--blue); }
-  .bulk-tile.is-danger { color: var(--red); }
+  html:not(#_) .dock-done:active:not(:disabled),
+  html:not(#_) .dock-more-trigger:active:not(:disabled) {
+    transform: scale(0.92);
+    transition-duration: 0ms;
+  }
+  html:not(#_) :is(.dock-tools .select-trigger, .dock-tool, .dock-done, .dock-more-trigger):disabled {
+    opacity: 0.35;
+  }
+
+  .dock-more { position: relative; flex: none; }
+  html:not(#_) .dock-more-trigger {
+    display: grid;
+    place-items: center;
+    width: 54px;
+    padding: 0;
+    transition: transform 180ms var(--ease);
+  }
+  .dock-more-trigger svg { display: block; }
+  .dock-more-trigger.is-open { transform: scale(0.92); }
+  .dock-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* The menu: iOS's own, a rounded pane of glass grown out of ⋯, the words
+     on the left and their glyphs on the right, Delete apart and in red. */
+  .dock-menu {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    z-index: 1;
+    width: min(260px, calc(100vw - 32px));
+    padding: 6px;
+    border-radius: 26px;
+    border: 1px solid var(--glass-border);
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    -webkit-backdrop-filter: blur(30px) saturate(1.9);
+    backdrop-filter: blur(30px) saturate(1.9);
+    box-shadow: var(--glass-shadow), 0 24px 60px -18px rgba(16, 24, 48, 0.45);
+    transform-origin: calc(100% - 27px) calc(100% + 37px);
+  }
+  .dock-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 14px 0 16px;
+    border: 0;
+    border-radius: 20px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 500;
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dock-menu button svg { flex: none; color: var(--ink-2); }
+  .dock-menu button:active { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .dock-menu button.is-danger,
+  .dock-menu button.is-danger svg { color: var(--red); }
+  .dock-menu-gap {
+    height: 1px;
+    margin: 4px 14px;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .dock-menu-gap:first-child { display: none; }
 }
 
 /* ==================================================================
