@@ -374,17 +374,11 @@ export function TransactionRow({
                   {tx.shares.map((share) => (
                     <div key={share.debtId} className="tx-part is-share">
                       <span className="tx-part-mark">{initials(share.counterparty)}</span>
+                      {/* The person and their share, and no more: whether
+                          it has been paid back is the debt's to say, on its
+                          own page, not the bill's. */}
                       <span className="tx-part-main">
                         <span className="tx-part-name">{share.counterparty}</span>
-                        <span className="tx-part-sub">
-                          {share.settled
-                            ? 'settled'
-                            : share.paid > 0
-                              ? `${money(share.paid)} repaid`
-                              : share.direction === 'lent'
-                                ? 'owes you'
-                                : 'you owe'}
-                        </span>
                       </span>
                       <span className="tx-part-amount">{money(share.amount)}</span>
                     </div>

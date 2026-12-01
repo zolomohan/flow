@@ -1491,11 +1491,6 @@ export function Transactions({
                             : () => onRefundTransaction(tx)
                         }
                         selected={pickedSet.has(tx.id)}
-                        // A split bill folds to one line with a count of its
-                        // parts; the first tap unfolds it, unless rows are
-                        // being picked, when a tap picks it as any row's does.
-                        foldParts
-                        tapUnfolds={!(pickMany || selecting || pickedSet.size > 0)}
                         enterDelay={
                           // Long lists simply appear; past a point the stagger
                           // stops being a flourish and becomes a wait.
