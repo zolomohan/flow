@@ -107,7 +107,8 @@ export type { Theme } from './display';
 export interface Toast {
   id: number;
   message: string;
-  tone: 'ok' | 'error';
+  /** busy: something is under way; it stays up until it is replaced. */
+  tone: 'ok' | 'error' | 'busy';
   /** Optional single-shot undo, wired up by whoever raised the toast. */
   undo?: () => void;
   /** A button of its own, such as Review on a capture that waits. */
@@ -149,12 +150,18 @@ interface Store {
   settings: Record<string, string>;
   saveSetting: (key: string, value: string) => Promise<void>;
   toasts: Toast[];
-  toast: (message: string, tone?: Toast['tone'], undo?: () => void, action?: Toast['action']) => void;
+  /** Returns the toast's id, for a busy one to be taken down later. */
+  toast: (message: string, tone?: Toast['tone'], undo?: () => void, action?: Toast['action']) => number;
   dismissToast: (id: number) => void;
   /** A capture to open in the Inbox, asked for from elsewhere (a toast's
    *  Review); the Inbox opens it and clears this. */
   reviewCapture: string | null;
   setReviewCapture: (id: string | null) => void;
+  /** A transaction to open, asked for from elsewhere (a toast's View). */
+  viewTransaction: string | null;
+  setViewTransaction: (id: string | null) => void;
+  /** Says what became of a capture in a toast, with Review or View. */
+  sayIngested: (done: CaptureIngested) => void;
   saveAccount: (input: AccountInput) => Promise<Account>;
   deleteAccount: (id: string) => Promise<void>;
   setAccountArchived: (id: string, archived: boolean) => Promise<void>;
@@ -347,6 +354,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const [reviewCapture, setReviewCapture] = useState<string | null>(null);
+  const [viewTransaction, setViewTransaction] = useState<string | null>(null);
 
   const dismissToast = useCallback((id: number) => {
     setToasts((list) => list.filter((t) => t.id !== id));
@@ -356,7 +364,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (message: string, tone: Toast['tone'] = 'ok', undo?: () => void, action?: Toast['action']) => {
       const id = ++toastSeq.current;
       setToasts((list) => [...list.slice(-2), { id, message, tone, undo, action }]);
-      window.setTimeout(() => dismissToast(id), undo || action ? 6500 : 3200);
+      if (tone !== 'busy') window.setTimeout(() => dismissToast(id), undo || action ? 6500 : 3200);
+      return id;
     },
     [dismissToast],
   );
@@ -367,6 +376,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (done: CaptureIngested) => {
       if (done.status === 'pending') {
         toast(done.summary, 'ok', undefined, { label: 'Review', run: () => setReviewCapture(done.id) });
+      } else if (done.status === 'posted' && done.transactionId) {
+        const id = done.transactionId;
+        toast(done.summary, 'ok', undefined, { label: 'View', run: () => setViewTransaction(id) });
       } else {
         toast(done.summary);
       }
@@ -611,6 +623,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dismissToast,
       reviewCapture,
       setReviewCapture,
+      viewTransaction,
+      setViewTransaction,
+      sayIngested,
       revision,
       saveAccount: (input) =>
         mutate(
@@ -794,6 +809,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dismissToast,
       reviewCapture,
       setReviewCapture,
+      viewTransaction,
+      setViewTransaction,
       sayIngested,
       revision,
       mutate,

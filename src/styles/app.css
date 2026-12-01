@@ -9911,3 +9911,16 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
 /* Files waiting to go with the next question in the ledger's quick chat and
    the phone's + chat: the same chips as Ask's, over the composer. */
 .chat-attached { padding: 8px 12px 0; }
+
+/* A toast for something under way: a ring turning where the tick would be. */
+.toast-spin {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  opacity: 0.7;
+  animation: toast-spin 0.8s linear infinite;
+}
+@keyframes toast-spin { to { transform: rotate(360deg); } }
