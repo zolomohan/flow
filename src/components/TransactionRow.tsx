@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Icon } from './Icon';
 import { AccountMark, MerchantLogo, accountTint } from './MerchantLogo';
 import { useStore } from '../lib/store';
-import { easeSlow } from '../lib/motion';
 import { Amount } from './Money';
 import { MoreMenu, type MenuItem } from './ui';
 import {
@@ -342,16 +341,13 @@ export function TransactionRow({
 
       {/* Out when unfolded (or always, where the list doesn't fold them):
           the strip opens to its height rather than appearing at it. */}
-      <AnimatePresence initial={false}>
-        {partsOut && (
-          <motion.div
-            key="parts"
-            className="tx-parts"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={easeSlow}
-          >
+      {partsOut && (
+          /* Its full height at once, then the parts come in by opacity and
+             a short drop, which the compositor runs alone: growing the
+             height laid out the whole ledger again on every frame, and
+             stuttered. Folded away, they simply go. Opening on a fold (not
+             a list where they are always out) is what animates. */
+          <div className={`tx-parts ${folds ? 'is-revealed' : ''}`}>
                 {/* A tap on a part is a tap on the bill: open, it edits. */}
                 <div className="tx-parts-inner" onClick={onClick}>
                   {tx.splits.map((part) => (
@@ -394,9 +390,8 @@ export function TransactionRow({
                     </div>
                   ))}
                 </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+      )}
     </div>
   );
 }

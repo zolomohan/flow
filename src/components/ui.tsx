@@ -426,10 +426,14 @@ export function Select({
       role="dialog"
       aria-modal="true"
       aria-label={title ?? placeholder}
-      initial={{ y: '100%' }}
-      animate={{ y: 0 }}
-      exit={{ y: '100%' }}
-      transition={{ type: 'spring', stiffness: 420, damping: 40 }}
+      /* A whole transform rather than motion's `y`, so it runs as a web
+         animation on the compositor: `y` is stepped from JavaScript every
+         frame, on the same thread that is laying out the long list inside
+         the screen as it arrives, and stuttered. iOS's sheet curve. */
+      initial={{ transform: 'translateY(100%)' }}
+      animate={{ transform: 'translateY(0%)' }}
+      exit={{ transform: 'translateY(100%)' }}
+      transition={{ duration: 0.42, ease: [0.32, 0.72, 0, 1] }}
     >
       <header className="select-screen-head">
         <button type="button" className="sheet-head-cancel" onClick={() => setOpen(false)} aria-label="Close">

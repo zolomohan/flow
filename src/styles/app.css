@@ -9947,3 +9947,18 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
 }
 .tx-items svg { transition: transform var(--fast) var(--ease); }
 .tx-items.is-unfolded svg { transform: rotate(180deg); }
+
+/* A folded split's parts coming out (TransactionRow): the room is made at
+   once and the parts settle into it by opacity and a short drop, which the
+   compositor runs alone. A height that grew frame by frame laid the whole
+   ledger out again on every one of them. */
+.tx-parts.is-revealed > .tx-parts-inner {
+  animation: tx-parts-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes tx-parts-in {
+  from { opacity: 0; transform: translate3d(0, -6px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tx-parts.is-revealed > .tx-parts-inner { animation: none; }
+}
