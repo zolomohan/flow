@@ -1,10 +1,10 @@
-import { AttachmentStrip } from '../components/ChatAttach';
+import { AttachmentStrip, AutoStrip } from '../components/ChatAttach';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open as pickFiles } from '@tauri-apps/plugin-dialog';
 import { Icon } from '../components/Icon';
-import { Button, Confirm, GlassAction } from '../components/ui';
+import { Button, Confirm, GlassMenu, Sheet } from '../components/ui';
 import { Answer, PendingCard } from '../components/ChatParts';
 import { api, isDesktop } from '../lib/api';
 import {
@@ -288,6 +288,77 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
           </button>
           </div>
           {chat.chatId && !chat.saved && <span className="ask-unsaved">Not saved</span>}
+          {phone ? (
+            /* On the phone the chats are a sheet of their own: a new one at
+               the top, then every kept chat as a full-width row with its
+               rename and delete beside it. */
+            <Sheet open={listOpen} onClose={() => setListOpen(false)} title="Your chats">
+              <div className="ask-chats is-sheet">
+                <button
+                  type="button"
+                  className="ask-chats-new"
+                  onClick={() => { setListOpen(false); newChat(); }}
+                  disabled={busy}
+                >
+                  <span className="ask-chats-new-icon"><Icon name="plus" size={17} /></span>
+                  New chat
+                </button>
+    <div className="ask-chats-list">
+                      {chat.chats.length === 0 && <p className="ask-chats-none">Chats you save are kept here.</p>}
+                      {chat.chats.map((c) => (
+                        <div key={c.id} className={`ask-chat-item ${c.id === chat.chatId ? 'is-active' : ''}`}>
+                          {renaming?.id === c.id ? (
+                            <input
+                              className="ask-chat-rename"
+                              value={renaming.title}
+                              maxLength={120}
+                              autoFocus
+                              onFocus={(e) => e.currentTarget.select()}
+                              onChange={(e) => setRenaming({ id: c.id, title: e.target.value })}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') void saveRename();
+                                else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); }
+                              }}
+                              onBlur={() => void saveRename()}
+                              aria-label="Chat name"
+                            />
+                          ) : (
+                            <button
+                              className="ask-chat-open"
+                              onClick={() => {
+                                setListOpen(false);
+                                void openChat(c.id);
+                              }}
+                              disabled={busy}
+                              title={c.title}
+                            >
+                              <span className="ask-chat-title">{c.title}</span>
+                              <span className="ask-chat-when">{when(c.updatedAt)}</span>
+                            </button>
+                          )}
+                          <button
+                            className="ask-chat-delete is-rename"
+                            onClick={() => setRenaming({ id: c.id, title: c.title })}
+                            aria-label="Rename chat"
+                            title="Rename chat"
+                          >
+                            <Icon name="pencil" size={14} />
+                          </button>
+                          <button
+                            className="ask-chat-delete"
+                            onClick={() => setDeleting(c.id)}
+                            disabled={busy && c.id === chat.chatId}
+                            aria-label="Delete chat"
+                            title="Delete chat"
+                          >
+                            <Icon name="trash-2" size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+              </div>
+            </Sheet>
+          ) : (
           <AnimatePresence>
             {listOpen && (
               <motion.div
@@ -354,9 +425,10 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
               </motion.div>
             )}
           </AnimatePresence>
+          )}
         </div>
         <div className="head-actions">
-          {chat.chatId && !chat.saved && (
+          {chat.chatId && !chat.saved && !phone && (
             <Button
               tone="ghost"
               icon="bookmark"
@@ -367,7 +439,7 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
               Save
             </Button>
           )}
-          {chat.chatId && chat.saved && (
+          {chat.chatId && chat.saved && !phone && (
             <Button
               tone="ghost"
               icon="pencil"
@@ -386,11 +458,25 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
             </Button>
           )}
           {chat.chatId && phone && (
-            <GlassAction
-              icon="plus"
-              symbol="plus"
-              label="New chat"
-              onClick={() => { setListOpen(false); newChat(); }}
+            /* The phone's head keeps one glass ⋯ across from the back
+               button, as every page's does: a new chat, renaming this one,
+               and keeping it while it is not yet kept. */
+            <GlassMenu
+              label="Chat actions"
+              items={[
+                { icon: 'plus', label: 'New chat', onClick: () => { setListOpen(false); newChat(); } },
+                {
+                  icon: 'pencil',
+                  label: 'Rename',
+                  onClick: () => {
+                    setListOpen(true);
+                    setRenaming({ id: chat.chatId!, title: chat.title });
+                  },
+                },
+                ...(!chat.saved && chat.messages.length > 0
+                  ? [{ icon: 'bookmark', label: 'Save chat', onClick: () => void saveChat() }]
+                  : []),
+              ]}
             />
           )}
         </div>
@@ -484,6 +570,7 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
       </div>
 
       <div className={`ask-composer ${field.active ? 'is-native' : ''}`} ref={composer}>
+        <AutoStrip on={auto} onOff={toggleAutoMode} />
         {(chat.files.length > 0 || refused || chat.selection) && (
           <div className="ask-attached">
             {chat.selection && (

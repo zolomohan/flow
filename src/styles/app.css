@@ -10080,3 +10080,47 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
 .att.is-big.is-file { height: 58px; background: var(--surface); }
 .ask-q-files:has(.att-strip) { display: block; width: 100%; }
 .ask-attached:has(.att-strip) { padding-inline: 2px; }
+
+/* Auto mode, over the composer while it is on (AutoStrip). */
+.auto-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 8px 8px 8px 10px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--amber) 13%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
+  animation: tx-parts-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.auto-strip-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 99px;
+  background: var(--amber);
+  color: #fff;
+}
+.auto-strip-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.auto-strip-text strong { font-size: 13.5px; font-weight: 650; color: var(--ink); }
+.auto-strip-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.auto-strip-off {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.auto-strip-off:active { background: var(--surface-inset); }

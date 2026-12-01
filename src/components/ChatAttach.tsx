@@ -139,3 +139,19 @@ export function AttachedFiles({ chat, files }: { chat: ChatSession; files: strin
     </div>
   );
 }
+
+/** Auto mode, said where it matters: a strip over the composer while it is
+ *  on, so it is never a guess whether a change will be asked about first. */
+export function AutoStrip({ on, onOff }: { on: boolean; onOff: () => void }) {
+  if (!on) return null;
+  return (
+    <div className="auto-strip" role="status">
+      <span className="auto-strip-icon"><Icon name="zap" size={14} /></span>
+      <span className="auto-strip-text">
+        <strong>Auto mode</strong>
+        <span>Changes are applied without asking</span>
+      </span>
+      <button type="button" className="auto-strip-off" onClick={onOff}>Turn off</button>
+    </div>
+  );
+}

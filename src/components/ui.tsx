@@ -1098,7 +1098,7 @@ export interface MenuItem {
  *  and opens a native menu from it (lib/nativeGlass), which answers here. */
 const SF_SYMBOL: Record<string, string> = { pencil: 'pencil', 'trash-2': 'trash', 'refresh-cw': 'arrow.clockwise', tags: 'tag', copy: 'doc.on.doc',
   check: 'checkmark', link: 'link', 'corner-up-left': 'arrow.uturn.left', 'circle-dashed': 'circle.dashed',
-  'undo-2': 'arrow.uturn.backward' };
+  'undo-2': 'arrow.uturn.backward', plus: 'plus', bookmark: 'bookmark', 'square-pen': 'square.and.pencil' };
 export function GlassMenu({ items, label = 'More' }: { items: (MenuItem & { danger?: boolean })[]; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const latest = useRef(items);

@@ -5831,3 +5831,126 @@ html:not(#_) .pf-sleeve .hero-split-bar { margin-inline: -16px; }
   html:not(#_) .fs .month-nav { width: 100%; justify-content: space-between; }
   html:not(#_) .fs .month-nav .month-label { flex: 1; min-height: 40px; font-size: 15px; }
 }
+
+/* Ask's ⋯ on the phone, level with the back button: pinned to the head's
+   first row (the back button and the title), at its right. */
+@media (max-width: 760px) {
+  html:not(#_) .ask-head > .head-actions {
+    position: absolute;
+    top: var(--ask-top);
+    right: 16px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    margin: 0;
+  }
+  html:not(#_) .ask-head .ask-title { padding-right: 56px; }
+}
+
+/* Ask's chats as a sheet on the phone: New chat on top, then the kept chats
+   as one inset group of full-width rows, rename and delete beside each at a
+   thumb's size. */
+@media (max-width: 760px) {
+  html:not(#_) .ask-chats.is-sheet {
+    position: static;
+    inset: auto;
+    width: auto;
+    max-height: none;
+    display: grid;
+    gap: 14px;
+    padding: 0 0 12px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .ask-chats-new {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 54px;
+    padding: 0 14px;
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--blue);
+  }
+  .ask-chats-new:active { background: var(--surface-inset); }
+  .ask-chats-new-icon {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--blue) 14%, transparent);
+  }
+  html:not(#_) .ask-chats.is-sheet .ask-chats-list {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+  }
+  html:not(#_) .ask-chats.is-sheet .ask-chats-none { padding: 18px 14px; margin: 0; font-size: 14px; }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 60px;
+    padding: 0 6px 0 0;
+    border-radius: 0;
+  }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-item + .ask-chat-item::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 14px;
+    right: 0;
+    height: 1px;
+    background: var(--line-soft);
+  }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-item.is-active { background: color-mix(in srgb, var(--blue) 7%, transparent); }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-open {
+    display: grid;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    padding: 10px 8px 10px 14px;
+    text-align: left;
+  }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-when { font-size: 12.5px; color: var(--ink-3); }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-delete {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 99px;
+    opacity: 1;
+    color: var(--ink-3);
+  }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-delete:not(.is-rename) { color: var(--red); }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-delete:active { background: var(--surface-inset); }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-rename {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    margin: 10px 8px 10px 14px;
+    font-size: 16px;
+  }
+}

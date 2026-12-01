@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { Icon } from './Icon';
 import { Answer, PendingCard } from './ChatParts';
-import { AttachButton, AttachedFiles, AttachmentStrip } from './ChatAttach';
+import { AttachButton, AttachedFiles, AttachmentStrip, AutoStrip } from './ChatAttach';
 import { rideKeyboard } from '../lib/motion';
 import { createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
 import type { Transaction } from '../lib/types';
@@ -424,6 +424,7 @@ export function AddChat({
             )}
           </div>
 
+          <AutoStrip on={auto} onOff={toggleAutoMode} />
           <AttachedFiles chat={chat} files={state.files} />
           <div
             className={`add-chat-compose ${field.active ? 'is-native' : ''}`}
