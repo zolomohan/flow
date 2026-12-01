@@ -22,15 +22,15 @@ use crate::ai;
 use crate::capture;
 use crate::db::{oops, Result};
 
-/// Faster than the model Ask uses: a capture should land while Siri is still
-/// listening, and reading one line needs no deep thought.
-pub const MODEL: &str = "claude-sonnet-5-5";
+/// The same model Ask uses: a capture read wrong is worse than one read
+/// slowly, and itemised bills and order screens need the careful reading.
+pub const MODEL: &str = "claude-opus-5-5";
 
 /// How long a capture waits for Claude before it is filed without it.
-const TIMEOUT: Duration = Duration::from_secs(25);
+const TIMEOUT: Duration = Duration::from_secs(60);
 /// A picture takes longer to read than a line, and a capture filed without
 /// Claude's reading of a picture is one with nothing in it.
-const IMAGE_TIMEOUT: Duration = Duration::from_secs(60);
+const IMAGE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// How many recent postings Claude sees, to spot a capture already in the book.
 const RECENT: usize = 30;
@@ -300,9 +300,9 @@ pub fn body(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Value {
     }));
     json!({
         "model": MODEL,
-        "max_tokens": 1024,
+        "max_tokens": 8192,
         "output_config": {
-            "effort": "low",
+            "effort": "high",
             "format": { "type": "json_schema", "schema": schema(ctx) },
         },
         "system": [{
