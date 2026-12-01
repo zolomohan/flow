@@ -101,13 +101,16 @@ export function useNativeComposer(o: ComposerOptions) {
   }, [active]);
 
   const visible = !o.hidden && !moving;
-  useEffect(() => {
+  const place = useRef<(fromRender: boolean) => void>(() => {});
+  place.current = (fromRender) => {
     if (!active) return;
     const el = o.anchor.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const sendValue = known.current !== o.value;
-    known.current = o.value;
+    // Only a render speaks for the page's text: between a keystroke and the
+    // render it causes, `o.value` is a word behind what the field has.
+    const sendValue = fromRender && known.current !== o.value;
+    if (fromRender) known.current = o.value;
     const focus = !!o.focus && visible && !focused.current;
     if (focus) focused.current = true;
     const args: NativeFieldArgs = {
@@ -131,11 +134,21 @@ export function useNativeComposer(o: ComposerOptions) {
     };
     // The page re-renders on every word of an answer; UIKit only hears of
     // a change.
-    const key = JSON.stringify(args);
-    if (key === lastKey.current) return;
+    const key = JSON.stringify({ ...args, value: undefined });
+    if (!sendValue && key === lastKey.current) return;
     lastKey.current = key;
     placeNativeField(args);
-  });
+  };
+  useEffect(() => place.current(true));
+  /* And again while it is up: the row was measured as the page last
+     rendered, which can be part way through its slide in (a transform), and
+     nothing renders the page again once the slide ends. Measured then, the
+     field stood off to the right of the row until the next keystroke. */
+  useEffect(() => {
+    if (!active) return;
+    const every = window.setInterval(() => place.current(false), 250);
+    return () => window.clearInterval(every);
+  }, [active]);
 
   return { active, height };
 }
@@ -148,8 +161,10 @@ export interface SearchOptions {
   id: string;
   /** Where the field stands: an empty slot in the page's pinned head. */
   slot: RefObject<HTMLElement | null>;
-  /** The button it grows out of, and goes back into. */
-  from: () => HTMLElement | null;
+  /** Where the button it grows out of stood. */
+  from: () => { x: number; y: number; width: number; height: number } | null;
+  /** The button it goes back into. */
+  to: () => HTMLElement | null;
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
@@ -183,8 +198,8 @@ export function useNativeSearch(o: SearchOptions) {
     let from: { x: number; y: number; width: number; height: number } | null = null;
     const first = !placed.current;
     if (first) {
-      const b = l.from()?.getBoundingClientRect();
-      if (b && b.width > 0) from = { x: b.left, y: b.top, width: b.width, height: b.height };
+      const b = l.from();
+      if (b && b.width > 0) from = b;
     }
     const args: NativeFieldArgs = {
       id: l.id,
@@ -198,7 +213,8 @@ export function useNativeSearch(o: SearchOptions) {
       multiline: false,
       returnKey: 'search',
       icon: 'magnifyingglass',
-      trailing: l.value ? [{ id: 'clear', symbol: 'xmark.circle.fill' }] : [],
+      // Always there: the way to put the search away, text or none.
+      trailing: [{ id: 'clear', symbol: 'xmark.circle.fill' }],
       visible,
       focus: first && !l.value,
       fromX: from?.x,
@@ -239,7 +255,7 @@ export function useNativeSearch(o: SearchOptions) {
       a();
       b();
       off.then((x) => x.unregister()).catch(() => {});
-      const btn = latest.current.from()?.getBoundingClientRect();
+      const btn = latest.current.to()?.getBoundingClientRect();
       removeNativeField(
         latest.current.id,
         btn && btn.width > 0 ? { x: btn.left, y: btn.top, width: btn.width, height: btn.height } : undefined,

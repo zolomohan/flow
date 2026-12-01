@@ -5085,8 +5085,24 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
 :root:not([data-theme='light']) :is(.add-chat-manual, .add-chat-close) { color: var(--glass-ink); }
 .add-chat-log { border-top: 0; }
 
-/* Where the ledger's native search field stands, in its pinned head. */
-.phone-head-search { height: 44px; margin-top: 12px; }
+/* Searching the ledger on the iPhone: the title steps aside to the left and
+   fades, and the native field (lib/nativeField) stands in its place in the
+   row, beside the filter, which keeps a glass circle of its own. */
+@media (max-width: 760px) {
+  .phone-ledger-head .phone-head-row { position: relative; }
+  .phone-ledger-head .phone-head-row h1 {
+    transition: opacity 260ms var(--ease), transform 340ms var(--ease-out);
+  }
+  .phone-ledger-head .phone-head-row h1.is-away {
+    position: absolute;
+    left: 0;
+    opacity: 0;
+    transform: translateX(-48px);
+    pointer-events: none;
+  }
+  .phone-head-search { flex: 1; min-width: 0; height: 44px; }
+  html:not(#_) .glass-group.is-single { width: 44px; padding: 0; justify-content: center; }
+}
 
 /* No rubber band past either end of a page: pulled down from the top, the
    page (and the head it carries) slid down and sprang back while UIKit's
@@ -5119,3 +5135,8 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   margin-bottom: max(6px, calc(10px + env(safe-area-inset-bottom, 0px) - var(--kb, 0px)));
   transition: margin-bottom var(--kb-ms, 0ms) var(--kb-ease);
 }
+
+/* On the iPhone quick chat's head buttons are UIKit's own Liquid Glass
+   (AddChat), laid over these: the page's stay in the layout, unseen, to be
+   measured and clicked through. */
+.add-chat-bar.has-native-glass :is(.add-chat-close, .add-chat-manual) { visibility: hidden; }

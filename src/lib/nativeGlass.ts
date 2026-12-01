@@ -22,7 +22,7 @@
 import { useEffect } from 'react';
 import { backProgress, drawerProgress } from './drawer';
 import {
-  GLASS_PICK, allowGlassButtons, onGlassButton, placeGlassButton, removeGlassButton,
+  GLASS_PICK, GLASS_RESTORE, allowGlassButtons, onGlassButton, placeGlassButton, removeGlassButton,
   type GlassMenuItem, type SegmentLook,
 } from './nativeTabs';
 
@@ -265,6 +265,8 @@ export function useNativeGlass(on: boolean, routeKey: string) {
     // Pages slide in over about a third of a second.
     const settle = window.setTimeout(tick, 380);
     const every = window.setInterval(tick, 300);
+    // A page that changed its head at once (the ledger's search) asks for it.
+    window.addEventListener(GLASS_RESTORE, tick);
     // The back swipe takes the button down the moment it starts.
     const unswipe = backProgress.on('change', (v) => {
       if (v > 0.001 && last.back !== 'none') {
@@ -306,6 +308,7 @@ export function useNativeGlass(on: boolean, routeKey: string) {
     return () => {
       window.clearTimeout(settle);
       window.clearInterval(every);
+      window.removeEventListener(GLASS_RESTORE, tick);
       unswipe();
       undrawer();
       off.then((x) => x.unregister()).catch(() => {});
