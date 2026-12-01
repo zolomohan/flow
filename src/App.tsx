@@ -53,7 +53,7 @@ import { useSharedInbox } from './lib/shared';
 import { PHONE, usePhone } from './lib/media';
 import { UnderContext, popStackPage, useOverlayUp, useStacked } from './lib/stack';
 import { PageBackContext } from './components/GlassBack';
-import { screenVariants } from './lib/motion';
+import { KEYBOARD_RIDE, rideKeyboard, screenVariants } from './lib/motion';
 import { useStillWhenShort } from './lib/stillWhenShort';
 import { useNativeGlass } from './lib/nativeGlass';
 import { usePinnedHeads } from './lib/pinnedHead';
@@ -787,8 +787,19 @@ function Shell() {
       native = true;
       window.clearTimeout(settle);
       const { height, duration } = (e as CustomEvent<{ height: number; duration: number }>).detail;
+      /* What rides on the keyboard — a sheet, the + panel — is laid out for
+         it in one step, and then slid from where it was to there as a
+         transform, on the keyboard's own timing. The compositor runs that;
+         eased as a layout (a padding, a height) it was the panel laid out
+         again on every frame, and it jittered against the keyboard. */
+      // (The + panel does the same for itself: `AddChat`.)
+      const riders = [...document.querySelectorAll<HTMLElement>('.sheet')];
+      const before = riders.map((el) => el.getBoundingClientRect().top);
+      for (const el of riders) for (const a of el.getAnimations()) if (a.id === KEYBOARD_RIDE) a.cancel();
       root.style.setProperty('--kb-ms', `${duration}ms`);
       root.style.setProperty('--kb', `${height}px`);
+      if (!duration) return;
+      riders.forEach((el, i) => rideKeyboard(el, before[i] - el.getBoundingClientRect().top, duration));
     };
     window.addEventListener('native-keyboard', onNative);
     const sync = () => {
