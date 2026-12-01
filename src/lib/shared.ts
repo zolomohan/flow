@@ -46,7 +46,10 @@ export function useSharedInbox(ready: boolean, openAsk: () => void) {
 
     const logIt = async (share: SharedItem) => {
       const files = share.files.filter(loggable);
-      const words = [share.note, share.text].map((w) => w.trim()).filter(Boolean).join('\n\n');
+      // The Split toggle is said to Claude in words, the way a note asking
+      // for it would be: one part per line item.
+      const splitAsk = share.split ? 'Split this bill into its line items.' : '';
+      const words = [share.note, share.text, splitAsk].map((w) => w.trim()).filter(Boolean).join('\n\n');
       // A spreadsheet or a CSV isn't a capture: it goes to Ask, which reads it.
       if (share.files.length > files.length || (files.length === 0 && !words)) {
         return askWith(share);

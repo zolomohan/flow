@@ -91,6 +91,10 @@ final class ShareModel: ObservableObject {
     @Published var things: [SharedThing] = []
     @Published var loading = true
     @Published var note = ""
+    /// Split the bill into its line items, one part per item.
+    @Published var split = false
+    /// Whether there is a bill to split: a picture or a document.
+    var canSplit: Bool { things.contains { $0.kind != .words } }
     @Published var saving = false
     @Published var error: String?
 
@@ -273,6 +277,7 @@ final class ShareModel: ObservableObject {
             "at": ISO8601DateFormatter().string(from: Date()),
             "intent": intent,
             "note": note.trimmingCharacters(in: .whitespacesAndNewlines),
+            "split": split && canSplit,
             "text": words,
             "files": files,
         ]
@@ -308,6 +313,11 @@ struct ShareView: View {
                             TextField("Add a note (optional)", text: $model.note, axis: .vertical)
                                 .lineLimit(1...4)
                                 .focused($noteFocused)
+                            if model.canSplit {
+                                Toggle(isOn: $model.split) {
+                                    Label("Split into items", systemImage: "list.bullet.rectangle")
+                                }
+                            }
                         } footer: {
                             Text("Anything Claude should know: who it was with, what it was for.")
                         }

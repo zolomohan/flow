@@ -1359,6 +1359,8 @@ export interface SharedItem {
   intent: 'log' | 'ask';
   note: string;
   text: string;
+  /** Split the bill into its line items (the sheet's Split toggle). */
+  split: boolean;
   /** Absolute paths in the App Group container. */
   files: string[];
 }

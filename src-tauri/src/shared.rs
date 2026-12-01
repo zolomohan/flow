@@ -41,6 +41,9 @@ pub struct Share {
     /// Shared text or a link, if that is what was shared.
     #[serde(default)]
     pub text: String,
+    /// Split the bill into its line items, from the sheet's Split toggle.
+    #[serde(default)]
+    pub split: bool,
     /// Absolute paths, filled in on reading: the manifest holds file names.
     #[serde(default)]
     pub files: Vec<String>,
