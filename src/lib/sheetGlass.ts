@@ -24,8 +24,6 @@ import { useEffect } from 'react';
 import { onGlassButton, placeSheetButton, removeGlassButton } from './nativeTabs';
 
 const HEADS = '.sheet > .sheet-head, .select-screen-head, .add-chat-bar';
-/** What carries a head on its slide in and out. */
-const CARRIERS = '.sheet-slide, .select-screen, .add-chat-carrier, .sheet';
 const IDS = ['sheet-leading', 'sheet-trailing'] as const;
 /** On the root while the glass is in charge, so the page's own head buttons
  *  step back (mobile.css). */
@@ -34,7 +32,7 @@ const CLASS = 'has-sheet-glass';
 const SHEET_CURVE = [0.32, 0.72, 0, 1];
 
 interface Slot { el: HTMLElement; symbol: string; prominent?: boolean; disabled?: boolean }
-interface Slide { anim: Animation; dy: number; seconds: number; curve: number[] }
+interface Slide { anims: Animation[]; dy: number; seconds: number; curve: number[] }
 
 /** The head on top: the last one whose middle is not under anything else. */
 function topHead(): HTMLElement | null {
@@ -99,33 +97,40 @@ function translateY(transform: string | undefined, el: HTMLElement): number | nu
   }
 }
 
-/** The slide carrying `head` right now, if one is running: how far it still
- *  moves the head, for how long and on which curve. */
+/** Every slide carrying `head` right now, together: each ancestor's running
+ *  transform animation (the panel's slide in, the keyboard lifting it, …)
+ *  adds how far it still has to go. The time is the longest left, on its
+ *  curve. */
 function slideOf(head: HTMLElement): Slide | null {
+  const anims: Animation[] = [];
+  let dy = 0;
+  let left = 0;
+  let curve = SHEET_CURVE;
   let el: HTMLElement | null = head.parentElement;
-  while (el && el !== document.body) {
-    if (el.matches(CARRIERS)) {
-      for (const anim of el.getAnimations()) {
-        if (anim.playState !== 'running') continue;
-        const effect = anim.effect as KeyframeEffect | null;
-        if (!effect) continue;
-        const frames = effect.getKeyframes();
-        const end = frames[frames.length - 1]?.transform as string | undefined;
-        if (end === undefined) continue;
-        const to = translateY(end, el);
-        const now = translateY(getComputedStyle(el).transform, el);
-        if (to === null || now === null) continue;
-        const timing = effect.getComputedTiming();
-        const left = Number(timing.endTime ?? 0) - Number(timing.localTime ?? 0);
-        if (!(left > 30)) continue;
-        const curve =
-          bezier(effect.getTiming().easing as string) ?? bezier(frames[0]?.easing as string) ?? SHEET_CURVE;
-        return { anim, dy: to - now, seconds: left / 1000, curve };
+  while (el && el !== document.documentElement) {
+    for (const anim of el.getAnimations()) {
+      if (anim.playState !== 'running') continue;
+      const effect = anim.effect as KeyframeEffect | null;
+      if (!effect || effect.target !== el) continue;
+      const frames = effect.getKeyframes();
+      const end = frames[frames.length - 1]?.transform as string | undefined;
+      if (end === undefined) continue;
+      const to = translateY(end, el);
+      const now = translateY(getComputedStyle(el).transform, el);
+      if (to === null || now === null) continue;
+      const timing = effect.getComputedTiming();
+      const remaining = Number(timing.endTime ?? 0) - Number(timing.localTime ?? 0);
+      if (!(remaining > 30)) continue;
+      anims.push(anim);
+      dy += to - now;
+      if (remaining > left) {
+        left = remaining;
+        curve = bezier(effect.getTiming().easing as string) ?? bezier(frames[0]?.easing as string) ?? SHEET_CURVE;
       }
     }
     el = el.parentElement;
   }
-  return null;
+  return anims.length ? { anims, dy, seconds: left / 1000, curve } : null;
 }
 
 /** Keeps the glass on the top sheet's head while `on` (the phone, on iOS). */
@@ -135,8 +140,9 @@ export function useSheetGlass(on: boolean) {
     document.documentElement.classList.add(CLASS);
     const last: Record<string, string> = {};
     const els: Record<string, HTMLElement | null> = {};
-    /** The slide the glass is riding, so it is sent once. */
-    let riding: Animation | null = null;
+    /** The slides the glass is riding, so a ride is sent once per set. */
+    let riding: Animation[] = [];
+    const same = (a: Animation[], b: Animation[]) => a.length === b.length && a.every((x, i) => x === b[i]);
     let lastRect = '';
     let lastHead: HTMLElement | null = null;
 
@@ -182,7 +188,7 @@ export function useSheetGlass(on: boolean) {
     const tick = () => {
       const head = topHead();
       if (!head) {
-        riding = null;
+        riding = [];
         lastHead = null;
         lastRect = '';
         for (const id of IDS) hide(id);
@@ -191,10 +197,12 @@ export function useSheetGlass(on: boolean) {
       const r = head.getBoundingClientRect();
       const rect = `${r.left.toFixed(1)},${r.top.toFixed(1)},${r.width.toFixed(1)}`;
       const slide = slideOf(head);
-      const fresh = !!slide && slide.anim !== riding;
-      if (slide) riding = slide.anim;
+      // A new slide joining (the keyboard's, after the panel's had begun)
+      // sends the glass again, from where it is to where they all end.
+      const fresh = !!slide && !same(slide.anims, riding);
+      if (slide) riding = slide.anims;
       const still = !slide && head === lastHead && rect === lastRect;
-      if (!slide && riding && riding.playState !== 'running') riding = null;
+      if (!slide) riding = [];
       lastHead = head;
       lastRect = rect;
       const { leading, trailing } = slotsOf(head);
