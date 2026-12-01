@@ -16,9 +16,8 @@
 //! its answer arrives alongside the sentence rather than instead of it, so a
 //! bad reading can be corrected against the original words. The second is the
 //! resolution itself — a capture becomes a posting only when the amount and
-//! the account are both certain, and then it wears the Siri label — a note
-//! of where it came from rather than a queue to be worked through, so it
-//! stays on. Everything else waits in the Inbox for a person.
+//! the account are both certain. Everything else waits in the Inbox for a
+//! person.
 
 use chrono::{Datelike, Duration, Local, NaiveDate, NaiveDateTime, Weekday};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -1544,12 +1543,11 @@ fn input_from(r: &Resolved) -> TransactionInput {
 }
 
 /// Writes one capture into the ledger and closes it out. The posting goes
-/// through the same door a hand-written one does, and wears the Siri label —
-/// which is a fact about the posting rather than a queue, so nothing ever
-/// takes it off again.
+/// through the same door a hand-written one does, and comes out like one:
+/// no label saying it was spoken (the Siri label it once wore was noise on
+/// every row).
 pub fn post(conn: &Connection, id: &str, input: TransactionInput) -> Result<Transaction> {
     let tx = db::save_transaction(conn, input)?;
-    db::pin_siri(conn, &tx.id)?;
     conn.execute(
         "UPDATE captures SET status = 'posted', transaction_id = ?2, unresolved = ''
          WHERE id = ?1",

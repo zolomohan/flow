@@ -3347,32 +3347,6 @@ fn ensure_label(conn: &Connection, name: &str, color: &str) -> Result<String> {
     Ok(id)
 }
 
-/// The label a spoken posting wears for good — not a queue like Triage, but
-/// a note of where it came from. Confirming a capture clears Triage and
-/// leaves this one on, which is what makes "everything I said out loud"
-/// answerable months later.
-pub const SIRI_LABEL: &str = "Siri";
-const SIRI_COLOR: &str = "#EC4899";
-
-/// Pins a label on a posting, making it if this book has never had one. The
-/// colour is only used for a label that has to be created: one you have made
-/// yourself keeps whatever colour you gave it.
-pub fn pin_label(conn: &Connection, transaction_id: &str, name: &str, color: &str) -> Result<()> {
-    let label_id = ensure_label(conn, name, color)?;
-    conn.execute(
-        "INSERT OR IGNORE INTO transaction_labels (transaction_id, label_id)
-         VALUES (?1, ?2)",
-        params![transaction_id, label_id],
-    )
-    .map_err(oops)?;
-    Ok(())
-}
-
-/// A spoken posting wears Siri, and keeps it.
-pub fn pin_siri(conn: &Connection, transaction_id: &str) -> Result<()> {
-    pin_label(conn, transaction_id, SIRI_LABEL, SIRI_COLOR)
-}
-
 /// Writes one counterparty's filing down as confirmed — what the next
 /// statement of them should become, no questions asked.
 fn remember_rule(
