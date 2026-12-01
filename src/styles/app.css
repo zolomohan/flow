@@ -9924,3 +9924,11 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
   animation: toast-spin 0.8s linear infinite;
 }
 @keyframes toast-spin { to { transform: rotate(360deg); } }
+/* Less motion stops every animation, and a ring that stops reads as static
+   text. A busy indicator is the one movement worth keeping, as iOS keeps its
+   own spinner turning under Reduce Motion. */
+:root .toast-spin,
+:root[data-motion='reduce'] .toast-spin {
+  animation-duration: 0.8s !important;
+  animation-iteration-count: infinite !important;
+}
