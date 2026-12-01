@@ -67,12 +67,6 @@ const RANGES: SegmentOption<Range>[] = [
   { value: 'all', label: 'All time' },
 ];
 
-/** The phone's Dates filter: the whole book, or a period you pick. */
-const DATE_MODES: SegmentOption<'all' | 'period'>[] = [
-  { value: 'all', label: 'All time' },
-  { value: 'period', label: 'Period' },
-];
-
 /** How many months each named range covers. Zero means unbounded. */
 const RANGE_SPAN: Record<NamedRange, number> = { month: 1, quarter: 3, year: 12, all: 0 };
 
@@ -1220,38 +1214,25 @@ export function Transactions({
             {/* All time unless asked. A period is the full picker: a month,
                 a quarter, a year or any run of months, stepped back and forth
                 by the arrows either side. */}
+            {/* One picker for the dates: All time is its first choice, and
+                what it says when nothing narrower is picked. */}
             <div className="filter-group">
               <span>Dates</span>
-              <Segmented
-                options={DATE_MODES}
-                value={range === 'all' ? 'all' : 'period'}
-                onChange={(v) => setRange(v === 'all' ? 'all' : lastPeriod.current)}
-                name="tx-dates-m"
-                size="sm"
+              <MonthNav
+                month={month}
+                onChange={(m) => {
+                  setMonth(m);
+                  if (range === 'all') setRange(lastPeriod.current);
+                }}
+                span={months || 1}
+                onSpanChange={(n) => {
+                  const r = rangeFor(n);
+                  if (r === 'window') setWindowSpan(n);
+                  setRange(r);
+                }}
+                allTime={range === 'all'}
+                onAllTime={() => setRange('all')}
               />
-              <AnimatePresence initial={false}>
-                {months > 0 && (
-                  <motion.div
-                    key="period"
-                    className="filter-dates"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-                  >
-                    <MonthNav
-                      month={month}
-                      onChange={setMonth}
-                      span={months}
-                      onSpanChange={(n) => {
-                        const r = rangeFor(n);
-                        if (r === 'window') setWindowSpan(n);
-                        setRange(r);
-                      }}
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
             <div className="filter-group">
               <span>Paid by</span>

@@ -5808,3 +5808,26 @@ html:not(#_) .pf-sleeve .hero-split-bar { margin-inline: -16px; }
     padding-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 6px));
   }
 }
+
+/* The date picker's All time choice, at the top of its pop. */
+.period-alltime {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--surface-inset);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.period-alltime > svg:last-child { margin-left: auto; color: var(--blue); }
+.period-alltime.is-on { background: color-mix(in srgb, var(--blue) 12%, transparent); color: var(--blue); }
+/* In the phone's filter sheet the picker takes the row. */
+@media (max-width: 760px) {
+  html:not(#_) .fs .month-nav { width: 100%; justify-content: space-between; }
+  html:not(#_) .fs .month-nav .month-label { flex: 1; min-height: 40px; font-size: 15px; }
+}

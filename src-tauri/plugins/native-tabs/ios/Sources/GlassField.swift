@@ -277,8 +277,16 @@ final class GlassField: UIView, UITextViewDelegate {
   override func layoutSubviews() {
     super.layoutSubviews()
     glass.frame = bounds
-    glass.layer.cornerRadius = radius ?? min(oneLine / 2, 22)
-    layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: glass.layer.cornerRadius).cgPath
+    let corner = radius ?? min(oneLine / 2, 22)
+    if #available(iOS 26.0, *) {
+      // UIKit's own corners, which the glass keeps through the morph into
+      // the paperclip's menu and back. A layer radius was dropped while the
+      // morph rebuilt the glass, and came back square for a second.
+      glass.cornerConfiguration = .corners(radius: .fixed(corner))
+    } else {
+      glass.layer.cornerRadius = corner
+    }
+    layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: corner).cgPath
     let h = bounds.height
     // Buttons sit at the foot, where the last line is, as Messages has them.
     let buttonY = h - pad - item - (oneLine - item - pad * 2) / 2

@@ -89,8 +89,13 @@ function modeOf(month: string, span: number, current: string): Mode {
  * quarter, a whole year, or any run of months between two picks.
  */
 export function MonthNav({
-  month, onChange, span = 1, onSpanChange,
+  month, onChange, span = 1, onSpanChange, allTime, onAllTime,
 }: {
+  /** The whole book rather than a window: the label says so, the arrows
+   *  rest, and the picker's first choice is it, lit. */
+  allTime?: boolean;
+  /** Given, the picker offers All time as a choice of its own. */
+  onAllTime?: () => void;
   month: string;
   onChange: (month: string) => void;
   /** Window size in months. */
@@ -433,6 +438,7 @@ export function MonthNav({
         label={span > 1 ? 'Previous period' : 'Previous month'}
         size={30}
         onClick={() => step(-1)}
+        disabled={allTime}
       />
       <button
         type="button"
@@ -443,13 +449,13 @@ export function MonthNav({
       >
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
-            key={`${month}-${span}`}
+            key={allTime ? 'all' : `${month}-${span}`}
             initial={{ opacity: 0, x: direction.current * 14 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: direction.current * -14 }}
             transition={spring}
           >
-            {periodLabel(month, span)}
+            {allTime ? 'All time' : periodLabel(month, span)}
           </motion.span>
         </AnimatePresence>
       </button>
@@ -469,6 +475,22 @@ export function MonthNav({
           >
             {onSpanChange ? (
               <>
+                {onAllTime && (
+                  <motion.button
+                    layout
+                    type="button"
+                    className={`period-alltime ${allTime ? 'is-on' : ''}`}
+                    whileTap={press}
+                    onClick={() => {
+                      onAllTime();
+                      setOpen(false);
+                    }}
+                  >
+                    <Icon name="calendar-range" size={14} />
+                    All time
+                    {allTime && <Icon name="check" size={14} />}
+                  </motion.button>
+                )}
                 <motion.div layout className="period-modes" role="tablist">
                   {MODES.map((m) => (
                     <motion.button
@@ -549,7 +571,7 @@ export function MonthNav({
         icon="chevron-right"
         label={span > 1 ? 'Next period' : 'Next month'}
         size={30}
-        disabled={month >= current}
+        disabled={allTime || month >= current}
         onClick={() => step(1)}
       />
     </div>
