@@ -347,7 +347,7 @@ struct GroupItemArg: Decodable {
   let on: Bool?
 }
 
-struct MenuItemArg: Decodable {
+struct MenuItemArg: Decodable, Equatable {
   let id: String
   let title: String
   let symbol: String?
@@ -2029,9 +2029,13 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         return
       }
       while let shown = top.presentedViewController, !shown.isBeingDismissed { top = shown }
-      // The keyboard goes, so the sheet and the pickers have the screen.
-      webview.endEditing(true)
-      for field in self.fields.values { field.endEditing(true) }
+      // Straight to a picker, the keyboard goes with it; for the choice
+      // sheet it stays, since a sheet laid out over a keyboard that is
+      // falling is left hanging where the keyboard was.
+      if args?.source != nil {
+        webview.endEditing(true)
+        for field in self.fields.values { field.endEditing(true) }
+      }
       let picker = AttachPicker { [weak self] paths in
         self?.attaching = nil
         invoke.resolve(["paths": paths])
@@ -2040,7 +2044,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       let anchor = CGRect(
         x: args?.x ?? Double(webview.bounds.midX), y: args?.y ?? Double(webview.bounds.maxY - 80),
         width: args?.width ?? 1, height: args?.height ?? 1)
-      picker.present(from: top, anchor: anchor, in: webview)
+      picker.present(source: args?.source, from: top, anchor: anchor, in: webview)
     }
   }
 

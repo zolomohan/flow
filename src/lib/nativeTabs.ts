@@ -306,7 +306,19 @@ export function nativePickDate(args: {
 
 /** A button at either end of a glass field. `prominent` is the filled
  *  accent disc (send); `on` lights it in the accent. */
-export interface FieldItem { id: string; symbol: string; on?: boolean; prominent?: boolean; disabled?: boolean }
+export interface FieldItem {
+  id: string; symbol: string; on?: boolean; prominent?: boolean; disabled?: boolean;
+  /** Given, the button opens this menu from itself; a choice comes back as
+   *  the action `id:choice`. */
+  menu?: { id: string; title: string; symbol?: string }[];
+}
+
+/** The paperclip's menu on a glass composer: where to attach from. */
+export const ATTACH_MENU = [
+  { id: 'camera', title: 'Take Photo', symbol: 'camera' },
+  { id: 'photos', title: 'Photo Library', symbol: 'photo.on.rectangle' },
+  { id: 'files', title: 'Choose File', symbol: 'folder' },
+];
 
 /** A field drawn by UIKit in Liquid Glass (`GlassField` in the plugin). Its
  *  frame is the web view's points: across at `x`, `width` wide; down at `y`,
@@ -383,9 +395,12 @@ export function onNativeToast(handler: (id: string) => void) {
 /** The paperclip on the iPhone: Take Photo, Photo Library or Choose File,
  *  UIKit's own sheet and pickers. Resolves to the picked files' paths, empty
  *  when cancelled. `at` is the button, for the sheet to point at on iPad. */
-export function nativePickAttachments(at?: { x: number; y: number; width: number; height: number }) {
+export function nativePickAttachments(
+  at?: { x: number; y: number; width: number; height: number },
+  source?: 'camera' | 'photos' | 'files',
+) {
   if (!onIOS) return Promise.resolve([] as string[]);
-  return invoke<{ paths?: string[] }>(`plugin:${PLUGIN}|pick_attachments`, { ...(at ?? {}) })
+  return invoke<{ paths?: string[] }>(`plugin:${PLUGIN}|pick_attachments`, { ...(at ?? {}), source })
     .then((r) => r?.paths ?? [])
     .catch(() => [] as string[]);
 }

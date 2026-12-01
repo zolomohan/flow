@@ -16,7 +16,7 @@ import { AttachButton, AttachedFiles } from './ChatAttach';
 import { rideKeyboard } from '../lib/motion';
 import { createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
 import type { Transaction } from '../lib/types';
-import { onIOS } from '../lib/nativeTabs';
+import { ATTACH_MENU, nativePickAttachments, onIOS } from '../lib/nativeTabs';
 import { safeAreaBottom, useNativeComposer } from '../lib/nativeField';
 
 const SETTLE = { type: 'spring', stiffness: 380, damping: 38, mass: 0.8 } as const;
@@ -290,7 +290,11 @@ export function AddChat({
     onSubmit: (text) => submit(text),
     onAction: (id) => {
       if (id === 'auto') toggleAutoMode();
-      else if (id === 'attach') compose.current?.querySelector<HTMLButtonElement>('.ask-clip')?.click();
+      else if (id.startsWith('attach:')) {
+        void nativePickAttachments(undefined, id.slice(7) as 'camera' | 'photos' | 'files').then(
+          (paths) => paths.length && chat.attach(paths),
+        );
+      }
       else if (id === 'send') submit();
       else if (id === 'stop') chat.stop();
     },
@@ -304,7 +308,7 @@ export function AddChat({
     enabled: !(waiting && !busy),
     leading: [
       { id: 'auto', symbol: auto ? 'bolt.fill' : 'bolt', on: auto },
-      { id: 'attach', symbol: 'paperclip', disabled: busy || waiting },
+      { id: 'attach', symbol: 'paperclip', disabled: busy || waiting, menu: ATTACH_MENU },
     ],
     trailing: [
       busy

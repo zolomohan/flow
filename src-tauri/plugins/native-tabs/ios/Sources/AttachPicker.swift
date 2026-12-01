@@ -5,6 +5,9 @@ import UniformTypeIdentifiers
 
 /// Where the page's paperclip is, so the choice sheet points at it on iPad.
 struct PickAttachmentsArgs: Decodable {
+  /// `camera`, `photos` or `files` to go straight there; left out, iOS's
+  /// choice sheet asks.
+  let source: String?
   let x: Double?
   let y: Double?
   let width: Double?
@@ -57,17 +60,14 @@ final class AttachPicker: NSObject, UIImagePickerControllerDelegate, UINavigatio
     }
   }
 
-  func present(from top: UIViewController, anchor: CGRect, in view: UIView) {
-    let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
-    if UIImagePickerController.isSourceTypeAvailable(.camera) {
-      sheet.addAction(UIAlertAction(title: "Take Photo", style: .default) { _ in
-        let camera = UIImagePickerController()
-        camera.sourceType = .camera
-        camera.delegate = self
-        top.present(camera, animated: true)
-      })
-    }
-    sheet.addAction(UIAlertAction(title: "Photo Library", style: .default) { _ in
+  private func open(_ source: String, from top: UIViewController) {
+    switch source {
+    case "camera" where UIImagePickerController.isSourceTypeAvailable(.camera):
+      let camera = UIImagePickerController()
+      camera.sourceType = .camera
+      camera.delegate = self
+      top.present(camera, animated: true)
+    case "photos":
       if #available(iOS 14.0, *) {
         var config = PHPickerConfiguration()
         config.filter = .images
@@ -81,8 +81,7 @@ final class AttachPicker: NSObject, UIImagePickerControllerDelegate, UINavigatio
         library.delegate = self
         top.present(library, animated: true)
       }
-    })
-    sheet.addAction(UIAlertAction(title: "Choose File", style: .default) { _ in
+    case "files":
       let types: [UTType] = [
         .pdf, .commaSeparatedText, .tabSeparatedText, .plainText, .image, .spreadsheet, .json,
         .html, .xml, .data,
@@ -91,6 +90,24 @@ final class AttachPicker: NSObject, UIImagePickerControllerDelegate, UINavigatio
       files.allowsMultipleSelection = true
       files.delegate = self
       top.present(files, animated: true)
+    default:
+      end([])
+    }
+  }
+
+  func present(source: String?, from top: UIViewController, anchor: CGRect, in view: UIView) {
+    if let source = source { return open(source, from: top) }
+    let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+      sheet.addAction(UIAlertAction(title: "Take Photo", style: .default) { [weak self] _ in
+        self?.open("camera", from: top)
+      })
+    }
+    sheet.addAction(UIAlertAction(title: "Photo Library", style: .default) { [weak self] _ in
+      self?.open("photos", from: top)
+    })
+    sheet.addAction(UIAlertAction(title: "Choose File", style: .default) { [weak self] _ in
+      self?.open("files", from: top)
     })
     sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.end([]) })
     if let pop = sheet.popoverPresentationController {

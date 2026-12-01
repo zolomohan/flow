@@ -14,7 +14,7 @@ import { spring } from '../lib/motion';
 import { usePhone } from '../lib/media';
 import type { AiStatus } from '../lib/types';
 import { HeadBack } from '../components/GlassBack';
-import { nativePickAttachments, onIOS } from '../lib/nativeTabs';
+import { ATTACH_MENU, nativePickAttachments, onIOS } from '../lib/nativeTabs';
 import { focusComposer, safeAreaBottom, useNativeComposer } from '../lib/nativeField';
 
 /** What Claude can read: statements, and order histories or other exports
@@ -231,7 +231,11 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
     onSubmit: (text) => submit(text),
     onAction: (id) => {
       if (id === 'auto') toggleAutoMode();
-      else if (id === 'attach') void browse();
+      else if (id.startsWith('attach:')) {
+        void nativePickAttachments(undefined, id.slice(7) as 'camera' | 'photos' | 'files').then(
+          (paths) => paths.length && attach(paths),
+        );
+      }
       else if (id === 'send') submit();
       else if (id === 'stop') stop();
     },
@@ -239,7 +243,7 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
     enabled: !(waiting && !busy),
     leading: [
       { id: 'auto', symbol: auto ? 'bolt.fill' : 'bolt', on: auto },
-      { id: 'attach', symbol: 'paperclip', disabled: busy || waiting },
+      { id: 'attach', symbol: 'paperclip', disabled: busy || waiting, menu: ATTACH_MENU },
     ],
     trailing: [
       busy

@@ -10,6 +10,9 @@ struct FieldItemArg: Decodable, Equatable {
   let on: Bool?
   let prominent: Bool?
   let disabled: Bool?
+  /// Given, the button opens this menu from itself instead of reporting a
+  /// tap; a choice is reported as the action `id:choice`.
+  let menu: [MenuItemArg]?
 }
 
 /// A field the page asks UIKit to draw in Liquid Glass, over the web view.
@@ -220,11 +223,22 @@ final class GlassField: UIView, UITextViewDelegate {
       button.isEnabled = item.disabled != true
       button.accessibilityLabel = item.id
       let id = item.id
-      button.addAction(
-        UIAction { [weak self] _ in
-          UISelectionFeedbackGenerator().selectionChanged()
-          self?.report?("action", ["action": id])
-        }, for: .touchUpInside)
+      if let menu = item.menu, !menu.isEmpty {
+        // A menu straight from the button, the keyboard left where it is.
+        button.menu = UIMenu(children: menu.map { choice in
+          UIAction(
+            title: choice.title,
+            image: choice.symbol.flatMap { UIImage(systemName: $0) }
+          ) { [weak self] _ in self?.report?("action", ["action": "\(id):\(choice.id)"]) }
+        })
+        button.showsMenuAsPrimaryAction = true
+      } else {
+        button.addAction(
+          UIAction { [weak self] _ in
+            UISelectionFeedbackGenerator().selectionChanged()
+            self?.report?("action", ["action": id])
+          }, for: .touchUpInside)
+      }
       glass.contentView.addSubview(button)
       return button
     }
