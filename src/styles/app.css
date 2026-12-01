@@ -10221,3 +10221,8 @@ html:not(#_) .hero-split-bar { margin-inline: -26px; }
   html:not(#_) .pf-sleeve .hero-split { margin: 4px -16px -14px; padding: 0 16px 12px; }
   html:not(#_) .pf-sleeve .hero-split-bar { margin-inline: -16px; }
 }
+/* One column as wide as the band: an auto track was sized to the figures
+   and the bar's negative margins, which left both short of the right edge
+   (the return no longer at the card's right, the bar stopping early). */
+html:not(#_) .hero-split { grid-template-columns: minmax(0, 1fr); }
+.hero-split-figs { width: 100%; }
