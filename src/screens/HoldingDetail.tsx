@@ -276,7 +276,7 @@ export function HoldingDetail({
   );
 
   if (phone) {
-    const tint = deposit ? 'var(--blue)' : isGold ? 'var(--amber)' : 'var(--violet)';
+    const tint = deposit ? 'var(--sleeve-deposit)' : isGold ? 'var(--sleeve-gold)' : 'var(--sleeve-fund)';
     const fund = holding.kind === 'fund';
     // The full name goes on the value card; the title is a short one.
     const shortTitle = fund ? shortFundName(title) : title;

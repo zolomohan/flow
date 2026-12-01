@@ -36,9 +36,9 @@ const RANGES: SegmentOption<Range>[] = [
 const CARD_DAYS = 366;
 
 const SLEEVES: { tab: InvestmentTab; name: string; icon: string; color: string }[] = [
-  { tab: 'fund', name: 'Mutual funds', icon: 'trending-up', color: 'var(--violet)' },
-  { tab: 'deposit', name: 'Deposits', icon: 'landmark', color: 'var(--blue)' },
-  { tab: 'gold', name: 'Gold', icon: 'coins', color: 'var(--amber)' },
+  { tab: 'fund', name: 'Mutual funds', icon: 'trending-up', color: 'var(--sleeve-fund)' },
+  { tab: 'deposit', name: 'Deposits', icon: 'landmark', color: 'var(--sleeve-deposit)' },
+  { tab: 'gold', name: 'Gold', icon: 'coins', color: 'var(--sleeve-gold)' },
 ];
 
 const sleeveOf = (kind: HoldingKind): InvestmentTab => (isDeposit(kind) ? 'deposit' : kind);

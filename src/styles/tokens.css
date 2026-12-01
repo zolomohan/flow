@@ -77,6 +77,12 @@
   --line-soft: #e9eaf1;
   --line-strong: #c7cbdb;
 
+  /* The investment sleeves' card colours, the same in every theme: the
+     dark theme's muted pastels, which read well taken deep on a hero. */
+  --sleeve-fund: #a78bfa;
+  --sleeve-gold: #f0b429;
+  --sleeve-deposit: #3b9dfb;
+
   /* Accents */
   --blue: #118ae4;
   --blue-bright: #3b9dfb;

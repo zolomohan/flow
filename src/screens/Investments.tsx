@@ -48,9 +48,9 @@ const RATE_PURITIES: SegmentOption<string>[] = [
 ];
 
 const TINTS: Record<InvestmentTab, string> = {
-  fund: 'var(--violet)',
-  gold: 'var(--amber)',
-  deposit: 'var(--blue)',
+  fund: 'var(--sleeve-fund)',
+  gold: 'var(--sleeve-gold)',
+  deposit: 'var(--sleeve-deposit)',
 };
 
 export function Investments({
