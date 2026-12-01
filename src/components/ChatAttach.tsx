@@ -1,4 +1,6 @@
 import { open as pickFiles } from '@tauri-apps/plugin-dialog';
+import { useEffect, useState } from 'react';
+import { api } from '../lib/api';
 import { Icon } from './Icon';
 import { nativePickAttachments, onIOS } from '../lib/nativeTabs';
 import type { ChatSession } from '../lib/chat';
@@ -58,20 +60,82 @@ export function AttachButton({
   );
 }
 
+const IMAGE = /\.(jpe?g|png|webp|gif|heic)$/i;
+const isImage = (path: string) => IMAGE.test(path);
+const extOf = (path: string) => (path.match(/\.([a-z0-9]+)$/i)?.[1] ?? '').toUpperCase();
+
+/** Pictures read once and kept, so a chat scrolled back through doesn't read
+ *  every photo again. */
+const previews = new Map<string, Promise<string | null>>();
+function usePreview(path: string) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isImage(path)) return;
+    let live = true;
+    let p = previews.get(path);
+    if (!p) {
+      p = api.filePreview(path).catch(() => null);
+      previews.set(path, p);
+    }
+    p.then((url) => live && setSrc(url));
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  return src;
+}
+
+/** One attachment, seen: a picture as itself, anything else as a tile with
+ *  its kind and name. `big` is a sent one, in the conversation. */
+export function AttachmentTile({
+  path, onRemove, big,
+}: { path: string; onRemove?: () => void; big?: boolean }) {
+  const src = usePreview(path);
+  const name = fileName(path);
+  return (
+    <span className={`att ${src ? 'is-image' : 'is-file'} ${big ? 'is-big' : ''}`} title={name}>
+      {src ? (
+        <img src={src} alt={name} draggable={false} />
+      ) : (
+        <>
+          <span className="att-kind">
+            <Icon name="file-text" size={18} />
+          </span>
+          <span className="att-text">
+            <span className="att-name">{name}</span>
+            <span className="att-ext">{extOf(path) || 'File'}</span>
+          </span>
+        </>
+      )}
+      {onRemove && (
+        <button type="button" className="att-remove" onClick={onRemove} aria-label={`Remove ${name}`}>
+          <Icon name="x" size={11} strokeWidth={2.8} />
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** Attachments in a row: waiting in the composer (with ✕), or sent. */
+export function AttachmentStrip({
+  files, onRemove, big,
+}: { files: string[]; onRemove?: (path: string) => void; big?: boolean }) {
+  if (!files.length) return null;
+  return (
+    <div className={`att-strip ${big ? 'is-big' : ''}`}>
+      {files.map((f) => (
+        <AttachmentTile key={f} path={f} big={big} onRemove={onRemove ? () => onRemove(f) : undefined} />
+      ))}
+    </div>
+  );
+}
+
 /** The files waiting to go with the next question, each with a ✕. */
 export function AttachedFiles({ chat, files }: { chat: ChatSession; files: string[] }) {
   if (files.length === 0) return null;
   return (
     <div className="ask-attached chat-attached">
-      {files.map((f) => (
-        <span key={f} className="ask-file" title={f}>
-          <Icon name="file-text" size={13} />
-          {fileName(f)}
-          <button type="button" onClick={() => chat.detach(f)} aria-label={`Remove ${fileName(f)}`}>
-            <Icon name="x" size={12} strokeWidth={2.4} />
-          </button>
-        </span>
-      ))}
+      <AttachmentStrip files={files} onRemove={(f) => chat.detach(f)} />
     </div>
   );
 }

@@ -219,6 +219,8 @@ export const api = {
     call<CaptureIngested>('capture_ingest', { text, image, source: source ?? null }),
   /** What the share extension has left, oldest first. Empty off the phone. */
   sharedList: () => call<SharedItem[]>('shared_list'),
+  /** A chat attachment's picture as a data URL, or null for anything else. */
+  filePreview: (path: string) => call<string | null>('file_preview', { path }),
   /** Claude reads one shared picture or PDF as a capture. */
   sharedLogFile: (path: string, note: string | null) =>
     call<CaptureIngested>('shared_log_file', { path, note }),

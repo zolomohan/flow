@@ -1,3 +1,4 @@
+import { AttachmentStrip } from '../components/ChatAttach';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
@@ -494,15 +495,7 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
                 </button>
               </span>
             )}
-            {chat.files.map((f) => (
-              <span key={f} className="ask-file" title={f}>
-                <Icon name="file-text" size={13} />
-                {fileName(f)}
-                <button onClick={() => detach(f)} aria-label={`Remove ${fileName(f)}`}>
-                  <Icon name="x" size={12} strokeWidth={2.4} />
-                </button>
-              </span>
-            ))}
+            <AttachmentStrip files={chat.files} onRemove={detach} />
             {refused && <span className="ask-refused">{refused}</span>}
           </div>
         )}
@@ -575,12 +568,7 @@ function Question({ text, files = [], selected = 0 }: { text: string; files?: st
               {transactionsLabel(selected)}
             </span>
           )}
-          {files.map((f) => (
-            <span key={f} className="ask-file" title={f}>
-              <Icon name="file-text" size={13} />
-              {fileName(f)}
-            </span>
-          ))}
+          <AttachmentStrip files={files} big />
         </div>
       )}
       {text && <div className="ask-q-bubble">{text}</div>}

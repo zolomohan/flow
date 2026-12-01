@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { Icon } from './Icon';
 import { Answer, PendingCard } from './ChatParts';
-import { AttachButton, AttachedFiles } from './ChatAttach';
+import { AttachButton, AttachedFiles, AttachmentStrip } from './ChatAttach';
 import { rideKeyboard } from '../lib/motion';
 import { createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
 import type { Transaction } from '../lib/types';
@@ -267,20 +267,13 @@ export function AddChat({
   };
 
   /* The composer is UIKit's Liquid Glass on the iPhone (lib/nativeField):
-     up once the panel has arrived, down while it is dragged below half or
-     on its way out, since it rides the keyboard rather than the panel. */
+     up as the panel starts in (the keyboard with it), down while it is
+     dragged below half or on its way out, since it rides the keyboard
+     rather than the panel. */
   const compose = useRef<HTMLDivElement>(null);
-  const [arrived, setArrived] = useState(false);
   const [dragged, setDragged] = useState(false);
   const [going, setGoing] = useState(false);
-  useEffect(() => {
-    const t = window.setTimeout(() => setArrived(true), ARRIVE.duration - 60);
-    const off = drop.on('change', (v) => setDragged(v > 2));
-    return () => {
-      window.clearTimeout(t);
-      off();
-    };
-  }, [drop]);
+  useEffect(() => drop.on('change', (v) => setDragged(v > 2)), [drop]);
   const empty = !draft.trim() && !state.selection && state.files.length === 0;
   const field = useNativeComposer({
     on: onIOS,
@@ -317,7 +310,10 @@ export function AddChat({
     ],
     bottom: safeAreaBottom() + 10,
     lift: 6,
-    hidden: !arrived || dragged || going,
+    // Up from the first frame, keyboard and all, so the keyboard rises
+    // with the panel as one motion rather than shoving it up once it has
+    // arrived.
+    hidden: dragged || going,
     focus: true,
   });
 
@@ -380,17 +376,23 @@ export function AddChat({
           <div className="add-chat-log" ref={log}>
             {history.map((turn, i) => (
               <div key={i} className="ask-turn">
-                {turn.question && (
+                {(turn.question || turn.files.length > 0) && (
                   <div className="ask-q">
-                    <div className="ask-q-bubble">{turn.question}</div>
+                    {turn.files.length > 0 && (
+                      <div className="ask-q-files"><AttachmentStrip files={turn.files} big /></div>
+                    )}
+                    {turn.question && <div className="ask-q-bubble">{turn.question}</div>}
                   </div>
                 )}
                 <Answer parts={turn.answer} />
               </div>
             ))}
-            {state.asking && (
+            {state.asking !== null && (state.asking || state.askingFiles.length > 0) && (
               <div className="ask-q">
-                <div className="ask-q-bubble">{state.asking}</div>
+                {state.askingFiles.length > 0 && (
+                  <div className="ask-q-files"><AttachmentStrip files={state.askingFiles} big /></div>
+                )}
+                {state.asking && <div className="ask-q-bubble">{state.asking}</div>}
               </div>
             )}
             {state.live && <Answer parts={state.live} live />}

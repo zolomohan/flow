@@ -681,6 +681,29 @@ async fn shared_log_file(db: State<'_, Db>, path: String, note: Option<String>) 
     ingest(&db, note, Some(image), Some("share".into())).await
 }
 
+/// A picture attached to a chat, as a data URL for its preview: only
+/// pictures, and only up to a size a preview is worth reading.
+#[tauri::command]
+fn file_preview(path: String) -> Option<String> {
+    use base64::Engine;
+    let file = std::path::PathBuf::from(&path);
+    let ext = file.extension()?.to_str()?.to_ascii_lowercase();
+    let mime = match ext.as_str() {
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "heic" => "image/heic",
+        _ => return None,
+    };
+    let size = std::fs::metadata(&file).ok()?.len();
+    if size > 20 * 1024 * 1024 {
+        return None;
+    }
+    let bytes = std::fs::read(&file).ok()?;
+    Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
 /// Moves a share's files into the app's own folder, for a chat in Ask to
 /// read, and clears the share. Returns where they went.
 #[tauri::command]
@@ -1374,6 +1397,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             shared_list,
             shared_log_file,
+            file_preview,
             shared_claim,
             shared_done,
             list_accounts,
