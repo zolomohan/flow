@@ -256,3 +256,14 @@ export const GLASS_PICK = 'native-glass-pick';
  *  the screen goes; this is how a button hears that it should re-measure. */
 export const GLASS_RESTORE = 'native-glass-restore';
 
+
+/** A confirmation as UIKit's own alert, in Liquid Glass and above every
+ *  piece of native glass (`Confirm` in components/ui). Resolves with whether
+ *  the action was chosen, or rejects where there is no native alert, so the
+ *  page can draw its own. */
+export function nativeConfirm(args: {
+  title: string; message?: string; confirmLabel: string; destructive?: boolean;
+}): Promise<boolean> {
+  if (!onIOS) return Promise.reject(new Error('No native alert here.'));
+  return invoke<{ confirmed: boolean }>(`plugin:${PLUGIN}|confirm`, args).then((r) => !!r?.confirmed);
+}

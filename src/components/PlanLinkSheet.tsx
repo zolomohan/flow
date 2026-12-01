@@ -26,8 +26,8 @@ export function PlanLinkSheet({
 
   const link = async (ids: string[]) => {
     if (!plan || !ids.length) return;
-    await linkPlanPostings(plan.id, ids);
     setMoving(null);
+    await linkPlanPostings(plan.id, ids);
     onClose();
   };
 

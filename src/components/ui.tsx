@@ -14,7 +14,7 @@ import {
   spring, springSoft,
 } from '../lib/motion';
 import { usePhone } from '../lib/media';
-import { GLASS_PICK, holdNativeTabs } from '../lib/nativeTabs';
+import { GLASS_PICK, holdNativeTabs, nativeConfirm, onIOS } from '../lib/nativeTabs';
 
 /* ------------------------------------------------------------------ Button */
 
@@ -933,8 +933,35 @@ export function Confirm({
   /** Opened from inside a sheet, which it has to sit above. */
   stacked?: boolean;
 }) {
+  /* On the iPhone the question is UIKit's own alert: Liquid Glass, and above
+     the tab bar and the glass buttons, which a dialog drawn by the page can
+     only ever sit under. The message is read off the page as text (it is
+     rendered hidden below), and the page's own dialog stays for anywhere
+     the alert cannot be put up. */
+  const [nativeFailed, setNativeFailed] = useState(false);
+  const native = onIOS && !nativeFailed;
+  const messageRef = useRef<HTMLSpanElement>(null);
+  const asked = useRef(false);
+  const answers = useRef({ onConfirm, onCancel });
+  answers.current = { onConfirm, onCancel };
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      asked.current = false;
+      return;
+    }
+    if (!native || asked.current) return;
+    asked.current = true;
+    const message = messageRef.current?.textContent?.replace(/\s+/g, ' ').trim() || undefined;
+    nativeConfirm({ title, message, confirmLabel, destructive: tone === 'danger' })
+      .then((yes) => (yes ? answers.current.onConfirm() : answers.current.onCancel()))
+      .catch(() => {
+        asked.current = false;
+        setNativeFailed(true);
+      });
+  }, [open, native, title, confirmLabel, tone]);
+
+  useEffect(() => {
+    if (!open || native) return;
     // Captured, so Escape answers this and stops there. Whatever is underneath
     // listens on the same document and would otherwise close along with it.
     const onKey = (e: KeyboardEvent) => {
@@ -944,7 +971,13 @@ export function Confirm({
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [open, onCancel]);
+  }, [open, native, onCancel]);
+
+  if (native) {
+    return open && children ? (
+      <span ref={messageRef} hidden>{children}</span>
+    ) : null;
+  }
 
   // Through a portal: the sheet this opens from is animated, and a transformed
   // ancestor anchors a fixed scrim to itself rather than to the window.

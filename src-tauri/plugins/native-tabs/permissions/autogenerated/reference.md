@@ -14,6 +14,7 @@ Everything the page needs to drive the native tab bar.
 - `allow-remove-button`
 - `allow-set-bar`
 - `allow-haptic`
+- `allow-confirm`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -25,6 +26,32 @@ Everything the page needs to drive the native tab bar.
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`native-tabs:allow-confirm`
+
+</td>
+<td>
+
+Enables the confirm command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-confirm`
+
+</td>
+<td>
+
+Denies the confirm command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>

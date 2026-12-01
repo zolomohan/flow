@@ -176,8 +176,8 @@ export function PlanSheet({
 
   const remove = async () => {
     if (!editing) return;
-    await deletePlan(editing.id);
     setConfirming(false);
+    await deletePlan(editing.id);
     onClose();
   };
 

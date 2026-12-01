@@ -342,6 +342,16 @@ struct MenuItemArg: Decodable {
   let destructive: Bool?
 }
 
+/// A confirmation the page asks UIKit to put up as a native alert.
+struct ConfirmArgs: Decodable {
+  let title: String
+  let message: String?
+  /// The button that goes ahead, beside Cancel.
+  let confirmLabel: String
+  /// Drawn in red: a delete, an erase.
+  let destructive: Bool?
+}
+
 struct ButtonIdArgs: Decodable {
   let id: String
 }
@@ -1429,6 +1439,42 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
           title.alpha = 0
         }
       ) { _ in gone() }
+    }
+  }
+
+  /// The last word before something that cannot be taken back, as UIKit's
+  /// own alert: Liquid Glass on iOS 26, presented above everything, the tab
+  /// bar and the glass buttons included, which the page's own dialog could
+  /// only ever be drawn under. Resolves with whether the action was chosen.
+  @objc public func confirm(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ConfirmArgs.self) else {
+      invoke.reject("confirm needs a title and a confirmLabel.")
+      return
+    }
+    DispatchQueue.main.async {
+      guard var top = self.manager.viewController else {
+        invoke.reject("There is nothing to present the alert from.")
+        return
+      }
+      while let shown = top.presentedViewController, !shown.isBeingDismissed { top = shown }
+      let message = args.message?.trimmingCharacters(in: .whitespacesAndNewlines)
+      let alert = UIAlertController(
+        title: args.title,
+        message: message?.isEmpty == false ? message : nil,
+        preferredStyle: .alert)
+      let answer: (Bool) -> Void = { confirmed in
+        let reply: [String: Any] = ["confirmed": confirmed]
+        invoke.resolve(reply)
+      }
+      alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in answer(false) })
+      let go = UIAlertAction(
+        title: args.confirmLabel,
+        style: args.destructive == true ? .destructive : .default
+      ) { _ in answer(true) }
+      alert.addAction(go)
+      // A delete is never the default: Return should not fire it.
+      if args.destructive != true { alert.preferredAction = go }
+      top.present(alert, animated: true)
     }
   }
 
