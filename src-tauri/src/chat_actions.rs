@@ -155,8 +155,9 @@ pub fn tools(note: &str) -> Vec<Value> {
                    category_id?, merchant, note?, cadence: weekly|fortnightly|monthly|quarterly|half_yearly|yearly, \
                    every? (1 = every cycle), anchor_on (a date it falls on), ends_on?, archived?}}\n\
                  - delete: {{id}} / archive: {{id, archived}} / skip: {{id}} — let the cycle now due go unpaid.\n\
-                 - pay: {{id, transaction: {{kind, amount, account_id, to_account_id?, category_id?, merchant, \
-                   note?, occurred_at}}}} — write the posting for the cycle due and mark it paid.\n\
+                 - pay: {{id, transaction?: {{amount?, account_id?, occurred_at?, note?, …}}}} — write the posting \
+                   for the cycle due and mark it paid (\"mark it done\"). Everything left out comes from the plan \
+                   (its amount, account, category, payee) and today; give only what differs.\n\
                  - link: {{plan_id, ids}} — past postings that were this plan's payments.\n\
                  - unlink: {{plan_id, transaction_id}}"
             ),
@@ -295,6 +296,44 @@ pub(crate) fn opt_parse<T: DeserializeOwned>(v: &Value) -> Result<Option<T>> {
         return Ok(None);
     }
     serde_json::from_value(camel(&normalize(v))).map(Some).map_err(|e| format!("The change doesn't fit what the app expects: {e}"))
+}
+
+/// The posting that pays a plan's cycle: whatever the model gave, with the
+/// rest taken from the plan itself (its kind, amount, accounts, category
+/// and payee, and today), so "mark it paid" needs nothing spelled out.
+fn plan_payment(conn: &Connection, plan: &str, given: &Value) -> Result<Value> {
+    let row = conn
+        .query_row(
+            "SELECT kind, amount, account_id, to_account_id, category_id, merchant, name
+             FROM plans WHERE id = ?1",
+            [plan],
+            |r| {
+                let merchant: String = r.get(5)?;
+                let merchant = if merchant.trim().is_empty() { r.get::<_, String>(6)? } else { merchant };
+                Ok(json!({
+                    "kind": r.get::<_, String>(0)?,
+                    "amount": r.get::<_, i64>(1)?,
+                    "account_id": r.get::<_, Option<String>>(2)?,
+                    "to_account_id": r.get::<_, Option<String>>(3)?,
+                    "category_id": r.get::<_, Option<String>>(4)?,
+                    "merchant": merchant,
+                }))
+            },
+        )
+        .map_err(|_| format!("No plan has the id `{plan}`."))?;
+    let mut out = row;
+    out["occurred_at"] = json!(chrono::Local::now().format("%Y-%m-%dT%H:%M").to_string());
+    if let (Some(o), Some(g)) = (out.as_object_mut(), given.as_object()) {
+        for (k, v) in g {
+            if !v.is_null() {
+                o.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    if out["account_id"].is_null() {
+        return Err("This plan has no account to pay from: say which account it came out of.".into());
+    }
+    Ok(out)
 }
 
 pub(crate) fn parse_transaction(input: &Value) -> Result<TransactionInput> {
@@ -731,8 +770,10 @@ pub fn apply(conn: &Connection, tool: &str, input: &Value) -> Result<Value> {
         ("plans", "archive") => plans::set_plan_archived(conn, &id()?, flag(input, "archived")).map(|_| json!({}))?,
         ("plans", "skip") => plans::skip_plan(conn, &id()?).map(|_| json!({}))?,
         ("plans", "pay") => {
-            let tx = parse_transaction(&input["transaction"])?;
-            json!({ "transaction_id": plans::pay_plan(conn, &id()?, tx)?.id })
+            // The plan, by `id` or (as `link` names it) `plan_id`.
+            let plan = s(input, "id").or_else(|_| s(input, "plan_id"))?;
+            let tx = parse_transaction(&plan_payment(conn, &plan, &input["transaction"])?)?;
+            json!({ "transaction_id": plans::pay_plan(conn, &plan, tx)?.id })
         }
         ("plans", "link") => json!({ "linked": plans::link_postings(conn, &s(input, "plan_id")?, &ids(input)?)? }),
         ("plans", "unlink") => {
