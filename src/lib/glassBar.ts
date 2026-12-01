@@ -74,6 +74,9 @@ const NATIVE = '.glass-back, .glass-menu, .glass-group[data-glass-id], .glass-se
 
 const skip = (el: Element) => {
   if (el.matches(NATIVE)) return true;
+  // A title stepped aside for a search field (the ledger's): gone, even
+  // while it is still fading out, and never on the glass.
+  if (el.classList.contains('is-away')) return true;
   // The floating + of a page without a tab bar: UIKit's too, and not on the
   // head's line anyway.
   return el.classList.contains('btn') && !!el.querySelector(':scope > svg.lucide-plus')
@@ -139,6 +142,8 @@ export function useGlassBar(on: boolean, routeKey: string) {
     const keyOf = (h: HTMLElement, box: DOMRect) =>
       [
         h.textContent ?? '',
+        // The same words with the title stepped aside are another picture.
+        h.querySelector('.is-away') ? 'away' : '',
         h.getBoundingClientRect().left.toFixed(1),
         box.top.toFixed(1), box.width.toFixed(1), box.height.toFixed(1),
         document.documentElement.dataset.theme ?? '',

@@ -999,6 +999,30 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   /// host's points: everything narrower than the bar itself, three levels
   /// down. Nil when nothing like that is found, and the page keeps its own
   /// inset.
+  /// The tab bar's glass as it stands now, when the bar is up.
+  private func barGlassSpan(in host: UIView) -> CGRect? {
+    guard let controller = controller, let container = container, !container.isHidden,
+      container.alpha > 0.01, !barDown
+    else { return nil }
+    let bar = controller.tabBar
+    bar.layoutIfNeeded()
+    var span: CGRect?
+    func walk(_ view: UIView, depth: Int) {
+      for child in view.subviews where !child.isHidden && child.alpha > 0.01 {
+        let frame = child.convert(child.bounds, to: host)
+        let name = String(describing: type(of: child))
+        let glassy = child is UIVisualEffectView || name.contains("Platter") || name.contains("Glass")
+        if glassy, frame.width > 20, frame.width < bar.bounds.width - 1 {
+          span = span.map { $0.union(frame) } ?? frame
+        }
+        if depth < 8 { walk(child, depth: depth + 1) }
+      }
+    }
+    walk(bar, depth: 0)
+    guard let found = span, found.width > host.bounds.width * 0.5 else { return nil }
+    return found
+  }
+
   private func glassSpan(_ bar: UIView, in host: UIView) -> CGRect? {
     var span: CGRect?
     func walk(_ view: UIView, depth: Int) {
@@ -1536,7 +1560,9 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
           if have.arg != arg { have.update(arg) }
           next.append(have)
         } else {
-          let toast = GlassToast(arg, clear: self.clearGlass)
+          // Regular glass always, whatever the Settings choice: a toast is
+          // read over anything, and clear glass lets the page show through.
+          let toast = GlassToast(arg, clear: false)
           toast.tapped = { [weak self] id in self?.trigger("toast", data: ["id": id]) }
           host.addSubview(toast)
           next.append(toast)
@@ -1544,8 +1570,14 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         }
       }
       self.toasts = next
-      let width = CGFloat(args.width ?? Double(host.bounds.width - 24))
-      let left = CGFloat(args.left ?? 12)
+      var width = CGFloat(args.width ?? Double(host.bounds.width - 24))
+      var left = CGFloat(args.left ?? 12)
+      // Exactly as wide as the tab bar's glass, measured now: the page's
+      // figure was taken as the bar first came up, before it had settled.
+      if let span = self.barGlassSpan(in: host) {
+        left = span.minX
+        width = span.width
+      }
       var foot = host.bounds.height - CGFloat(args.bottom)
       var frames: [String: CGRect] = [:]
       for toast in next.reversed() {

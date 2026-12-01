@@ -343,7 +343,8 @@ export function TransactionRow({
             exit={{ height: 0, opacity: 0 }}
             transition={easeSlow}
           >
-                <div className="tx-parts-inner">
+                {/* A tap on a part is a tap on the bill: open, it edits. */}
+                <div className="tx-parts-inner" onClick={onClick}>
                   {tx.splits.map((part) => (
                     <div key={part.id} className="tx-part">
                       {/* The record's own glyph, a size down: a part of the bill, not a bill. */}
