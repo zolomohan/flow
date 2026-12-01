@@ -20,7 +20,7 @@ import type {
   Folder, Transaction, TransactionPatch, TransactionSummary, TxKind,
 } from '../lib/types';
 import { accountLogo, accountTint } from '../components/MerchantLogo';
-import { focusNativeField, nativeHaptic, onIOS } from '../lib/nativeTabs';
+import { GLASS_RESTORE, nativeHaptic, onIOS } from '../lib/nativeTabs';
 import { useNativeSearch } from '../lib/nativeField';
 
 type KindFilter = 'all' | TxKind;
@@ -756,12 +756,23 @@ export function Transactions({
      search; cleared, or let go of empty, it goes back into the button. */
   const nativeSearch = phoneLedger && onIOS;
   const searchShown = searchOpen || search !== '';
+  const searchUp = nativeSearch && searchShown;
   const searchSlot = useRef<HTMLDivElement>(null);
+  /** Where the search button stood when it was pressed: gone from the
+   *  capsule by the time the field is placed, it is what the field grows
+   *  out of. */
+  const searchFrom = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
+  // The capsule loses (or gets back) its search button now, not on the
+  // glass's next look round.
+  useEffect(() => {
+    if (nativeSearch) window.dispatchEvent(new Event(GLASS_RESTORE));
+  }, [searchUp, nativeSearch]);
   useNativeSearch({
-    on: nativeSearch && searchShown,
+    on: searchUp,
     id: 'ledger-search',
     slot: searchSlot,
-    from: () => ledgerHead.current?.querySelector<HTMLElement>('[data-glass-item="search"]') ?? null,
+    from: () => searchFrom.current,
+    to: () => ledgerHead.current?.querySelector<HTMLElement>('[data-glass-item="search"]') ?? null,
     value: search,
     placeholder: 'Search merchant, note, account…',
     onChange: setSearch,
@@ -1001,12 +1012,16 @@ export function Transactions({
            loaded as it scrolls, and a period is one of the filters. Adding is
            the + beside the tab bar; selecting is a long press on a row. */
         <header className="screen-head phone-ledger-head" ref={ledgerHead}>
-          <div className="phone-head-row">
-            <h1>Ledger</h1>
+          <div className={`phone-head-row ${searchUp ? 'is-searching' : ''}`}>
+            {/* Searching, the title steps aside for the field, which grows
+                out of the search button to stand beside the filter. */}
+            <h1 className={searchUp ? 'is-away' : undefined} aria-hidden={searchUp || undefined}>Ledger</h1>
+            {searchUp && <div className="phone-head-search" ref={searchSlot} />}
             {/* Finding and narrowing, as one glass capsule at the top right
                 (on iOS UIKit's own, laid over this one: lib/nativeGlass). */}
             <div className="phone-head-tools">
-              <div className="glass-group" data-glass-id="ledger-tools">
+              <div className={`glass-group ${searchUp ? 'is-single' : ''}`} data-glass-id="ledger-tools">
+                {!searchUp && (
                 <span
                   className={`head-search ${search && !searchOpen ? 'is-on' : ''}`}
                   data-glass-item="search"
@@ -1017,14 +1032,16 @@ export function Transactions({
                     icon="search"
                     label={search ? `Search: ${search}` : 'Search'}
                     size={36}
-                    onClick={() => {
-                      if (nativeSearch && searchShown) {
+                    onClick={(e) => {
+                      if (nativeSearch) {
+                        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                        searchFrom.current = { x: r.left, y: r.top, width: r.width, height: r.height };
                         setSearchOpen(true);
-                        focusNativeField('ledger-search', true);
                       } else setSearchOpen((o) => !o);
                     }}
                   />
                 </span>
+                )}
                 <span
                   className={`head-filter ${phoneFilterCount > 0 ? 'is-on' : ''}`}
                   data-glass-item="filter"
@@ -1037,7 +1054,6 @@ export function Transactions({
               </div>
             </div>
           </div>
-          {nativeSearch && searchShown && <div className="phone-head-search" ref={searchSlot} />}
         </header>
       ) : (
       <header className="screen-head">

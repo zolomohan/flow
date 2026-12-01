@@ -17,16 +17,21 @@ const PLUGIN = 'native-tabs';
 export type NativeTab = 'overview' | 'transactions' | 'investments' | 'cards';
 /** Each tab's route and the SF Symbol it is drawn with, in order. Sent with
  *  `show`, so the bar can change without rebuilding the app. */
-const TABS: { id: NativeTab; symbol: string }[] = [
+const TABS: { id: NativeTab | 'menu'; symbol: string }[] = [
+  // Not a page: opens the drawer, from whichever tab is up (`onNativeMenu`).
+  { id: 'menu', symbol: 'line.3.horizontal' },
   { id: 'overview', symbol: 'square.grid.2x2' },
   { id: 'investments', symbol: 'chart.line.uptrend.xyaxis' },
   { id: 'cards', symbol: 'creditcard' },
   { id: 'transactions', symbol: 'list.bullet.rectangle' },
 ];
-export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id));
+export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id).filter((id) => id !== 'menu'));
 
 /** Every glass button or group the page has ever put up, so a reload or a
  *  route change can take down whichever outlived it. */
+/** Quick chat's glass buttons, which stand on its panel over everything and
+ *  belong to no page (`placeChatButton`). */
+const CHAT_GLASS = ['chat-close', 'chat-manual'];
 const KNOWN_GLASS = ['back', 'add', 'more', 'tools', 'switch', 'ledger-select', 'ledger-find'];
 
 export const onIOS = isDesktop && /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -46,6 +51,7 @@ if (onIOS) {
 /* And the glass fields and toasts. */
 if (onIOS) {
   for (const id of ['composer', 'ledger-search']) invoke(`plugin:${PLUGIN}|remove_field`, { id }).catch(() => {});
+  for (const id of CHAT_GLASS) invoke(`plugin:${PLUGIN}|remove_button`, { id }).catch(() => {});
   invoke(`plugin:${PLUGIN}|set_toasts`, { toasts: [], bottom: 0 }).catch(() => {});
 }
 /* And the glass bar behind the head, with the title drawn on it. */
@@ -80,6 +86,11 @@ export function onNativeTab(handler: (tab: NativeTab) => void) {
 }
 
 /** The add button beside the bar. */
+/** The bar's menu item: the drawer, wanted open. */
+export function onNativeMenu(handler: () => void) {
+  return addPluginListener(PLUGIN, 'menu', () => handler());
+}
+
 export function onNativeAdd(handler: () => void) {
   return addPluginListener(PLUGIN, 'add', () => handler());
 }
@@ -218,6 +229,13 @@ export interface GlassBarArgs {
   /** The soft bar's blur. */
   blur?: 'ultraThin' | 'thin' | 'regular' | 'chrome' | 'none';
 }
+/** One of quick chat's glass buttons (`chat-…`): not a page's, so neither
+ *  the route's allow-list nor a sheet's cover takes it down. */
+export function placeChatButton(b: { id: string; symbol: string; x: number; y: number; size: number; visible: boolean }) {
+  if (!onIOS) return;
+  invoke(`plugin:${PLUGIN}|place_button`, b).catch(() => {});
+}
+
 export function setGlassBar(args: GlassBarArgs): Promise<void> {
   if (!onIOS) return Promise.resolve();
   return invoke<void>(`plugin:${PLUGIN}|set_bar`, { ...args }).catch(() => {});

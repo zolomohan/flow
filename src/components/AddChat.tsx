@@ -15,7 +15,7 @@ import { Answer, PendingCard } from './ChatParts';
 import { AttachButton, AttachedFiles } from './ChatAttach';
 import { createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
 import type { Transaction } from '../lib/types';
-import { onIOS } from '../lib/nativeTabs';
+import { onGlassButton, onIOS, placeChatButton, removeGlassButton } from '../lib/nativeTabs';
 import { safeAreaBottom, useNativeComposer } from '../lib/nativeField';
 
 const SETTLE = { type: 'spring', stiffness: 380, damping: 38, mass: 0.8 } as const;
@@ -290,10 +290,55 @@ export function AddChat({
         : { id: 'send', symbol: 'arrow.up', prominent: true, disabled: empty || waiting },
     ],
     bottom: safeAreaBottom() + 10,
-    lift: 2,
+    lift: 6,
     hidden: !arrived || dragged || going,
     focus: true,
   });
+
+  /* Its two head buttons are UIKit's Liquid Glass too, laid over the web
+     ones where they stand. They can't follow the panel frame by frame, so
+     they are down while it moves (arriving, dragged, settling, leaving) and
+     come back up where it rests. */
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  const manualBtn = useRef<HTMLButtonElement>(null);
+  const glassState = useRef({ still: false, full });
+  glassState.current = { still: arrived && !dragged && !going, full };
+  useEffect(() => {
+    if (!onIOS) return;
+    const last: Record<string, string> = {};
+    const place = (id: string, el: HTMLButtonElement | null, symbol: string) => {
+      const r = el?.getBoundingClientRect();
+      const settled = p.get() === 0 || p.get() === 1;
+      const arriving = (carrier.current?.getAnimations().length ?? 0) > 0;
+      const visible = !!r && r.width > 20 && glassState.current.still && settled && !arriving && drop.get() <= 2;
+      const spot = r && visible ? { x: r.left, y: r.top, size: r.width } : null;
+      const key = spot ? `${Math.round(spot.x)},${Math.round(spot.y)},${Math.round(spot.size)},${symbol}` : 'none';
+      if (key === last[id]) return;
+      last[id] = key;
+      if (spot) placeChatButton({ id, symbol, ...spot, visible: true });
+      else placeChatButton({ id, symbol, x: 0, y: 0, size: 44, visible: false });
+    };
+    const tick = () => {
+      place('chat-close', closeBtn.current, glassState.current.full ? 'chevron.down' : 'xmark');
+      place('chat-manual', manualBtn.current, 'pencil');
+    };
+    tick();
+    const every = window.setInterval(tick, 120);
+    const a = p.on('change', tick);
+    const b = drop.on('change', tick);
+    const off = onGlassButton((id) => {
+      if (id === 'chat-close') closeBtn.current?.click();
+      if (id === 'chat-manual') manualBtn.current?.click();
+    });
+    return () => {
+      window.clearInterval(every);
+      a();
+      b();
+      off.then((x) => x.unregister()).catch(() => {});
+      removeGlassButton('chat-close');
+      removeGlassButton('chat-manual');
+    };
+  }, [p, drop]);
 
   return (
     <>
@@ -325,8 +370,9 @@ export function AddChat({
             <span className="add-chat-grip" aria-hidden />
             {/* Ask's head: a glass circle to leave by, the title beside it,
                 the way out to the form at the right. */}
-            <div className="add-chat-bar">
+            <div className={`add-chat-bar ${onIOS ? 'has-native-glass' : ''}`}>
               <button
+                ref={closeBtn}
                 type="button"
                 className="add-chat-close"
                 onClick={() => (full ? settle('compact') : settle('close'))}
@@ -340,7 +386,7 @@ export function AddChat({
                   : 'Quick chat'}
               </h1>
               {!about && !full ? (
-                <button type="button" className="add-chat-manual" onClick={onManual} aria-label="Manual entry">
+                <button ref={manualBtn} type="button" className="add-chat-manual" onClick={onManual} aria-label="Manual entry">
                   <Icon name="pencil" size={19} />
                 </button>
               ) : (

@@ -921,6 +921,12 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
 
   @available(iOS 18.0, *)
   func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
+    // The menu tab opens the drawer rather than being a page of its own.
+    if tab.identifier == "menu" {
+      UISelectionFeedbackGenerator().selectionChanged()
+      trigger("menu", data: [:])
+      return false
+    }
     if tab is UISearchTab {
       if let at = heldAt, Date().timeIntervalSince(at) < 3 {
         heldAt = nil
@@ -1041,7 +1047,9 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     }
     DispatchQueue.main.async {
       self.covered = args.buttons ?? args.hidden
-      for button in self.buttons.values { button.isHidden = self.covered }
+      // The quick chat's own buttons (`chat-…`) stand on the sheet that
+      // covers the page, so a cover never takes them down.
+      for (id, button) in self.buttons where !id.hasPrefix("chat-") { button.isHidden = self.covered }
       for group in self.groups.values { group.isHidden = self.covered }
       self.applyBar(animated: true)
       guard let container = self.container else {
@@ -1148,7 +1156,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         CGPoint(x: args.x + args.size / 2, y: args.y + args.size / 2), to: host)
       button.frame = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
       button.layer.cornerRadius = side / 2
-      button.isHidden = self.covered || args.visible == false
+      button.isHidden = (self.covered && !args.id.hasPrefix("chat-")) || args.visible == false
       if let items = args.menu, !items.isEmpty {
         let id = args.id
         button.menu = UIMenu(children: items.map { item in
