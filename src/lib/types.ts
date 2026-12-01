@@ -1059,6 +1059,12 @@ export interface Capture {
   note: string | null;
   /** What is missing, in words: "amount", "account", "category". */
   unresolved: string[];
+  /** Parts of the bill Claude read as filed apart. Empty for most. */
+  splits: TransactionSplitInput[];
+  /** Other people's parts of the bill Claude read. Empty for most. */
+  shares: TransactionShareInput[];
+  /** Why Claude couldn't read it, when it couldn't. */
+  problem: string | null;
 }
 
 /** What one read of the drop file did. */

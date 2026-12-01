@@ -900,8 +900,38 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       host.layoutIfNeeded()
       let bar = controller.tabBar
       let covered = host.bounds.height - bar.convert(bar.bounds, to: host).minY
-      invoke.resolve(["height": Double(covered)])
+      var answer: [String: Any] = ["height": Double(covered)]
+      // Where the bar's glass actually runs, side to side, so a toast can
+      // be exactly as wide. The bar itself spans the screen; its glass
+      // (the tabs' platter and the add circle) is inset within it.
+      if let span = self.glassSpan(bar, in: host) {
+        answer["left"] = Double(span.minX)
+        answer["width"] = Double(span.width)
+      }
+      invoke.resolve(answer)
     }
+  }
+
+  /// The union of the visible glass and buttons inside the tab bar, in the
+  /// host's points: everything narrower than the bar itself, three levels
+  /// down. Nil when nothing like that is found, and the page keeps its own
+  /// inset.
+  private func glassSpan(_ bar: UIView, in host: UIView) -> CGRect? {
+    var span: CGRect?
+    func walk(_ view: UIView, depth: Int) {
+      for child in view.subviews where !child.isHidden && child.alpha > 0.01 {
+        let frame = child.convert(child.bounds, to: host)
+        let glassy = child is UIVisualEffectView || child is UIControl
+          || String(describing: type(of: child)).contains("Platter")
+        if glassy, frame.width > 20, frame.width < bar.bounds.width - 1 {
+          span = span.map { $0.union(frame) } ?? frame
+        }
+        if depth < 3 { walk(child, depth: depth + 1) }
+      }
+    }
+    walk(bar, depth: 0)
+    guard let found = span, found.width > host.bounds.width * 0.5 else { return nil }
+    return found
   }
 
   @objc public func setSelected(_ invoke: Invoke) {

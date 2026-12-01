@@ -578,6 +578,13 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
     .map_err(oops)?;
     carry_limits_into_terms(conn)?;
     add_column_if_missing(conn, "captures", "raw", "raw TEXT NOT NULL DEFAULT ''")?;
+    // What Claude read beyond one category: parts of the bill filed apart,
+    // and other people's shares of it, as JSON in the shape a posting takes
+    // them. Empty for every capture that has none.
+    add_column_if_missing(conn, "captures", "splits", "splits TEXT NOT NULL DEFAULT ''")?;
+    add_column_if_missing(conn, "captures", "shares", "shares TEXT NOT NULL DEFAULT ''")?;
+    // Why Claude couldn't read it, when it couldn't, so the Inbox can say.
+    add_column_if_missing(conn, "captures", "problem", "problem TEXT NOT NULL DEFAULT ''")?;
     // Every label a book already has is one it shows: silence is asked for,
     // never inherited, so the default is exactly right for all of them.
     add_column_if_missing(conn, "labels", "silent", "silent INTEGER NOT NULL DEFAULT 0")?;

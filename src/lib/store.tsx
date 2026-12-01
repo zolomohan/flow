@@ -110,6 +110,8 @@ export interface Toast {
   tone: 'ok' | 'error';
   /** Optional single-shot undo, wired up by whoever raised the toast. */
   undo?: () => void;
+  /** A button of its own, such as Review on a capture that waits. */
+  action?: { label: string; run: () => void };
 }
 
 interface Store {
@@ -147,8 +149,12 @@ interface Store {
   settings: Record<string, string>;
   saveSetting: (key: string, value: string) => Promise<void>;
   toasts: Toast[];
-  toast: (message: string, tone?: Toast['tone'], undo?: () => void) => void;
+  toast: (message: string, tone?: Toast['tone'], undo?: () => void, action?: Toast['action']) => void;
   dismissToast: (id: number) => void;
+  /** A capture to open in the Inbox, asked for from elsewhere (a toast's
+   *  Review); the Inbox opens it and clears this. */
+  reviewCapture: string | null;
+  setReviewCapture: (id: string | null) => void;
   saveAccount: (input: AccountInput) => Promise<Account>;
   deleteAccount: (id: string) => Promise<void>;
   setAccountArchived: (id: string, archived: boolean) => Promise<void>;
@@ -340,17 +346,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, [theme]);
 
+  const [reviewCapture, setReviewCapture] = useState<string | null>(null);
+
   const dismissToast = useCallback((id: number) => {
     setToasts((list) => list.filter((t) => t.id !== id));
   }, []);
 
   const toast = useCallback(
-    (message: string, tone: Toast['tone'] = 'ok', undo?: () => void) => {
+    (message: string, tone: Toast['tone'] = 'ok', undo?: () => void, action?: Toast['action']) => {
       const id = ++toastSeq.current;
-      setToasts((list) => [...list.slice(-2), { id, message, tone, undo }]);
-      window.setTimeout(() => dismissToast(id), undo ? 6500 : 3200);
+      setToasts((list) => [...list.slice(-2), { id, message, tone, undo, action }]);
+      window.setTimeout(() => dismissToast(id), undo || action ? 6500 : 3200);
     },
     [dismissToast],
+  );
+
+  /** Says what became of a capture. One that waits gets a Review button
+   *  that opens it in the Inbox. */
+  const sayIngested = useCallback(
+    (done: CaptureIngested) => {
+      if (done.status === 'pending') {
+        toast(done.summary, 'ok', undefined, { label: 'Review', run: () => setReviewCapture(done.id) });
+      } else {
+        toast(done.summary);
+      }
+    },
+    [toast],
   );
 
   const refresh = useCallback(
@@ -588,6 +609,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toasts,
       toast,
       dismissToast,
+      reviewCapture,
+      setReviewCapture,
       revision,
       saveAccount: (input) =>
         mutate(
@@ -676,12 +699,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dismissCapture: (id) => mutate(() => api.dismissCapture(id), 'Capture dismissed'),
       logCapture: async (text, image) => {
         const done = await mutate(() => api.captureIngest(text, image));
-        toast(done.summary);
+        sayIngested(done);
         return done;
       },
       logSharedFile: async (path, note) => {
         const done = await mutate(() => api.sharedLogFile(path, note));
-        toast(done.summary);
+        sayIngested(done);
         return done;
       },
       saveLabel: (input) =>
@@ -769,6 +792,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toasts,
       toast,
       dismissToast,
+      reviewCapture,
+      setReviewCapture,
+      sayIngested,
       revision,
       mutate,
       refreshPrices,

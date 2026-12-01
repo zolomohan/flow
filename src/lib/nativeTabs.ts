@@ -52,9 +52,16 @@ let active = false;
 /** Puts the bar up. Resolves to the height it covers, or null if there is none. */
 export function showNativeTabs(): Promise<number | null> {
   if (!onIOS) return Promise.resolve(null);
-  shown ??= invoke<{ height: number }>(`plugin:${PLUGIN}|show`, { tabs: TABS })
+  shown ??= invoke<{ height: number; left?: number; width?: number }>(`plugin:${PLUGIN}|show`, { tabs: TABS })
     .then((r) => {
       active = true;
+      // How wide the bar's glass runs, for what floats just above it (the
+      // toasts) to match. Left to the stylesheet when the bar didn't say.
+      if (r.left != null && r.width != null) {
+        const root = document.documentElement.style;
+        root.setProperty('--tabs-left', `${r.left}px`);
+        root.setProperty('--tabs-w', `${r.width}px`);
+      }
       // Anything that held it down before it was up still does.
       if (sheets + barOnly > 0) sendHidden();
       return r.height;

@@ -19,7 +19,18 @@ export function Toasts() {
             transition={spring}
           >
             <Icon name={toast.tone === 'ok' ? 'check' : 'alert-circle'} size={15} />
-            <span>{toast.message}</span>
+            <span className="toast-text">{toast.message}</span>
+            {toast.action && (
+              <button
+                className="toast-action"
+                onClick={() => {
+                  toast.action?.run();
+                  dismissToast(toast.id);
+                }}
+              >
+                {toast.action.label}
+              </button>
+            )}
             {toast.undo && (
               <button
                 onClick={() => {

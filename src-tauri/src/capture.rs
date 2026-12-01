@@ -1477,6 +1477,53 @@ fn read_into(conn: &Connection, raw: &str, file: &str, result: &mut CaptureSync)
     Ok(())
 }
 
+/// The parts and shares Claude read, in the shape a posting takes them:
+/// rupees to paise, categories to this book's ids (null when the name
+/// doesn't match one), and only shares with a name and a figure.
+fn parts_of(
+    conn: &Connection,
+    read: &crate::capture_ai::Reading,
+    kind: &str,
+) -> Result<(Vec<TransactionSplitInput>, Vec<TransactionShareInput>)> {
+    let paise = |rupees: f64| (rupees * 100.0).round() as Paise;
+    let filing = if kind == "income" { "income" } else { "expense" };
+    let mut splits = Vec::new();
+    if kind != "transfer" {
+        for part in read.splits.iter().filter(|p| p.amount > 0.0) {
+            let category_id = match part.category.as_deref() {
+                Some(name) => category_named(conn, name, filing)?,
+                None => None,
+            };
+            splits.push(TransactionSplitInput {
+                id: None,
+                amount: paise(part.amount),
+                category_id,
+                note: part.note.clone().filter(|n| !n.trim().is_empty()),
+            });
+        }
+    }
+    // One part is no split at all.
+    if splits.len() < 2 {
+        splits.clear();
+    }
+    let shares = read
+        .shares
+        .iter()
+        .filter(|s| s.amount > 0.0 && !s.counterparty.trim().is_empty())
+        .filter(|s| s.direction == "lent" || s.direction == "borrowed")
+        .map(|s| TransactionShareInput {
+            id: None,
+            direction: s.direction.clone(),
+            counterparty: s.counterparty.trim().to_string(),
+            amount: paise(s.amount),
+            due_on: None,
+            note: None,
+            from_split: None,
+        })
+        .collect();
+    Ok((splits, shares))
+}
+
 fn input_from(r: &Resolved) -> TransactionInput {
     TransactionInput {
         id: None,
@@ -1547,7 +1594,7 @@ pub fn list(conn: &Connection, status: &str) -> Result<Vec<Capture>> {
                     COALESCE(t.merchant, c.merchant),
                     COALESCE(t.occurred_at, c.occurred_at),
                     COALESCE(t.note, c.note),
-                    c.unresolved
+                    c.unresolved, c.splits, c.shares, c.problem
              FROM captures c
              LEFT JOIN transactions t   ON t.id = c.transaction_id
              LEFT JOIN accounts ta      ON ta.id = t.account_id
@@ -1565,6 +1612,9 @@ pub fn list(conn: &Connection, status: &str) -> Result<Vec<Capture>> {
     let rows = stmt
         .query_map(params![status], |r| {
             let unresolved: String = r.get(21)?;
+            let splits: String = r.get(22)?;
+            let shares: String = r.get(23)?;
+            let problem: String = r.get(24)?;
             Ok(Capture {
                 id: r.get(0)?,
                 said: r.get(1)?,
@@ -1593,6 +1643,9 @@ pub fn list(conn: &Connection, status: &str) -> Result<Vec<Capture>> {
                     .filter(|s| !s.is_empty())
                     .map(str::to_string)
                     .collect(),
+                splits: serde_json::from_str(&splits).unwrap_or_default(),
+                shares: serde_json::from_str(&shares).unwrap_or_default(),
+                problem: Some(problem).filter(|p| !p.is_empty()),
             })
         })
         .map_err(oops)?
@@ -2550,6 +2603,42 @@ mod tests {
     }
 
     #[test]
+    fn a_split_bill_waits_in_the_inbox_with_its_parts_and_people() {
+        let conn = book();
+        let id = save_unread(&conn, "split with Priya", "share").unwrap();
+        let mut read = claude_read(450.0, true);
+        read.shares = vec![crate::capture_ai::ReadShare {
+            counterparty: "Priya".into(),
+            direction: "lent".into(),
+            amount: 225.0,
+        }];
+        read.splits = vec![
+            crate::capture_ai::ReadSplit { amount: 300.0, category: Some("Food & Drink > Coffee".into()), note: None },
+            crate::capture_ai::ReadSplit { amount: 150.0, category: Some("Nowhere".into()), note: Some("cake".into()) },
+        ];
+        let done = file_reading(&conn, &id, Ok(read)).unwrap();
+        assert_eq!(done.status, "pending", "a split is never posted unseen");
+        assert!(done.summary.starts_with("Split with Priya"));
+        let c = pending(&conn).unwrap().into_iter().find(|c| c.id == id).unwrap();
+        assert_eq!(c.shares.len(), 1);
+        assert_eq!((c.shares[0].amount, c.shares[0].direction.as_str()), (225_00, "lent"));
+        assert_eq!(c.splits.len(), 2);
+        assert!(c.splits[0].category_id.is_some());
+        assert_eq!(c.splits[1].category_id, None, "an unknown category is left to be picked");
+    }
+
+    #[test]
+    fn a_shared_picture_claude_cant_place_waits_instead_of_vanishing() {
+        let conn = book();
+        let id = save_unread(&conn, "A picture", "share").unwrap();
+        let read = crate::capture_ai::Reading { said: "Swiggy order page".into(), ..Default::default() };
+        let done = file_reading(&conn, &id, Ok(read)).unwrap();
+        assert_eq!(done.status, "pending");
+        let c = pending(&conn).unwrap().into_iter().find(|c| c.id == id).unwrap();
+        assert_eq!(c.said, "Swiggy order page");
+    }
+
+    #[test]
     fn an_otp_and_a_payment_already_logged_are_set_aside() {
         let conn = book();
         let id = save_unread(&conn, "Your OTP is 123456", "sms").unwrap();
@@ -2645,6 +2734,23 @@ pub fn file_reading(
     let (spoken, sure, failed) = match &reading {
         Ok(r) => {
             if !r.is_transaction {
+                // What Claude saw is kept either way, so the capture says
+                // something better than "A picture".
+                if !r.said.trim().is_empty() {
+                    conn.execute("UPDATE captures SET said = ?2 WHERE id = ?1", params![id, r.said.trim()])
+                        .map_err(oops)?;
+                }
+                // A picture or a file somebody chose to share is almost always
+                // meant to be logged: if Claude thinks otherwise, it waits in
+                // the Inbox to be filled in rather than vanishing.
+                if source == "share" || source == "image" {
+                    return done(
+                        "pending",
+                        None,
+                        "not sure it's a transaction",
+                        "Claude didn't see a payment in it, so it's waiting in the Inbox.".into(),
+                    );
+                }
                 return done("dismissed", None, "not a transaction", "Not a transaction, so nothing was logged.".into());
             }
             if let Some(dup) = r.duplicate_of.as_deref().filter(|d| db::get_transaction(conn, d).is_ok()) {
@@ -2683,13 +2789,32 @@ pub fn file_reading(
     };
 
     let r = resolve(conn, &spoken)?;
+    let (splits, shares) = match &reading {
+        Ok(read) => parts_of(conn, read, &r.kind)?,
+        Err(_) => (Vec::new(), Vec::new()),
+    };
+    let as_json = |v: String| if v == "[]" { String::new() } else { v };
     conn.execute(
         "UPDATE captures SET kind = ?2, amount = ?3, account_id = ?4, to_account_id = ?5,
-                category_id = ?6, merchant = ?7, occurred_at = ?8, note = ?9
+                category_id = ?6, merchant = ?7, occurred_at = ?8, note = ?9,
+                splits = ?10, shares = ?11, problem = ?12
          WHERE id = ?1",
-        params![id, r.kind, r.amount, r.account_id, r.to_account_id, r.category_id, r.merchant, r.occurred_at, r.note],
+        params![
+            id, r.kind, r.amount, r.account_id, r.to_account_id, r.category_id, r.merchant, r.occurred_at, r.note,
+            as_json(serde_json::to_string(&splits).map_err(oops)?),
+            as_json(serde_json::to_string(&shares).map_err(oops)?),
+            failed.clone().unwrap_or_default(),
+        ],
     )
     .map_err(oops)?;
+    // A bill divided between categories or people is never posted unseen:
+    // who owes what is a debt in someone's name, and worth a look first.
+    if !splits.is_empty() || !shares.is_empty() {
+        let with: Vec<&str> = shares.iter().map(|s| s.counterparty.as_str()).collect();
+        let what = if with.is_empty() { "Split".to_string() } else { format!("Split with {}", with.join(", ")) };
+        let unresolved = if r.unresolved.is_empty() { "confirm".to_string() } else { r.unresolved.join(",") };
+        return done("pending", None, &unresolved, format!("{what}: waiting in the Inbox for you to check."));
+    }
 
     let figure = format!("₹{:.2}", r.amount as f64 / 100.0);
     let figure = figure.strip_suffix(".00").unwrap_or(&figure).to_string();

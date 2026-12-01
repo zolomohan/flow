@@ -318,6 +318,11 @@ function Shell() {
   } = useHistory('overview');
   // Receipts, screenshots and statements shared to Flow from other apps.
   useSharedInbox(ready, () => setRoute('ask'));
+  // A toast's Review button: the Inbox opens the capture itself.
+  const { reviewCapture } = useStore();
+  useEffect(() => {
+    if (reviewCapture) setRoute('siri');
+  }, [reviewCapture, setRoute]);
   /* The tab under the pages pushed over it on the phone: the last one shown.
      Back from a page lands on it whenever the trail goes back to it. */
   const lastTabRef = useRef<Route>('overview');

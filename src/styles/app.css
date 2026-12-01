@@ -4917,6 +4917,14 @@ kbd {
   box-shadow: var(--shadow-lg);
   pointer-events: auto;
 }
+.toast-text { flex: 1; min-width: 0; }
+.toast .toast-action {
+  flex: none;
+  padding: 5px 12px;
+  background: var(--blue);
+  color: #fff;
+}
+.toast .toast-action:hover { background: color-mix(in srgb, var(--blue) 86%, #000); }
 .toast-error { background: var(--red); color: #fff; }
 .toast button {
   margin-left: 3px;
@@ -8154,71 +8162,39 @@ kbd {
   text-align: center;
 }
 
-.capture-list { display: flex; flex-direction: column; gap: 12px; }
+.capture-card { overflow: hidden; }
+.capture-list { gap: 0; }
 
-/* Each capture is a card of its own rather than a row in a list: it carries a
-   form, and a form crammed into a row reads as a row you cannot use. */
-.capture {
-  padding: 16px 18px;
-  background: var(--surface);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-xs);
-}
-
-.capture-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-/* The words, given the weight of a quotation: they are the evidence every
-   field below is checked against. */
-.capture-said {
+/* One capture: the row the ledger would show, with what it is waiting on
+   under it. The row opens the transaction sheet; the foot only says. */
+.capture-item + .capture-item { border-top: 1px solid var(--line-soft); }
+.capture-foot {
   display: flex;
   align-items: center;
-  gap: 7px;
-  min-width: 0;
-  font-size: 14.5px;
-  font-weight: 600;
-  letter-spacing: var(--tight);
-  color: var(--ink);
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px 11px 64px;
+  margin-top: -4px;
 }
-.capture-said svg { flex: none; color: var(--ink-3); }
-
-.capture-when { font-size: 11.5px; font-weight: 500; color: var(--ink-3); flex: none; }
-
-.capture-missing {
-  margin-top: 6px;
-  font-size: 12.5px;
+.capture-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
   font-weight: 500;
   color: var(--amber);
 }
-
-/* Five controls across where there is room, wrapping to two lines where there
-   is not. The kind sits first and narrow — it is a choice, not a field. */
-.capture-form {
-  display: grid;
-  grid-template-columns: auto 100px minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr);
-  align-items: end;
-  gap: 10px;
-  margin-top: 14px;
+.capture-source svg { flex: none; color: var(--ink-3); }
+.capture-dismiss {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: var(--r-full);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
 }
-
-.capture-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-
-@media (max-width: 1100px) {
-  .capture-form { grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr); }
-  .capture-form > .segmented { grid-column: 1 / -1; }
-}
+.capture-dismiss:hover { background: var(--surface-inset); color: var(--ink); }
 
 /* The tab strip sits under the heading, so the two halves read as one screen
    rather than two places. */
@@ -9931,3 +9907,7 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
 .pace-trend b { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
 .pace-trend b.is-bad { color: var(--red); }
 .pace-trend b.is-good { color: var(--green); }
+
+/* Files waiting to go with the next question in the ledger's quick chat and
+   the phone's + chat: the same chips as Ask's, over the composer. */
+.chat-attached { padding: 8px 12px 0; }

@@ -1,20 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon, SiriMark } from '../components/Icon';
-import { Button, Card, Empty, Field, GlassMenu, Segmented, Select, Sheet, Switch, TextInput } from '../components/ui';
-import type { SelectOption } from '../components/ui';
+import { Button, Card, Empty, GlassMenu, Sheet, Switch } from '../components/ui';
+import { TransactionRow } from '../components/TransactionRow';
+import { TransactionSheet } from '../components/TransactionSheet';
+import { pendingTransaction } from '../lib/pending';
 import { CAPTURE_AUTO, useStore } from '../lib/store';
 import { itemVariants, listVariants, spring } from '../lib/motion';
-import { dayKey, dayLabel, money, paiseToRupeeString, rupeesToPaise, timeLabel } from '../lib/format';
-import type { Capture, TransactionInput, TxKind } from '../lib/types';
+import { dayKey, dayLabel, money, timeLabel } from '../lib/format';
+import type { Capture, TransactionInput } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
 import { PHONE, useMediaQuery } from '../lib/media';
 
-const KINDS: { value: TxKind; label: string; icon: string; accent: string }[] = [
-  { value: 'expense', label: 'Spent', icon: 'arrow-up-right', accent: '#F2724F' },
-  { value: 'income', label: 'Received', icon: 'arrow-down-left', accent: '#42C251' },
-  { value: 'transfer', label: 'Moved', icon: 'arrow-left-right', accent: '#118AE4' },
-];
 
 /** What a missing field is called where a person can read it. */
 const MISSING: Record<string, string> = {
@@ -23,7 +20,8 @@ const MISSING: Record<string, string> = {
   destination: 'no destination',
   category: 'no category',
   reading: 'Claude is reading it',
-  confirm: 'ready to confirm',
+  confirm: 'your check',
+  "not sure it's a transaction": 'your check: Claude didn\'t see a payment',
 };
 
 /**
@@ -40,7 +38,20 @@ const MISSING: Record<string, string> = {
  * what was heard — correct the transaction and the record of it follows.
  */
 export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) => void }) {
-  const { captures, captureHistory, lastCaptureSync, syncCaptures, settings, saveSetting } = useStore();
+  const {
+    captures, captureHistory, lastCaptureSync, syncCaptures, settings, saveSetting,
+    accounts, categories, postCapture, reviewCapture, setReviewCapture,
+  } = useStore();
+  // The capture open in the transaction sheet, by id: the list refreshes
+  // under the sheet on every sync, and a copy would go stale in place.
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const reviewed = captures.find((c) => c.id === reviewing) ?? null;
+  // Asked for from elsewhere: a toast's Review button.
+  useEffect(() => {
+    if (!reviewCapture) return;
+    setReviewing(reviewCapture);
+    setReviewCapture(null);
+  }, [reviewCapture, setReviewCapture]);
   const auto = settings[CAPTURE_AUTO] !== '0';
   const [checking, setChecking] = useState(false);
   const phone = useMediaQuery(PHONE);
@@ -122,26 +133,44 @@ export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) =
           }
         />
       ) : (
-        // By the day they were said, each under a band of its own.
+        // By the day they came in, each a card of rows like the ledger's.
+        // A row opens the transaction sheet on what Claude read, and saving
+        // there is what puts it in the book.
         byDay(captures).map((day) => (
           <section key={day.key} className="account-group">
             <h2 className="group-title">
               {dayLabel(day.key)}
               <span>{day.items.length} waiting</span>
             </h2>
-            <motion.div
-              className="capture-list"
-              variants={listVariants}
-              initial="initial"
-              animate="animate"
-            >
-              {day.items.map((capture) => (
-                <CaptureRow key={capture.id} capture={capture} />
-              ))}
-            </motion.div>
+            <Card padded={false} className="capture-card">
+              <div className="tx-list capture-list">
+                {day.items.map((capture) => (
+                  <CaptureRow key={capture.id} capture={capture} onOpen={() => setReviewing(capture.id)} />
+                ))}
+              </div>
+            </Card>
           </section>
         ))
       )}
+
+      <TransactionSheet
+        open={!!reviewed}
+        onClose={() => setReviewing(null)}
+        editing={reviewed ? pendingTransaction(captureInput(reviewed), accounts, categories) : null}
+        onSubmit={(input) => {
+          if (!reviewed) return;
+          const id = reviewed.id;
+          setReviewing(null);
+          void postCapture(id, {
+            ...input,
+            id: null,
+            splits: input.splits?.map((x) => ({ ...x, id: null })),
+            shares: input.shares?.map((x) => ({ ...x, id: null })),
+          }).catch(() => {
+            /* the store has already said what went wrong */
+          });
+        }}
+      />
 
       {/* Everything that did land, folded away at the foot of the screen. A
           tab made the two halves equals, which they are not: what is waiting
@@ -368,170 +397,67 @@ function pretty(raw: string) {
   }
 }
 
-/**
- * One sentence, and the form that finishes it. The words sit above the fields
- * rather than behind them: what was actually said is the only thing that can
- * settle an argument with a bad reading, and it is what you check the fields
- * against before letting them into the book.
- */
-function CaptureRow({ capture }: { capture: Capture }) {
-  const { accounts, categories, postCapture, dismissCapture } = useStore();
-  const [kind, setKind] = useState<TxKind>(capture.kind ?? 'expense');
-  const [amount, setAmount] = useState(
-    capture.amount > 0 ? paiseToRupeeString(capture.amount) : '',
-  );
-  const [accountId, setAccountId] = useState(capture.accountId);
-  const [toAccountId, setToAccountId] = useState(capture.toAccountId);
-  const [categoryId, setCategoryId] = useState(capture.categoryId);
-  const [merchant, setMerchant] = useState(capture.merchant);
-  const [busy, setBusy] = useState(false);
-
-  const live = useMemo(() => accounts.filter((a) => !a.archived), [accounts]);
-  const accountOptions: SelectOption[] = live.map((a) => ({
-    value: a.id,
-    label: a.name,
-    hint: a.institution ?? undefined,
-    icon: a.icon,
-    color: a.color,
-  }));
-
-  // Groups stay headings; only what sits under one can be filed against.
-  const categoryOptions: SelectOption[] = useMemo(() => {
-    const palette = categories.filter((c) => c.kind === (kind === 'income' ? 'income' : 'expense'));
-    return palette
-      .filter((c) => !c.parentId)
-      .flatMap((top) => {
-        const children = palette.filter((c) => c.parentId === top.id);
-        return [
-          {
-            value: top.id,
-            label: top.name,
-            icon: top.icon,
-            color: top.color,
-            heading: children.length > 0,
-          } as SelectOption,
-          ...children.map<SelectOption>((child) => ({
-            value: child.id,
-            label: child.name,
-            icon: child.icon,
-            color: child.color,
-            child: true,
-            under: top.name,
-          })),
-        ];
-      });
-  }, [categories, kind]);
-
-  const paise = rupeesToPaise(amount);
-  const ready = paise > 0 && !!accountId && (kind !== 'transfer' || !!toAccountId);
-
-  const add = async () => {
-    if (!ready || busy) return;
-    setBusy(true);
-    try {
-      const input: TransactionInput = {
-        id: null,
-        kind,
-        amount: paise,
-        accountId: accountId!,
-        toAccountId: kind === 'transfer' ? toAccountId : null,
-        categoryId: kind === 'transfer' ? null : categoryId,
-        merchant: merchant.trim(),
-        note: capture.note,
-        // The day it was spoken about, not the day you got round to it.
-        occurredAt: capture.occurredAt ?? new Date().toISOString().slice(0, 16),
-        splits: null,
-        shares: null,
-        labelIds: null,
-        refundOf: null,
-      };
-      await postCapture(capture.id, input);
-    } catch {
-      /* the store has already said what went wrong */
-    } finally {
-      setBusy(false);
-    }
+/** What a capture would be as a posting: Claude's reading, with nothing
+ *  invented for what it couldn't read. */
+function captureInput(c: Capture): TransactionInput {
+  return {
+    id: null,
+    kind: c.kind ?? 'expense',
+    amount: c.amount,
+    accountId: c.accountId ?? '',
+    toAccountId: c.kind === 'transfer' ? c.toAccountId : null,
+    categoryId: c.kind === 'transfer' ? null : c.categoryId,
+    merchant: c.merchant,
+    note: c.note,
+    // The day it was about, not the day you got round to it.
+    occurredAt: c.occurredAt ?? c.capturedAt.slice(0, 16),
+    splits: c.splits.length ? c.splits : null,
+    shares: c.shares.length ? c.shares : null,
+    labelIds: null,
+    refundOf: null,
   };
+}
+
+/**
+ * One capture, as the ledger would show it, with what it is waiting on
+ * under it. Tapping it opens the transaction sheet on Claude's reading.
+ */
+function CaptureRow({ capture, onOpen }: { capture: Capture; onOpen: () => void }) {
+  const { accounts, categories, dismissCapture } = useStore();
+  const tx = useMemo(
+    () => {
+      const t = pendingTransaction(captureInput(capture), accounts, categories);
+      // Nothing read: the row says what came in rather than a blank.
+      return { ...t, merchant: t.merchant || capture.said };
+    },
+    [capture, accounts, categories],
+  );
+  const waiting = capture.problem
+    ? `Claude couldn't read it: ${capture.problem}`
+    : capture.unresolved.length > 0
+      ? `Waiting on ${capture.unresolved.map((w) => MISSING[w] ?? w).join(', ')}`
+      : null;
 
   return (
-    <motion.article className="capture" variants={itemVariants}>
-      <header className="capture-head">
-        <span className="capture-said">
-          {capture.source === 'siri' ? <SiriMark size={14} /> : <Icon name="pencil" size={14} />}
-          “{capture.said}”
+    <div className="capture-item">
+      <TransactionRow tx={tx} onClick={onOpen} showDate={timeLabel(capture.capturedAt)} />
+      <div className="capture-foot">
+        <span className="capture-source">
+          {capture.source === 'siri' ? <SiriMark size={12} /> : <Icon name={SOURCE_ICON[capture.source] ?? 'pencil'} size={12} />}
+          {waiting ?? 'Ready to add'}
         </span>
-        <span className="capture-when">
-          {dayLabel(capture.capturedAt)} · {timeLabel(capture.capturedAt)}
-        </span>
-      </header>
-
-      {capture.unresolved.length > 0 && (
-        <p className="capture-missing">
-          Waiting on {capture.unresolved.map((w) => MISSING[w] ?? w).join(', ')}.
-        </p>
-      )}
-
-      <div className="capture-form">
-        <Segmented options={KINDS} value={kind} onChange={setKind} size="sm" name={capture.id} />
-        <Field label="Amount">
-          <TextInput
-            value={amount}
-            inputMode="decimal"
-            placeholder="0"
-            autoFocus={capture.amount === 0}
-            onChange={(e) => setAmount(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && add()}
-          />
-        </Field>
-        <Field label={kind === 'transfer' ? 'Out of' : 'Account'}>
-          <Select
-            options={accountOptions}
-            value={accountId}
-            onChange={setAccountId}
-            placeholder="Which account?"
-            searchable
-          />
-        </Field>
-        {kind === 'transfer' ? (
-          <Field label="Into">
-            <Select
-              options={accountOptions.filter((o) => o.value !== accountId)}
-              value={toAccountId}
-              onChange={setToAccountId}
-              placeholder="Which account?"
-              searchable
-            />
-          </Field>
-        ) : (
-          <Field label="Category">
-            <Select
-              options={categoryOptions}
-              value={categoryId}
-              onChange={setCategoryId}
-              placeholder="Unfiled"
-              allowClear
-              searchable
-            />
-          </Field>
-        )}
-        <Field label={kind === 'transfer' ? 'Note' : 'Merchant'}>
-          <TextInput
-            value={merchant}
-            placeholder="Who it was with"
-            onChange={(e) => setMerchant(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && add()}
-          />
-        </Field>
-      </div>
-
-      <footer className="capture-actions">
-        <Button size="sm" tone="ghost" icon="x" onClick={() => dismissCapture(capture.id)}>
+        <button type="button" className="capture-dismiss" onClick={() => dismissCapture(capture.id)}>
           Dismiss
-        </Button>
-        <Button size="sm" tone="primary" icon="check" onClick={add} disabled={!ready || busy}>
-          Add to ledger
-        </Button>
-      </footer>
-    </motion.article>
+        </button>
+      </div>
+    </div>
   );
 }
+
+/** What each way in is drawn with. */
+const SOURCE_ICON: Record<string, string> = {
+  share: 'paperclip',
+  image: 'receipt',
+  sms: 'messages-square',
+  typed: 'pencil',
+};

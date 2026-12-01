@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { motion } from 'motion/react';
 import { Icon } from './Icon';
 import { Answer, PendingCard } from './ChatParts';
+import { AttachButton, AttachedFiles } from './ChatAttach';
 import { createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
 import { spring } from '../lib/motion';
 import type { Transaction } from '../lib/types';
@@ -74,7 +75,7 @@ export function QuickChat({
   }, [finished]);
 
   const submit = () => {
-    if ((!draft.trim() && !state.selection) || busy || waiting) return;
+    if ((!draft.trim() && !state.selection && state.files.length === 0) || busy || waiting) return;
     const q = draft;
     setDraft('');
     void chat.ask(q);
@@ -169,6 +170,7 @@ export function QuickChat({
         </div>
       )}
 
+      <AttachedFiles chat={chat} files={state.files} />
       <div className="quick-chat-compose">
         <button
           className={`ask-auto ${auto ? 'is-on' : ''}`}
@@ -179,6 +181,7 @@ export function QuickChat({
           <Icon name="zap" size={13} strokeWidth={2.4} />
           {auto && <span>Auto</span>}
         </button>
+        <AttachButton chat={chat} disabled={busy || waiting} onPicked={() => input.current?.focus({ preventScroll: true })} />
         <textarea
           ref={input}
           rows={1}
@@ -202,7 +205,7 @@ export function QuickChat({
           <button
             className="ask-send"
             onClick={submit}
-            disabled={(!draft.trim() && !state.selection) || waiting}
+            disabled={(!draft.trim() && !state.selection && state.files.length === 0) || waiting}
             aria-label="Send"
             title="Send  ↵"
           >

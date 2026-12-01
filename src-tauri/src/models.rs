@@ -377,6 +377,12 @@ pub struct Capture {
     /// What is missing, in words: "amount", "account", "category". The Inbox
     /// says what a row is waiting on rather than making you work it out.
     pub unresolved: Vec<String>,
+    /// Parts of the bill Claude read as filed apart. Empty for most.
+    pub splits: Vec<TransactionSplitInput>,
+    /// Other people's parts of the bill Claude read. Empty for most.
+    pub shares: Vec<TransactionShareInput>,
+    /// Why Claude couldn't read it, when it couldn't.
+    pub problem: Option<String>,
 }
 
 /// What one read of the drop file did.

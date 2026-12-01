@@ -28,6 +28,9 @@ pub const MODEL: &str = "claude-sonnet-5-5";
 
 /// How long a capture waits for Claude before it is filed without it.
 const TIMEOUT: Duration = Duration::from_secs(25);
+/// A picture takes longer to read than a line, and a capture filed without
+/// Claude's reading of a picture is one with nothing in it.
+const IMAGE_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// How many recent postings Claude sees, to spot a capture already in the book.
 const RECENT: usize = 30;
@@ -121,6 +124,29 @@ pub struct Reading {
     /// The id of a recent posting this is the same payment as.
     pub duplicate_of: Option<String>,
     pub sure: bool,
+    /// Parts filed under different categories, when the capture says so.
+    #[serde(default)]
+    pub splits: Vec<ReadSplit>,
+    /// Other people's parts of the bill, when the capture says so.
+    #[serde(default)]
+    pub shares: Vec<ReadShare>,
+}
+
+/// One part of a bill filed on its own, in rupees.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct ReadSplit {
+    pub amount: f64,
+    pub category: Option<String>,
+    pub note: Option<String>,
+}
+
+/// Somebody else's part of a bill, in rupees. `lent`: they owe you, because
+/// you paid. `borrowed`: you owe them, because they paid.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct ReadShare {
+    pub counterparty: String,
+    pub direction: String,
+    pub amount: f64,
 }
 
 /// A string from `options`, or null; a free string when there are no options.
@@ -139,7 +165,8 @@ fn schema(ctx: &Context) -> Value {
         "type": "object",
         "additionalProperties": false,
         "required": ["is_transaction", "said", "kind", "amount", "account", "to_account",
-                     "category", "merchant", "when", "note", "duplicate_of", "sure"],
+                     "category", "merchant", "when", "note", "duplicate_of", "sure",
+                     "splits", "shares"],
         "properties": {
             "is_transaction": { "type": "boolean" },
             "said": { "type": "string" },
@@ -153,6 +180,32 @@ fn schema(ctx: &Context) -> Value {
             "note": { "type": ["string", "null"] },
             "duplicate_of": { "type": ["string", "null"] },
             "sure": { "type": "boolean" },
+            "splits": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["amount", "category", "note"],
+                    "properties": {
+                        "amount": { "type": "number" },
+                        "category": one_of(&categories),
+                        "note": { "type": ["string", "null"] },
+                    }
+                }
+            },
+            "shares": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["counterparty", "direction", "amount"],
+                    "properties": {
+                        "counterparty": { "type": "string" },
+                        "direction": { "type": "string", "enum": ["lent", "borrowed"] },
+                        "amount": { "type": "number" },
+                    }
+                }
+            },
         }
     })
 }
@@ -173,7 +226,11 @@ into a transaction. A capture is a sentence someone typed or said, a bank or UPI
 screenshot of a payment, receipt or bank app.\n\n\
 Rules:\n\
 - is_transaction is false for anything that records no money moving: OTPs, balance alerts, \
-offers, reminders, failed or declined payments. Fill the rest with nulls and sure = false.\n\
+offers, reminders, failed or declined payments. Fill the rest with nulls, empty lists and \
+sure = false. An order or bill screen from a food, shopping, travel or ride app (Swiggy, \
+Zomato, Amazon, Uber and the like) that shows a total paid is a transaction, whatever its \
+delivery status says: the amount is the total actually paid, the merchant is the shop or \
+restaurant, and when is the day of the order.\n\
 - said: for text, the words as given, trimmed. For an image, one short line in plain words \
 saying what it shows, such as \"UPI payment of ₹450 to Swiggy\".\n\
 - amount is in rupees, a plain number. Never guess one.\n\
@@ -183,11 +240,23 @@ to_account is only for transfers.\n\
 - category must be one listed for that kind, or null. Never file a transfer.\n\
 - merchant: a clean counterparty name. Prefer the spelling in the known merchants list.\n\
 - when: the date the money moved as YYYY-MM-DD, or null for today.\n\
-- note: anything worth keeping that isn't the merchant, or null.\n\
+- note: only what is about the purchase itself, such as what was bought (\"Chicken 65 \
+Biryani\") or who it was for, in a few words. Never order or reference numbers, delivery \
+or order status, delivery partners, addresses, distances, ratings, fees waived, offers or \
+app labels. Null when there is nothing about the purchase to say.\n\
+- splits: only when the capture or what was added says to file parts of it under different \
+categories. The parts, in rupees, add up to the amount exactly, each with a category listed \
+for that kind. Otherwise an empty list.\n\
+- shares: only when the capture or what was added says somebody else is in on the bill \
+(\"split with Priya\", \"half is Arun's\", \"Ravi paid\"). One entry per other person with \
+their part in rupees: direction lent when you paid and they owe you, borrowed when they paid \
+and you owe them. \"Split with X\" with no figures means equal parts among everyone named and \
+you. Spell people as the People list does. Otherwise an empty list.\n\
 - duplicate_of: the id of a recent posting that is the same payment (same amount, same \
 counterparty or account, within a day or two), or null.\n\
 - sure is true only when the amount, account and category are all clear from the capture \
-and the book, with no guessing between options.\n\n\
+and the book, with no guessing between options.\n\
+- What the person added beside a picture is theirs: follow it over what the picture shows.\n\n\
 Accounts:\n{}\n\nExpense categories:\n{}\n\nIncome categories:\n{}\n\nKnown merchants:\n{}\n\n\
 People and how money with them is filed:\n{}",
         list(&ctx.accounts),
@@ -208,13 +277,20 @@ pub fn body(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Value {
             "source": { "type": "base64", "media_type": img.media_type, "data": img.data },
         }));
     }
+    let words = text.map(str::trim).filter(|t| !t.is_empty());
+    let capture = match (image.is_some(), words) {
+        (true, Some(w)) => format!("(the attached {})\n\nWhat they added:\n{w}", if image.map_or(false, |i| i.media_type == "application/pdf") { "document" } else { "image" }),
+        (true, None) => "(the attached image)".to_string(),
+        (false, Some(w)) => w.to_string(),
+        (false, None) => String::new(),
+    };
     content.push(json!({
         "type": "text",
         "text": format!(
             "Now: {}\n\nRecent postings (id · when · kind · amount · account · merchant):\n{}\n\nCapture:\n{}",
             ctx.today,
             list(&ctx.recent),
-            text.filter(|t| !t.trim().is_empty()).unwrap_or("(the attached image)"),
+            capture,
         ),
     }));
     json!({
@@ -251,7 +327,7 @@ pub async fn read(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> R
     let cred = tauri::async_runtime::spawn_blocking(ai::credential)
         .await
         .map_err(|e| e.to_string())??;
-    let client = ai::client(TIMEOUT)?;
+    let client = ai::client(if image.is_some() { IMAGE_TIMEOUT } else { TIMEOUT })?;
     let resp = ai::request(&client, reqwest::Method::POST, "/v1/messages", &cred, &[])
         .json(&body(ctx, text, image))
         .send()

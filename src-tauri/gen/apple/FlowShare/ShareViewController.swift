@@ -341,41 +341,24 @@ struct ShareView: View {
     }
 
     private var logButton: some View {
-        choice(
-            title: "Log it",
-            detail: "Claude reads it and adds it to the ledger, or leaves it in the Inbox if it isn't sure.",
-            symbol: "sparkles",
-            intent: "log"
-        )
+        choice(title: "Log it", symbol: "sparkles", intent: "log")
     }
 
     private var askButton: some View {
-        choice(
-            title: "Ask Claude about it",
-            detail: model.hasDocuments
-                ? "Opens a new chat with it attached. Good for a statement to import."
-                : "Opens a new chat with it attached.",
-            symbol: "bubble.left.and.text.bubble.right",
-            intent: "ask"
-        )
+        choice(title: "Ask Claude about it", symbol: "bubble.left.and.text.bubble.right", intent: "ask")
     }
 
-    private func choice(title: String, detail: String, symbol: String, intent: String) -> some View {
+    private func choice(title: String, symbol: String, intent: String) -> some View {
         Button {
             noteFocused = false
             model.send(intent: intent)
         } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(width: 28)
-                    .padding(.top, 2)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                    Text(detail).font(.footnote).foregroundStyle(.secondary)
-                }
+            Label {
+                Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary)
+            } icon: {
+                Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 2)
         }
     }
 
