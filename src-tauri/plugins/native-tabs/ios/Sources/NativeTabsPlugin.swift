@@ -64,6 +64,10 @@ struct ButtonArgs: Decodable {
   let selected: String?
   /// How the page draws its own switch, so the native one is drawn the same.
   let look: SegmentLookArg?
+  /// The filled accent glass of a sheet's confirm, rather than plain glass.
+  let prominent: Bool?
+  /// Shown, but not to be pressed (a confirm with nothing to save yet).
+  let disabled: Bool?
 }
 
 struct SegmentArg: Decodable {
@@ -751,7 +755,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   /// Every piece of glass the app has up drawn again in the glass chosen:
   /// the buttons, the capsules, the switches.
   private func reglass() {
-    for button in buttons.values { glassButton(button) }
+    for (id, button) in buttons { glassButton(button, prominent: prominentButtons.contains(id)) }
     for field in fields.values { field.setClear(clearGlass) }
     for view in groups.values {
       if let control = view as? SegmentSwitch {
@@ -766,10 +770,14 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     }
   }
 
+  /// The buttons drawn in the accent's prominent glass (a sheet's confirm).
+  private var prominentButtons: Set<String> = []
+
   /// A glass button's look in the glass chosen, keeping its symbol.
-  private func glassButton(_ button: UIButton) {
+  private func glassButton(_ button: UIButton, prominent: Bool = false) {
     guard #available(iOS 26.0, *) else { return }
-    var config: UIButton.Configuration = clearGlass ? .clearGlass() : .glass()
+    var config: UIButton.Configuration =
+      prominent ? .prominentGlass() : clearGlass ? .clearGlass() : .glass()
     config.image = button.configuration?.image
     config.cornerStyle = .capsule
     // No insets of its own: the frame decides the size, so it stays round.
@@ -1067,7 +1075,9 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       self.covered = args.buttons ?? args.hidden
       // The quick chat's own buttons (`chat-…`) stand on the sheet that
       // covers the page, so a cover never takes them down.
-      for (id, button) in self.buttons where !id.hasPrefix("chat-") { button.isHidden = self.covered }
+      for (id, button) in self.buttons where !id.hasPrefix("chat-") && !id.hasPrefix("sheet-") {
+        button.isHidden = self.covered
+      }
       for group in self.groups.values { group.isHidden = self.covered }
       self.applyBar(animated: true)
       guard let container = self.container else {
@@ -1174,7 +1184,16 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         CGPoint(x: args.x + args.size / 2, y: args.y + args.size / 2), to: host)
       button.frame = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
       button.layer.cornerRadius = side / 2
-      button.isHidden = (self.covered && !args.id.hasPrefix("chat-")) || args.visible == false
+      let prominent = args.prominent == true
+      if prominent != self.prominentButtons.contains(args.id) {
+        if prominent { self.prominentButtons.insert(args.id) } else { self.prominentButtons.remove(args.id) }
+        self.glassButton(button, prominent: prominent)
+      }
+      button.isEnabled = args.disabled != true
+      // A sheet's own head buttons (`sheet-…`) stand on the sheet that
+      // covers the page, so a cover never takes them down.
+      let onSheet = args.id.hasPrefix("chat-") || args.id.hasPrefix("sheet-")
+      button.isHidden = (self.covered && !onSheet) || args.visible == false
       if let items = args.menu, !items.isEmpty {
         let id = args.id
         button.menu = UIMenu(children: items.map { item in

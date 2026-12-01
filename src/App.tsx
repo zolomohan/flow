@@ -1,3 +1,4 @@
+import { useSheetGlass } from './lib/sheetGlass';
 import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type MutableRefObject, type ReactNode,
@@ -476,6 +477,8 @@ function Shell() {
      above, so they are allowed again on every route. */
   useNativeGlass(nativeTabsH !== null, `${route}:${stacked}`);
   useGlassBar(nativeTabsH !== null, `${route}:${stacked}`);
+  // And every sheet's and panel's head buttons (lib/sheetGlass).
+  useSheetGlass(nativeTabsH !== null);
   // Every page's head is pinned on the phone; the bands under it need its height.
   usePinnedHeads(phone);
   // UIKit's bar steps down on a drawer page the same way it does for a sheet.

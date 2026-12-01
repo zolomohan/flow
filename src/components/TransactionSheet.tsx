@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from './Icon';
 import { DateField } from './DateField';
 import {
-  Button, Chip, Confirm, Field, IconButton, OptionRail, Segmented, Select, Sheet,
+  Button, Chip, Field, IconButton, OptionRail, Segmented, Select, Sheet,
   TextArea, TextInput,
   type SegmentOption, type SelectOption,
 } from './ui';
@@ -541,7 +541,7 @@ export function TransactionSheet({
   onSubmit?: (input: TransactionInput) => void;
 }) {
   const {
-    accounts, categories, labels, debts, saveTransaction, deleteTransaction, toast, settings,
+    accounts, categories, labels, debts, saveTransaction, toast, settings,
     templates, saveTemplate, markTemplateUsed, payPlan,
   } = useStore();
   /** Opened to look over something that is not a posting yet, rather than to
@@ -1235,17 +1235,6 @@ export function TransactionSheet({
     }
   };
 
-  // Armed by the footer button, answered in a dialog: the delete itself only
-  // runs once the second, deliberate click lands somewhere else on screen.
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-
-  const remove = async () => {
-    if (!editing) return;
-    setConfirmingDelete(false);
-    await deleteTransaction(editing.id);
-    toast('Transaction deleted');
-    onClose();
-  };
 
   // Two columns, whatever is being written. The right-hand one says what the
   // money was for — the categories on a bill, the pins on anything — and a
@@ -1840,15 +1829,8 @@ export function TransactionSheet({
       footer={
         <>
           <div className="foot-lead">
-            {editing && !page && !onSubmit && !isCashbackCredit && (
-              <Button
-                tone="danger"
-                icon="trash-2"
-                onClick={() => setConfirmingDelete(true)}
-              >
-                Delete
-              </Button>
-            )}
+            {/* No Delete here: a transaction is removed from the ledger
+                (its row's menu or swipe), never from the form that edits it. */}
             {/* Templates are about a posting of your own. The importer's copy
                 of the sheet is editing a statement row, where filling the
                 form in from something else would throw the row away. And
@@ -2230,18 +2212,6 @@ export function TransactionSheet({
           setRefundPicking(false);
         }}
       />
-      <Confirm
-        stacked
-        open={confirmingDelete}
-        title="Delete this transaction?"
-        confirmLabel="Delete"
-        onConfirm={remove}
-        onCancel={() => setConfirmingDelete(false)}
-      >
-        {editing
-          ? `${money(editing.amount)}${editing.merchant ? ` to ${editing.merchant}` : ''} \u2014 this cannot be undone.`
-          : 'This cannot be undone.'}
-      </Confirm>
     </Sheet>
   );
 }

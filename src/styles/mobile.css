@@ -5136,10 +5136,18 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   transition: margin-bottom var(--kb-ms, 0ms) var(--kb-ease);
 }
 
-/* On the iPhone quick chat's head buttons are UIKit's own Liquid Glass
-   (AddChat), laid over these: the page's stay in the layout, unseen, to be
-   measured and clicked through. */
-.add-chat-bar.has-native-glass :is(.add-chat-close, .add-chat-manual) { visibility: hidden; }
+/* On the iPhone every sheet's head buttons are UIKit's own Liquid Glass
+   (lib/sheetGlass), laid over these: the page's stay in the layout, unseen,
+   to be measured and clicked through. */
+.has-sheet-glass :is(
+  .add-chat-close,
+  .add-chat-manual,
+  .sheet > .sheet-head > .sheet-head-cancel,
+  .sheet > .sheet-head > .icon-btn[aria-label="Back"],
+  .sheet > .sheet-head > .icon-btn[aria-label="Close"],
+  .sheet-head-action > .foot-actions:last-child > .btn-primary,
+  .select-screen-head > .sheet-head-cancel
+) { visibility: hidden; }
 
 /* ==================================================================
    A split bill on the phone, last word over the layers above.
@@ -5301,4 +5309,66 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
 @media (max-width: 760px) {
   html:not(#_) .tx-items { position: relative; }
   html:not(#_) .tx-items::before { content: ''; position: absolute; inset: -10px -14px; }
+}
+
+/* ==================================================================
+   A split bill's summary on the phone's edit page (`.split-recap`): the
+   label and its total on one line, then the parts as one inset group, a
+   row each: the category's dot, what it was filed under with its note
+   after it, and its figure at the right. Compact, and the whole group
+   is the way into the editor.
+   ================================================================== */
+@media (max-width: 760px) {
+  html:not(#_) .split-recap {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+  html:not(#_) .split-recap > .field-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  html:not(#_) .split-recap .field-hint {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
+  html:not(#_) .split-recap-parts {
+    margin: 0;
+    padding: 0 12px;
+    border-radius: var(--r-lg);
+    background: var(--surface-2);
+    border: 1px solid var(--line-soft);
+    transition: background var(--fast) var(--ease);
+  }
+  html:not(#_) .split-recap:active .split-recap-parts { background: var(--surface-inset); }
+  html:not(#_) .split-recap-part {
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 0;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  html:not(#_) .split-recap-part i { width: 8px; height: 8px; margin-top: 0; }
+  /* The note after the category on the same line, cut short, rather than a
+     second line under every part. */
+  html:not(#_) .split-recap-what {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  html:not(#_) .split-recap-what em {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+  }
+  html:not(#_) .split-recap-amount { font-size: 14.5px; }
 }

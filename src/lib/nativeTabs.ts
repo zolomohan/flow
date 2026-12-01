@@ -27,9 +27,9 @@ export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id));
 
 /** Every glass button or group the page has ever put up, so a reload or a
  *  route change can take down whichever outlived it. */
-/** Quick chat's glass buttons, which stand on its panel over everything and
- *  belong to no page (`placeChatButton`). */
-const CHAT_GLASS = ['chat-close', 'chat-manual'];
+/** The glass buttons in the head of whichever sheet or panel is on top
+ *  (lib/sheetGlass): they stand over everything and belong to no page. */
+const SHEET_GLASS = ['sheet-leading', 'sheet-trailing', 'chat-close', 'chat-manual'];
 const KNOWN_GLASS = ['back', 'add', 'more', 'tools', 'switch', 'ledger-select', 'ledger-find'];
 
 export const onIOS = isDesktop && /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -49,7 +49,7 @@ if (onIOS) {
 /* And the glass fields and toasts. */
 if (onIOS) {
   for (const id of ['composer', 'ledger-search']) invoke(`plugin:${PLUGIN}|remove_field`, { id }).catch(() => {});
-  for (const id of CHAT_GLASS) invoke(`plugin:${PLUGIN}|remove_button`, { id }).catch(() => {});
+  for (const id of SHEET_GLASS) invoke(`plugin:${PLUGIN}|remove_button`, { id }).catch(() => {});
   invoke(`plugin:${PLUGIN}|set_toasts`, { toasts: [], bottom: 0 }).catch(() => {});
 }
 /* And the glass bar behind the head, with the title drawn on it. */
@@ -222,9 +222,13 @@ export interface GlassBarArgs {
   /** The soft bar's blur. */
   blur?: 'ultraThin' | 'thin' | 'regular' | 'chrome' | 'none';
 }
-/** One of quick chat's glass buttons (`chat-…`): not a page's, so neither
- *  the route's allow-list nor a sheet's cover takes it down. */
-export function placeChatButton(b: { id: string; symbol: string; x: number; y: number; size: number; visible: boolean }) {
+/** One of a sheet's head buttons (`sheet-…`): not a page's, so neither the
+ *  route's allow-list nor the sheet's own cover takes it down. `prominent`
+ *  is the accent's filled glass (a confirm). */
+export function placeSheetButton(b: {
+  id: string; symbol: string; x: number; y: number; size: number; visible: boolean;
+  prominent?: boolean; disabled?: boolean;
+}) {
   if (!onIOS) return;
   invoke(`plugin:${PLUGIN}|place_button`, b).catch(() => {});
 }
