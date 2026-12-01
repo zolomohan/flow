@@ -358,6 +358,72 @@ struct LogIncomeIntent: AppIntent {
   }
 }
 
+// MARK: - Said in a sentence, read by Claude
+
+/// Leaves a sentence for Claude: the same drop the share sheet uses for
+/// words (`<group>/Shared/<id>/share.json`, written last), which the app
+/// hands to Claude when it next comes to the front. Claude reads it into a
+/// transaction, and files it straight away when it is sure.
+private func leaveForClaude(_ sentence: String) throws {
+  guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
+  else { throw FlowIntentError.noGroup }
+  let id = UUID().uuidString
+  let folder = group.appendingPathComponent("Shared", isDirectory: true)
+    .appendingPathComponent(id, isDirectory: true)
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  let iso = ISO8601DateFormatter()
+  iso.formatOptions = [.withInternetDateTime]
+  iso.timeZone = .current
+  let manifest: [String: Any] = [
+    "id": id, "at": iso.string(from: Date()), "intent": "log", "note": "", "text": sentence, "split": false,
+  ]
+  let data = try JSONSerialization.data(withJSONObject: manifest)
+  try data.write(to: folder.appendingPathComponent("share.json"), options: .atomic)
+}
+
+struct SentenceCard: View {
+  let sentence: String
+  var body: some View {
+    HStack(alignment: .top, spacing: 12) {
+      Image(systemName: "text.bubble")
+        .font(.system(size: 18, weight: .semibold))
+        .foregroundStyle(Color.indigo)
+        .frame(width: 28)
+      VStack(alignment: .leading, spacing: 4) {
+        Text("“\(sentence)”")
+          .font(.body)
+          .lineLimit(4)
+        Text("Claude will read this when flow next opens")
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(16)
+  }
+}
+
+struct TellFlowIntent: AppIntent {
+  static var title: LocalizedStringResource = "Tell flow"
+  static var description = IntentDescription(
+    "Say what you spent or received in a sentence. Claude reads it into a transaction.")
+  static var openAppWhenRun = false
+
+  @Parameter(title: "What happened", requestValueDialog: "Go ahead, what did you spend?")
+  var sentence: String
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("Tell flow \(\.$sentence)")
+  }
+
+  func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    let said = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !said.isEmpty else { throw $sentence.needsValueError("What did you spend?") }
+    try leaveForClaude(said)
+    return .result(dialog: "Got it.", view: SentenceCard(sentence: said))
+  }
+}
+
 // MARK: - The phrases, there from install with no Shortcut to build
 
 struct FlowShortcuts: AppShortcutsProvider {
@@ -367,11 +433,20 @@ struct FlowShortcuts: AppShortcutsProvider {
       phrases: [
         "Log a spend in \(.applicationName)",
         "Add a spend to \(.applicationName)",
-        "Log an expense in \(.applicationName)",
-        "I spent money \(.applicationName)",
       ],
       shortTitle: "Log a spend",
       systemImageName: "indianrupeesign.circle"
+    )
+    AppShortcut(
+      intent: TellFlowIntent(),
+      phrases: [
+        "Log an expense in \(.applicationName)",
+        "Tell \(.applicationName)",
+        "Note an expense in \(.applicationName)",
+        "Tell \(.applicationName) what I spent",
+      ],
+      shortTitle: "Tell flow",
+      systemImageName: "text.bubble"
     )
     AppShortcut(
       intent: LogIncomeIntent(),
