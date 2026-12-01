@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { PriceChart, Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
+import { BigMoney } from '../components/Money';
 import { InvestedReturnCard, RangePick, ValueHero } from '../components/InvestCards';
 import { Card, CardHead, Segmented, type SegmentOption } from '../components/ui';
 import { PHONE, useMediaQuery } from '../lib/media';
@@ -151,10 +152,11 @@ export function Portfolio({
           </Card>
         )}
 
-        {/* One card per sleeve, each with its year drawn small: the name and
-            count set as a ledger row's, the value at a tile's size with its
-            return a quiet coloured line under it, the line to its right. */}
-        <motion.div className="pf-cards" variants={listVariants} initial="hidden" animate="show">
+        {/* Each sleeve on the tinted ground of its own page's hero, cut
+            down to a row's job: its glyph and name with how many it holds,
+            the value with its return under it on the left, and its year
+            drawn small on the right. A tap opens the sleeve. */}
+        <motion.div className="pf-heroes" variants={listVariants} initial="hidden" animate="show">
           {groups.map((group) => {
             const values = (lines?.[group.tab] ?? []).map((p) => p.value);
             return (
@@ -162,48 +164,37 @@ export function Portfolio({
                 key={group.tab}
                 type="button"
                 variants={itemVariants}
-                className="pf-card"
+                className="hero is-tinted pf-sleeve"
+                style={{ ['--hero-tint' as string]: group.color }}
                 onClick={() => onOpenSleeve(group.tab)}
               >
-                <span className="pf-card-head">
-                  <span className="tx-avatar has-logo" style={{ color: group.color }}>
-                    <Icon name={group.icon} size={17} />
+                <span className="pf-sleeve-top">
+                  <span className="pf-sleeve-icon"><Icon name={group.icon} size={16} /></span>
+                  <span className="pf-sleeve-name">{group.name}</span>
+                  <span className="pf-sleeve-count">
+                    {group.count === 0
+                      ? 'Add one'
+                      : `${group.count} ${group.count === 1 ? 'holding' : 'holdings'}`}
+                    <Icon name="chevron-right" size={15} />
                   </span>
-                  <span className="tx-main">
-                    <span className="tx-title">{group.name}</span>
-                    <span className="tx-sub">
-                      {group.count === 0
-                        ? 'Nothing yet'
-                        : `${group.count} ${group.count === 1 ? 'holding' : 'holdings'}`}
+                </span>
+                <span className="pf-sleeve-body">
+                  <span className="pf-sleeve-figures">
+                    <BigMoney value={group.worth} className="pf-sleeve-amount" />
+                    <span className="pf-sleeve-return">
+                      {group.pct !== null
+                        ? `${money(group.ret, { sign: true })} · ${percent(group.pct, { sign: true })}`
+                        : group.count ? "at today's rate" : 'Nothing held yet'}
                     </span>
                   </span>
-                  <Icon name="chevron-right" size={16} className="pf-card-chevron" />
-                </span>
-                <span className="pf-card-body">
-                  <span className="pf-card-figures">
-                    <strong>{money(group.worth)}</strong>
-                    {group.pct !== null ? (
-                      <span className={group.ret >= 0 ? 'is-up' : 'is-down'}>
-                        {money(group.ret, { sign: true })} · {percent(group.pct, { sign: true })}
-                      </span>
-                    ) : (
-                      <span className="is-quiet">{group.count ? "at today's rate" : 'Tap to add one'}</span>
-                    )}
-                  </span>
-                  <span className="pf-card-chart">
-                    {lines !== null && values.length < 2 ? (
-                      <span className="portfolio-card-flat" />
-                    ) : (
-                      <Sparkline
-                        values={values}
-                        height={44}
-                        stroke={group.color}
-                        loading={lines === null}
-                        // Read at the hero's stations, so the year is a
-                        // clean line rather than every day's jitter.
-                        morph
-                      />
-                    )}
+                  <span className="pf-sleeve-chart">
+                    <Sparkline
+                      values={values}
+                      height={52}
+                      stroke="rgba(255, 255, 255, 0.92)"
+                      loading={lines === null}
+                      morph
+                    />
                   </span>
                 </span>
               </motion.button>

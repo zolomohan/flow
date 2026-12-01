@@ -5516,3 +5516,198 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
      the list explains itself. */
   .screen:has(> .card > .tpl-list) > .screen-head p { display: none; }
 }
+
+/* ==================================================================
+   Picking a record on the phone (RecordPicker): a search field, a line
+   saying how many are picked, and the rows as the ledger has them, each a
+   whole-width tap, ticked on the left when several can be picked.
+   ================================================================== */
+.rp { display: grid; gap: 10px; padding-bottom: 12px; }
+.rp-search {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 8px 0 14px;
+  border-radius: var(--r-full);
+  background: var(--surface-inset);
+  color: var(--ink-3);
+  box-shadow: 0 0 0 6px var(--bg);
+}
+.rp-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.rp-search input::-webkit-search-cancel-button { display: none; }
+.rp-clear {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 99px;
+  background: var(--ink-4);
+  color: var(--bg);
+  transform: scale(0.72);
+}
+.rp-hint { margin: 0; padding: 0 4px; font-size: 13px; color: var(--ink-3); }
+.rp-empty { margin: 24px 0; text-align: center; font-size: 14px; color: var(--ink-3); }
+.rp-loading { height: 180px; border-radius: var(--r-lg); background: var(--surface-inset); opacity: 0.5; }
+.rp-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  overflow: hidden;
+}
+.rp-list li + li .rp-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 60px;
+  right: 0;
+  height: 1px;
+  background: var(--line-soft);
+}
+.rp-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 180ms var(--ease);
+}
+.rp-row:active { background: color-mix(in srgb, var(--ink) 6%, transparent); transition-duration: 0ms; }
+.rp-row.is-on { background: color-mix(in srgb, var(--blue) 8%, transparent); }
+.rp-list:has(.rp-tick) li + li .rp-row::before { left: 94px; }
+.rp-tick {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 99px;
+  border: 1.5px solid var(--line-strong);
+  color: #fff;
+  transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+}
+.rp-row.is-on .rp-tick { background: var(--blue); border-color: var(--blue); }
+.rp-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.rp-title,
+.rp-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-title { font-size: 15px; font-weight: 600; color: var(--ink); }
+.rp-sub { font-size: 12.5px; color: var(--ink-3); }
+.rp-amount { flex: none; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.rp-amount.is-in { color: var(--green); }
+
+/* The plan's hero on the phone, simplified (PlanHero): the label, the next
+   figure, when in its pill, one line of what it comes to, and Log payment
+   across the foot. */
+@media (max-width: 760px) {
+  html:not(#_) .plan-hero.is-simple {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 22px 16px 16px;
+    text-align: center;
+  }
+  html:not(#_) .plan-hero.is-simple .plan-hero-when { margin-top: 4px; }
+  .plan-hero-line { margin: 4px 0 0; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .plan-hero-warn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--amber);
+  }
+  html:not(#_) .plan-hero-pay {
+    justify-self: stretch;
+    height: 46px;
+    margin-top: 12px;
+    border-radius: var(--r-full);
+    font-size: 15.5px;
+    justify-content: center;
+  }
+}
+.plan-history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+/* Assets on the phone: each sleeve on its own page's tinted hero ground,
+   cut down to a row's job (Portfolio). */
+.pf-heroes { display: grid; gap: 10px; }
+html:not(#_) .pf-sleeve {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 14px 16px 14px;
+  text-align: left;
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 200ms var(--ease);
+}
+html:not(#_) .pf-sleeve:active { transform: scale(0.98); transition-duration: 80ms; }
+.pf-sleeve-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pf-sleeve-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.pf-sleeve-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+.pf-sleeve-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+}
+.pf-sleeve-body { display: flex; align-items: flex-end; gap: 12px; }
+.pf-sleeve-figures { display: grid; gap: 2px; flex: 1; min-width: 0; }
+html:not(#_) .pf-sleeve-amount {
+  font-size: 26px;
+  font-weight: var(--num-weight, 600);
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.pf-sleeve-return {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.82);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-sleeve-chart { width: 42%; flex: none; }
