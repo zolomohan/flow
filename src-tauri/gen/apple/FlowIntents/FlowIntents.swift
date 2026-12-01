@@ -1,0 +1,391 @@
+import AppIntents
+import ExtensionFoundation
+import Foundation
+import SwiftUI
+
+/*
+ Flow, spoken to directly: Siri's own "Log a spend in flow".
+
+ This extension never opens the book. It reads what to offer (accounts,
+ categories) from a catalog the app keeps in the App Group container, lets
+ Siri ask for whatever wasn't said, shows the entry on a card to confirm,
+ and leaves it, filled in, as one line in an inbox beside the catalog. The
+ app files that line the next time it syncs (on opening, or coming to the
+ front), through the same door every capture takes (`capture.rs`), and a
+ line that names an amount and an account goes straight into the ledger.
+ */
+
+private let groupID = "group.com.mohanraj.midas"
+
+private var siriFolder: URL? {
+  FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)?
+    .appendingPathComponent("Siri", isDirectory: true)
+}
+
+// MARK: - The catalog the app writes
+
+struct Catalog: Decodable {
+  struct Account: Decodable { let id: String; let name: String; let kind: String }
+  struct Category: Decodable {
+    let id: String
+    let name: String
+    let group: String?
+    let path: String
+    let kind: String
+  }
+  let accounts: [Account]
+  let categories: [Category]
+
+  static func load() -> Catalog {
+    guard let url = siriFolder?.appendingPathComponent("catalog.json"),
+      let data = try? Data(contentsOf: url),
+      let catalog = try? JSONDecoder().decode(Catalog.self, from: data)
+    else { return Catalog(accounts: [], categories: []) }
+    return catalog
+  }
+}
+
+/// Matching what was said against names, loosely: "hdfc" finds "HDFC Card".
+private func matches(_ name: String, _ said: String) -> Bool {
+  let n = name.lowercased()
+  let s = said.lowercased().trimmingCharacters(in: .whitespaces)
+  return n.contains(s) || s.contains(n)
+}
+
+// MARK: - Accounts
+
+struct AccountEntity: AppEntity {
+  static var typeDisplayRepresentation: TypeDisplayRepresentation = "Account"
+  static var defaultQuery = AccountQuery()
+  var id: String
+  var name: String
+  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+struct AccountQuery: EntityStringQuery {
+  private func all() -> [AccountEntity] {
+    Catalog.load().accounts.map { AccountEntity(id: $0.id, name: $0.name) }
+  }
+  func entities(for identifiers: [String]) async throws -> [AccountEntity] {
+    all().filter { identifiers.contains($0.id) }
+  }
+  func suggestedEntities() async throws -> [AccountEntity] { all() }
+  func entities(matching string: String) async throws -> [AccountEntity] {
+    all().filter { matches($0.name, string) }
+  }
+}
+
+// MARK: - Categories, one kind each so the pickers only offer what applies
+
+protocol CategoryEntityKind {
+  static var kind: String { get }
+}
+
+struct SpendCategory: AppEntity, CategoryEntityKind {
+  static let kind = "expense"
+  static var typeDisplayRepresentation: TypeDisplayRepresentation = "Category"
+  static var defaultQuery = SpendCategoryQuery()
+  var id: String
+  var name: String
+  var path: String
+  var displayRepresentation: DisplayRepresentation {
+    DisplayRepresentation(title: "\(name)", subtitle: path == name ? nil : "\(path)")
+  }
+  init(id: String, name: String, path: String) {
+    self.id = id
+    self.name = name
+    self.path = path
+  }
+}
+
+struct IncomeCategory: AppEntity, CategoryEntityKind {
+  static let kind = "income"
+  static var typeDisplayRepresentation: TypeDisplayRepresentation = "Income category"
+  static var defaultQuery = IncomeCategoryQuery()
+  var id: String
+  var name: String
+  var path: String
+  var displayRepresentation: DisplayRepresentation {
+    DisplayRepresentation(title: "\(name)", subtitle: path == name ? nil : "\(path)")
+  }
+  init(id: String, name: String, path: String) {
+    self.id = id
+    self.name = name
+    self.path = path
+  }
+}
+
+protocol CategoryLike: AppEntity, CategoryEntityKind where ID == String {
+  init(id: String, name: String, path: String)
+  var name: String { get }
+  var path: String { get }
+}
+extension SpendCategory: CategoryLike {}
+extension IncomeCategory: CategoryLike {}
+
+/// Every category of one kind, as entities of that kind. App Intents wants
+/// each query concrete, so each kind has its own, both drawing on this.
+private func categories<C: CategoryLike>(_ type: C.Type) -> [C] {
+  Catalog.load().categories
+    .filter { $0.kind == C.kind }
+    .map { C(id: $0.id, name: $0.name, path: $0.path) }
+}
+
+struct SpendCategoryQuery: EntityStringQuery {
+  func entities(for identifiers: [String]) async throws -> [SpendCategory] {
+    categories(SpendCategory.self).filter { identifiers.contains($0.id) }
+  }
+  func suggestedEntities() async throws -> [SpendCategory] { categories(SpendCategory.self) }
+  func entities(matching string: String) async throws -> [SpendCategory] {
+    categories(SpendCategory.self).filter { matches($0.name, string) || matches($0.path, string) }
+  }
+}
+
+struct IncomeCategoryQuery: EntityStringQuery {
+  func entities(for identifiers: [String]) async throws -> [IncomeCategory] {
+    categories(IncomeCategory.self).filter { identifiers.contains($0.id) }
+  }
+  func suggestedEntities() async throws -> [IncomeCategory] { categories(IncomeCategory.self) }
+  func entities(matching string: String) async throws -> [IncomeCategory] {
+    categories(IncomeCategory.self).filter { matches($0.name, string) || matches($0.path, string) }
+  }
+}
+
+// MARK: - Leaving it for the app
+
+private enum Inbox {
+  static func stamp(_ date: Date = Date()) -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+    return f.string(from: date)
+  }
+
+  /// One line, already read: the app takes `model` as the answer.
+  static func append(
+    kind: String, amount: Double, account: String, category: String?, payee: String?, note: String?
+  ) throws {
+    guard let folder = siriFolder else {
+      throw FlowIntentError.noGroup
+    }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let url = folder.appendingPathComponent("midas-inbox.json")
+    var said = "\(rupees(amount))"
+    if let payee, !payee.isEmpty { said += kind == "income" ? " from \(payee)" : " at \(payee)" }
+    var model: [String: Any] = ["kind": kind, "amount": amount, "account": account]
+    if let category { model["category"] = category }
+    if let payee, !payee.isEmpty { model["merchant"] = payee }
+    if let note, !note.isEmpty { model["note"] = note }
+    let line: [String: Any] = ["said": said, "at": stamp(), "src": "siri", "model": model]
+    var data = try JSONSerialization.data(withJSONObject: line)
+    data.append(0x0A)
+    if FileManager.default.fileExists(atPath: url.path) {
+      let handle = try FileHandle(forWritingTo: url)
+      defer { try? handle.close() }
+      try handle.seekToEnd()
+      try handle.write(contentsOf: data)
+    } else {
+      try data.write(to: url)
+    }
+  }
+}
+
+enum FlowIntentError: Error, CustomLocalizedStringResourceConvertible {
+  case noGroup
+  var localizedStringResource: LocalizedStringResource {
+    switch self {
+    case .noGroup: return "Flow couldn't reach its folder. Open Flow once, then try again."
+    }
+  }
+}
+
+/// ₹1,234.50, the Indian way, without paise when there are none.
+func rupees(_ amount: Double) -> String {
+  let f = NumberFormatter()
+  f.numberStyle = .currency
+  f.currencyCode = "INR"
+  f.locale = Locale(identifier: "en_IN")
+  f.maximumFractionDigits = amount.rounded() == amount ? 0 : 2
+  return f.string(from: NSNumber(value: amount)) ?? "₹\(amount)"
+}
+
+// MARK: - The card Siri shows
+
+struct EntryCard: View {
+  let amount: Double
+  let kind: String
+  let payee: String?
+  let category: String?
+  let account: String
+  let done: Bool
+
+  var body: some View {
+    HStack(alignment: .center, spacing: 14) {
+      ZStack {
+        Circle()
+          .fill((kind == "income" ? Color.green : Color.indigo).opacity(0.16))
+        Image(systemName: done ? "checkmark" : (kind == "income" ? "arrow.down.left" : "indianrupeesign"))
+          .font(.system(size: 17, weight: .semibold))
+          .foregroundStyle(kind == "income" ? Color.green : Color.indigo)
+      }
+      .frame(width: 42, height: 42)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(payee?.isEmpty == false ? payee! : (kind == "income" ? "Income" : "Spend"))
+          .font(.headline)
+          .lineLimit(1)
+        Text([category, account].compactMap { $0 }.joined(separator: " · "))
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+      }
+      Spacer(minLength: 8)
+      Text((kind == "income" ? "+" : "") + rupees(amount))
+        .font(.title3.weight(.semibold))
+        .monospacedDigit()
+        .foregroundStyle(kind == "income" ? Color.green : Color.primary)
+    }
+    .padding(16)
+  }
+}
+
+// MARK: - The intents
+
+struct LogSpendIntent: AppIntent {
+  static var title: LocalizedStringResource = "Log a spend"
+  static var description = IntentDescription("Add something you paid for to your flow ledger.")
+  static var openAppWhenRun = false
+
+  @Parameter(title: "Amount", requestValueDialog: "How much was it?")
+  var amount: Double
+
+  @Parameter(title: "Paid to", requestValueDialog: "Where did you spend it?")
+  var payee: String?
+
+  @Parameter(title: "Category", requestValueDialog: "What was it for?")
+  var category: SpendCategory?
+
+  @Parameter(title: "Account", requestValueDialog: "Which account did it come out of?")
+  var account: AccountEntity
+
+  @Parameter(title: "Note")
+  var note: String?
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("Log \(\.$amount) at \(\.$payee) from \(\.$account)") {
+      \.$category
+      \.$note
+    }
+  }
+
+  func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    guard let payee, !payee.trimmingCharacters(in: .whitespaces).isEmpty else {
+      throw $payee.needsValueError("Where did you spend it?")
+    }
+    guard let category else {
+      throw $category.needsValueError("What was it for?")
+    }
+    try await requestConfirmation(
+      result: .result(
+        dialog: "Log \(rupees(amount)) at \(payee)?",
+        view: EntryCard(
+          amount: amount, kind: "expense", payee: payee, category: category.name,
+          account: account.name, done: false)
+      ),
+      confirmationActionName: .add
+    )
+    try Inbox.append(
+      kind: "expense", amount: amount, account: account.name, category: category.path,
+      payee: payee, note: note)
+    return .result(
+      dialog: "Logged \(rupees(amount)) at \(payee).",
+      view: EntryCard(
+        amount: amount, kind: "expense", payee: payee, category: category.name,
+        account: account.name, done: true)
+    )
+  }
+}
+
+struct LogIncomeIntent: AppIntent {
+  static var title: LocalizedStringResource = "Log income"
+  static var description = IntentDescription("Add money that came in to your flow ledger.")
+  static var openAppWhenRun = false
+
+  @Parameter(title: "Amount", requestValueDialog: "How much came in?")
+  var amount: Double
+
+  @Parameter(title: "From", requestValueDialog: "Who was it from?")
+  var payee: String?
+
+  @Parameter(title: "Category", requestValueDialog: "What was it?")
+  var category: IncomeCategory?
+
+  @Parameter(title: "Account", requestValueDialog: "Which account did it go into?")
+  var account: AccountEntity
+
+  @Parameter(title: "Note")
+  var note: String?
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("Log \(\.$amount) from \(\.$payee) into \(\.$account)") {
+      \.$category
+      \.$note
+    }
+  }
+
+  func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    guard let category else {
+      throw $category.needsValueError("What was it?")
+    }
+    let from = payee?.trimmingCharacters(in: .whitespaces)
+    try await requestConfirmation(
+      result: .result(
+        dialog: "Log \(rupees(amount)) coming in?",
+        view: EntryCard(
+          amount: amount, kind: "income", payee: from, category: category.name,
+          account: account.name, done: false)
+      ),
+      confirmationActionName: .add
+    )
+    try Inbox.append(
+      kind: "income", amount: amount, account: account.name, category: category.path,
+      payee: from, note: note)
+    return .result(
+      dialog: "Logged \(rupees(amount)) coming in.",
+      view: EntryCard(
+        amount: amount, kind: "income", payee: from, category: category.name,
+        account: account.name, done: true)
+    )
+  }
+}
+
+// MARK: - The phrases, there from install with no Shortcut to build
+
+struct FlowShortcuts: AppShortcutsProvider {
+  static var appShortcuts: [AppShortcut] {
+    AppShortcut(
+      intent: LogSpendIntent(),
+      phrases: [
+        "Log a spend in \(.applicationName)",
+        "Add a spend to \(.applicationName)",
+        "Log an expense in \(.applicationName)",
+        "I spent money \(.applicationName)",
+      ],
+      shortTitle: "Log a spend",
+      systemImageName: "indianrupeesign.circle"
+    )
+    AppShortcut(
+      intent: LogIncomeIntent(),
+      phrases: [
+        "Log income in \(.applicationName)",
+        "Add income to \(.applicationName)",
+      ],
+      shortTitle: "Log income",
+      systemImageName: "arrow.down.left.circle"
+    )
+  }
+}
+
+// MARK: - The extension
+
+@main
+struct FlowIntentsExtension: AppIntentsExtension {}

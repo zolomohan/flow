@@ -7,16 +7,18 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		F10A5E000000000000000011 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10A5E000000000000000001 /* ShareViewController.swift */; };
-		F10A5E000000000000000012 /* FlowShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F10A5E000000000000000004 /* FlowShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		14F53B5D1379AA7582FD057C /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 32CBDA70AA5844CF4F557DCF /* main.mm */; };
+		2CFC6ABB1B5A0F5E54981104 /* FlowIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F120BD5BEE925C3B1E76A5E1 /* FlowIntents.swift */; };
 		2EC396C40B8D01715B20166C /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CCB5106184A147BCD859092A /* Security.framework */; };
 		621FC953C6BADFAF31A099DB /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BBF09C8B3780575AD109A609 /* libapp.a */; };
+		6249F38EC1BFB237A9DF172D /* FlowIntents.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = 621C1336F04947EC5F8B508F /* FlowIntents.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		6B56EC6C2A04BF519634D326 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F37305DCA8D801EC6F474A13 /* MetalKit.framework */; };
+		710714ACDBC40EB52B2F8F0F /* FlowShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 04DB9F65C074A60B14D2CB19 /* FlowShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7FAC74DC1D91F3357777B02D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = C23A3DD6AB599C89F08CB10E /* LaunchScreen.storyboard */; };
 		81D87B886740BB3ADAAA2C37 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 51B5E42A060FD9230D096F54 /* UIKit.framework */; };
 		94F3BDDBFDA7492319A7DDF2 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 74159FFB421CA4F04A9C4849 /* Metal.framework */; };
 		B0E646ADFD5C4594643E39BE /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C96C4C65626E6BA7D8F68F16 /* QuartzCore.framework */; };
+		D649724D56874C501A0340C0 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AAAE0140A30B91B7BB3E64D /* ShareViewController.swift */; };
 		DA5B4A10810D439D5E39924A /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 273D4BB0EA0DA9CA3FDCB2E9 /* CoreGraphics.framework */; };
 		DB8D03E1F40F67F4CDD77CE5 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 63E07ED8F7F2B18C30514465 /* WebKit.framework */; };
 		DC5586B4E508C69DDA8F3446 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 67410F6B3DEAA088CC8E49D8 /* assets */; };
@@ -24,23 +26,41 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		F10A5E000000000000000041 /* PBXContainerItemProxy */ = {
+		6D3589C086B06A7CA5ED0551 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = D975C39B8437B6A5F6013AC4 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = F10A5E000000000000000031;
+			remoteGlobalIDString = 802F8F0B637D3058CC3BA0FA;
+			remoteInfo = FlowIntents;
+		};
+		CC79B1AF7B2928CB9B6EA41D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D975C39B8437B6A5F6013AC4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 81F7B616819B3C90F4077A52;
 			remoteInfo = FlowShare;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		F10A5E000000000000000035 /* Embed Foundation Extensions */ = {
+		9B8381F6742F8A57BE801502 /* Embed ExtensionKit Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				6249F38EC1BFB237A9DF172D /* FlowIntents.appex in Embed ExtensionKit Extensions */,
+			);
+			name = "Embed ExtensionKit Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ED7BD5E79B025D37501E2AD7 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				F10A5E000000000000000012 /* FlowShare.appex in Embed Foundation Extensions */,
+				710714ACDBC40EB52B2F8F0F /* FlowShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -48,10 +68,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		F10A5E000000000000000001 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
-		F10A5E000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		F10A5E000000000000000003 /* FlowShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FlowShare.entitlements; sourceTree = "<group>"; };
-		F10A5E000000000000000004 /* FlowShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FlowShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		04DB9F65C074A60B14D2CB19 /* FlowShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FlowShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		085D66E329FF2B654CD61FE1 /* chat_actions.rs */ = {isa = PBXFileReference; path = chat_actions.rs; sourceTree = "<group>"; };
+		145DDE894F84E77C118660FB /* chat_files.rs */ = {isa = PBXFileReference; path = chat_files.rs; sourceTree = "<group>"; };
+		14777FEC1B3F1CEC521993D0 /* capture_ai.rs */ = {isa = PBXFileReference; path = capture_ai.rs; sourceTree = "<group>"; };
 		273D4BB0EA0DA9CA3FDCB2E9 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		323E40E70E5F369BEA03DA2D /* models.rs */ = {isa = PBXFileReference; path = models.rs; sourceTree = "<group>"; };
 		32CBDA70AA5844CF4F557DCF /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
@@ -59,18 +79,29 @@
 		41071F8E6656C680FEE9415E /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		4D78CD7AF93AD1C8277D7200 /* midas_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = midas_iOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		51B5E42A060FD9230D096F54 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		59C4BBBE337B4EE70A69E5BF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		621C1336F04947EC5F8B508F /* FlowIntents.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = FlowIntents.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		63E07ED8F7F2B18C30514465 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		67410F6B3DEAA088CC8E49D8 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		6AAAE0140A30B91B7BB3E64D /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		74159FFB421CA4F04A9C4849 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		78E52AD10E9D4DE4A3963B25 /* FlowIntents.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FlowIntents.entitlements; sourceTree = "<group>"; };
 		7DBF5CB8C42AC4EA7A7C00EC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		862692668466532E3C954B49 /* prices.rs */ = {isa = PBXFileReference; path = prices.rs; sourceTree = "<group>"; };
+		870C50A746BC4718E9396BFF /* companion.rs */ = {isa = PBXFileReference; path = companion.rs; sourceTree = "<group>"; };
 		894664E74FE61321BEE769AF /* folders.rs */ = {isa = PBXFileReference; path = folders.rs; sourceTree = "<group>"; };
 		8B5ACEF48A15EEDC838A1570 /* capture.rs */ = {isa = PBXFileReference; path = capture.rs; sourceTree = "<group>"; };
 		8E502D89B7373C5C27300CC7 /* cards.rs */ = {isa = PBXFileReference; path = cards.rs; sourceTree = "<group>"; };
 		944A319AB438E8FAB84751DD /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		A749B2C17B22991F1638E7ED /* backup.rs */ = {isa = PBXFileReference; path = backup.rs; sourceTree = "<group>"; };
+		AC80CDA6C9C9CE4321DFF691 /* shared.rs */ = {isa = PBXFileReference; path = shared.rs; sourceTree = "<group>"; };
+		B2D7C07754BF6B1715AE99AA /* chat.rs */ = {isa = PBXFileReference; path = chat.rs; sourceTree = "<group>"; };
+		B3D83CB02CBD7D6C5C485911 /* FlowShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FlowShare.entitlements; sourceTree = "<group>"; };
+		B4FA7BC365019A6CBA8D468B /* ai.rs */ = {isa = PBXFileReference; path = ai.rs; sourceTree = "<group>"; };
 		BBF09C8B3780575AD109A609 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
 		BC34C279CBB360D62CBD28DB /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
 		C23A3DD6AB599C89F08CB10E /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		C514147F32DF9AA126FCA077 /* wifi.rs */ = {isa = PBXFileReference; path = wifi.rs; sourceTree = "<group>"; };
 		C96C4C65626E6BA7D8F68F16 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		CBC1461B28750F93269EB93D /* midas_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = midas_iOS.entitlements; sourceTree = "<group>"; };
 		CCB5106184A147BCD859092A /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
@@ -78,6 +109,9 @@
 		D3179F5579E80B4AB4C2C620 /* db.rs */ = {isa = PBXFileReference; path = db.rs; sourceTree = "<group>"; };
 		D34A15642AF6F1F275542A5F /* demo.rs */ = {isa = PBXFileReference; path = demo.rs; sourceTree = "<group>"; };
 		D4F09E03D4308B0F93A66656 /* tax.rs */ = {isa = PBXFileReference; path = tax.rs; sourceTree = "<group>"; };
+		D6202BCC6BF448BFD7634223 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		EDD6B92F332314D9A057B6B5 /* cashback.rs */ = {isa = PBXFileReference; path = cashback.rs; sourceTree = "<group>"; };
+		F120BD5BEE925C3B1E76A5E1 /* FlowIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowIntents.swift; sourceTree = "<group>"; };
 		F37305DCA8D801EC6F474A13 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		FBB2756C6A43F9ADC33EC030 /* import.rs */ = {isa = PBXFileReference; path = import.rs; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -98,13 +132,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		F10A5E000000000000000034 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -115,7 +142,8 @@
 				7DBF5CB8C42AC4EA7A7C00EC /* Assets.xcassets */,
 				C23A3DD6AB599C89F08CB10E /* LaunchScreen.storyboard */,
 				F3FAF2D69B3CB4D51F0FD961 /* Externals */,
-				F10A5E000000000000000021 /* FlowShare */,
+				B660DF42D976A8E8DBF6BF0F /* FlowIntents */,
+				1D5E8E524BC400BA39FD3FBE /* FlowShare */,
 				F78002A0F4B82097694DCB00 /* midas_iOS */,
 				0283A046B93FE8FF88C5733E /* Sources */,
 				9CBA0775401192E7A010D18D /* src */,
@@ -132,11 +160,22 @@
 			path = Sources;
 			sourceTree = "<group>";
 		};
+		1D5E8E524BC400BA39FD3FBE /* FlowShare */ = {
+			isa = PBXGroup;
+			children = (
+				B3D83CB02CBD7D6C5C485911 /* FlowShare.entitlements */,
+				D6202BCC6BF448BFD7634223 /* Info.plist */,
+				6AAAE0140A30B91B7BB3E64D /* ShareViewController.swift */,
+			);
+			path = FlowShare;
+			sourceTree = "<group>";
+		};
 		1DE2868306792A1F4C3EB3A4 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				621C1336F04947EC5F8B508F /* FlowIntents.appex */,
+				04DB9F65C074A60B14D2CB19 /* FlowShare.appex */,
 				4D78CD7AF93AD1C8277D7200 /* midas_iOS.app */,
-				F10A5E000000000000000004 /* FlowShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -152,8 +191,16 @@
 		9CBA0775401192E7A010D18D /* src */ = {
 			isa = PBXGroup;
 			children = (
+				B4FA7BC365019A6CBA8D468B /* ai.rs */,
+				A749B2C17B22991F1638E7ED /* backup.rs */,
+				14777FEC1B3F1CEC521993D0 /* capture_ai.rs */,
 				8B5ACEF48A15EEDC838A1570 /* capture.rs */,
 				8E502D89B7373C5C27300CC7 /* cards.rs */,
+				EDD6B92F332314D9A057B6B5 /* cashback.rs */,
+				085D66E329FF2B654CD61FE1 /* chat_actions.rs */,
+				145DDE894F84E77C118660FB /* chat_files.rs */,
+				B2D7C07754BF6B1715AE99AA /* chat.rs */,
+				870C50A746BC4718E9396BFF /* companion.rs */,
 				D3179F5579E80B4AB4C2C620 /* db.rs */,
 				D34A15642AF6F1F275542A5F /* demo.rs */,
 				894664E74FE61321BEE769AF /* folders.rs */,
@@ -163,10 +210,22 @@
 				323E40E70E5F369BEA03DA2D /* models.rs */,
 				3D3967810FDF24DC5342909E /* plans.rs */,
 				862692668466532E3C954B49 /* prices.rs */,
+				AC80CDA6C9C9CE4321DFF691 /* shared.rs */,
 				D4F09E03D4308B0F93A66656 /* tax.rs */,
+				C514147F32DF9AA126FCA077 /* wifi.rs */,
 			);
 			name = src;
 			path = ../../src;
+			sourceTree = "<group>";
+		};
+		B660DF42D976A8E8DBF6BF0F /* FlowIntents */ = {
+			isa = PBXGroup;
+			children = (
+				78E52AD10E9D4DE4A3963B25 /* FlowIntents.entitlements */,
+				F120BD5BEE925C3B1E76A5E1 /* FlowIntents.swift */,
+				59C4BBBE337B4EE70A69E5BF /* Info.plist */,
+			);
+			path = FlowIntents;
 			sourceTree = "<group>";
 		};
 		D599AE9A4DB41117E7273CE9 /* midas */ = {
@@ -209,48 +268,45 @@
 			path = midas_iOS;
 			sourceTree = "<group>";
 		};
-		F10A5E000000000000000021 /* FlowShare */ = {
+		"TEMP_B1F727B5-85C5-414A-A30A-0641A95F96AA" /* x86_64 */ = {
 			isa = PBXGroup;
 			children = (
-				F10A5E000000000000000001 /* ShareViewController.swift */,
-				F10A5E000000000000000002 /* Info.plist */,
-				F10A5E000000000000000003 /* FlowShare.entitlements */,
 			);
-			path = FlowShare;
+			path = x86_64;
+			sourceTree = "<group>";
+		};
+		"TEMP_D6B70A52-46BD-4590-8E9D-790759755254" /* arm64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = arm64;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		BFEF269CE6DDE4D44C62347D /* midas_iOS */ = {
+		802F8F0B637D3058CC3BA0FA /* FlowIntents */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = C2BF6478B5B2654AABDD8CE6 /* Build configuration list for PBXNativeTarget "midas_iOS" */;
+			buildConfigurationList = 60EAEDE1606B9FE546412227 /* Build configuration list for PBXNativeTarget "FlowIntents" */;
 			buildPhases = (
-				E591039EBEC80E1D17DED24D /* Build Rust Code */,
-				9816200FD79132FABCF7B1A8 /* Sources */,
-				54E3FDEC06764B1B14F3D24A /* Resources */,
-				0E88DF089F30582587B40B53 /* Frameworks */,
-				F10A5E000000000000000035 /* Embed Foundation Extensions */,
+				42FFC9F37553DA922DA20D23 /* Sources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				F10A5E000000000000000042 /* PBXTargetDependency */,
 			);
-			name = midas_iOS;
+			name = FlowIntents;
 			packageProductDependencies = (
 			);
-			productName = midas_iOS;
-			productReference = 4D78CD7AF93AD1C8277D7200 /* midas_iOS.app */;
-			productType = "com.apple.product-type.application";
+			productName = FlowIntents;
+			productReference = 621C1336F04947EC5F8B508F /* FlowIntents.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
 		};
-		F10A5E000000000000000031 /* FlowShare */ = {
+		81F7B616819B3C90F4077A52 /* FlowShare */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = F10A5E000000000000000053 /* Build configuration list for PBXNativeTarget "FlowShare" */;
+			buildConfigurationList = B4A67C73F47B5D977C487E5A /* Build configuration list for PBXNativeTarget "FlowShare" */;
 			buildPhases = (
-				F10A5E000000000000000032 /* Sources */,
-				F10A5E000000000000000033 /* Resources */,
-				F10A5E000000000000000034 /* Frameworks */,
+				3DB2E6EE167EBF1FFB4B4FC6 /* Sources */,
 			);
 			buildRules = (
 			);
@@ -260,8 +316,32 @@
 			packageProductDependencies = (
 			);
 			productName = FlowShare;
-			productReference = F10A5E000000000000000004 /* FlowShare.appex */;
+			productReference = 04DB9F65C074A60B14D2CB19 /* FlowShare.appex */;
 			productType = "com.apple.product-type.app-extension";
+		};
+		BFEF269CE6DDE4D44C62347D /* midas_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C2BF6478B5B2654AABDD8CE6 /* Build configuration list for PBXNativeTarget "midas_iOS" */;
+			buildPhases = (
+				E591039EBEC80E1D17DED24D /* Build Rust Code */,
+				9816200FD79132FABCF7B1A8 /* Sources */,
+				54E3FDEC06764B1B14F3D24A /* Resources */,
+				0E88DF089F30582587B40B53 /* Frameworks */,
+				ED7BD5E79B025D37501E2AD7 /* Embed Foundation Extensions */,
+				9B8381F6742F8A57BE801502 /* Embed ExtensionKit Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D9B845DBC91B95275240988E /* PBXTargetDependency */,
+				DB22F5A314A5395A2E5CB8BE /* PBXTargetDependency */,
+			);
+			name = midas_iOS;
+			packageProductDependencies = (
+			);
+			productName = midas_iOS;
+			productReference = 4D78CD7AF93AD1C8277D7200 /* midas_iOS.app */;
+			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
@@ -272,6 +352,15 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					802F8F0B637D3058CC3BA0FA = {
+						DevelopmentTeam = UV3UK25NGU;
+					};
+					81F7B616819B3C90F4077A52 = {
+						DevelopmentTeam = UV3UK25NGU;
+					};
+					BFEF269CE6DDE4D44C62347D = {
+						DevelopmentTeam = UV3UK25NGU;
+					};
 				};
 			};
 			buildConfigurationList = 1D17613712EE532BA4A7664F /* Build configuration list for PBXProject "midas" */;
@@ -289,7 +378,8 @@
 			projectRoot = "";
 			targets = (
 				BFEF269CE6DDE4D44C62347D /* midas_iOS */,
-				F10A5E000000000000000031 /* FlowShare */,
+				81F7B616819B3C90F4077A52 /* FlowShare */,
+				802F8F0B637D3058CC3BA0FA /* FlowIntents */,
 			);
 		};
 /* End PBXProject section */
@@ -302,13 +392,6 @@
 				FE5338FEC45D8786EB5AFB4B /* Assets.xcassets in Resources */,
 				7FAC74DC1D91F3357777B02D /* LaunchScreen.storyboard in Resources */,
 				DC5586B4E508C69DDA8F3446 /* assets in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		F10A5E000000000000000033 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -339,6 +422,22 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		3DB2E6EE167EBF1FFB4B4FC6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D649724D56874C501A0340C0 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		42FFC9F37553DA922DA20D23 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2CFC6ABB1B5A0F5E54981104 /* FlowIntents.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		9816200FD79132FABCF7B1A8 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -347,25 +446,70 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		F10A5E000000000000000032 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				F10A5E000000000000000011 /* ShareViewController.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		F10A5E000000000000000042 /* PBXTargetDependency */ = {
+		D9B845DBC91B95275240988E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = F10A5E000000000000000031 /* FlowShare */;
-			targetProxy = F10A5E000000000000000041 /* PBXContainerItemProxy */;
+			target = 81F7B616819B3C90F4077A52 /* FlowShare */;
+			targetProxy = CC79B1AF7B2928CB9B6EA41D /* PBXContainerItemProxy */;
+		};
+		DB22F5A314A5395A2E5CB8BE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 802F8F0B637D3058CC3BA0FA /* FlowIntents */;
+			targetProxy = 6D3589C086B06A7CA5ED0551 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		637E1E89043799CA9A03DDB1 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = FlowIntents/FlowIntents.entitlements;
+				DEVELOPMENT_TEAM = UV3UK25NGU;
+				ENABLE_BITCODE = NO;
+				INFOPLIST_FILE = FlowIntents/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas.intents;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = debug;
+		};
+		687349001B65E31A70402E2B /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = FlowIntents/FlowIntents.entitlements;
+				DEVELOPMENT_TEAM = UV3UK25NGU;
+				ENABLE_BITCODE = NO;
+				INFOPLIST_FILE = FlowIntents/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas.intents;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = release;
+		};
 		7FB979831E498A1B71E98A04 /* debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -376,6 +520,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = midas_iOS/midas_iOS.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = UV3UK25NGU;
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -394,9 +539,31 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
-				DEVELOPMENT_TEAM = "UV3UK25NGU";
 			};
 			name = debug;
+		};
+		8B26D914DBCAD588E7E3F483 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = FlowShare/FlowShare.entitlements;
+				DEVELOPMENT_TEAM = UV3UK25NGU;
+				ENABLE_BITCODE = NO;
+				INFOPLIST_FILE = FlowShare/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas.share;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = release;
 		};
 		ABB0693F64708B2AFC4532D5 /* release */ = {
 			isa = XCBuildConfiguration;
@@ -454,6 +621,29 @@
 			};
 			name = release;
 		};
+		C0CBB4A359BFC7C13AA0E4D7 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = FlowShare/FlowShare.entitlements;
+				DEVELOPMENT_TEAM = UV3UK25NGU;
+				ENABLE_BITCODE = NO;
+				INFOPLIST_FILE = FlowShare/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas.share;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = debug;
+		};
 		C311DA594A22F2C66288A78D /* release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -464,6 +654,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = midas_iOS/midas_iOS.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = UV3UK25NGU;
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -482,7 +673,6 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
-				DEVELOPMENT_TEAM = "UV3UK25NGU";
 			};
 			name = release;
 		};
@@ -549,58 +739,6 @@
 			};
 			name = debug;
 		};
-		F10A5E000000000000000051 /* debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				ARCHS = (
-					arm64,
-				);
-				CODE_SIGN_ENTITLEMENTS = FlowShare/FlowShare.entitlements;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				ENABLE_BITCODE = NO;
-				INFOPLIST_FILE = FlowShare/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas.share;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				DEVELOPMENT_TEAM = "UV3UK25NGU";
-			};
-			name = debug;
-		};
-		F10A5E000000000000000052 /* release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				ARCHS = (
-					arm64,
-				);
-				CODE_SIGN_ENTITLEMENTS = FlowShare/FlowShare.entitlements;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				ENABLE_BITCODE = NO;
-				INFOPLIST_FILE = FlowShare/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas.share;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				DEVELOPMENT_TEAM = "UV3UK25NGU";
-			};
-			name = release;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -613,20 +751,29 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = debug;
 		};
+		60EAEDE1606B9FE546412227 /* Build configuration list for PBXNativeTarget "FlowIntents" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				637E1E89043799CA9A03DDB1 /* debug */,
+				687349001B65E31A70402E2B /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		B4A67C73F47B5D977C487E5A /* Build configuration list for PBXNativeTarget "FlowShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0CBB4A359BFC7C13AA0E4D7 /* debug */,
+				8B26D914DBCAD588E7E3F483 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
 		C2BF6478B5B2654AABDD8CE6 /* Build configuration list for PBXNativeTarget "midas_iOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				7FB979831E498A1B71E98A04 /* debug */,
 				C311DA594A22F2C66288A78D /* release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = debug;
-		};
-		F10A5E000000000000000053 /* Build configuration list for PBXNativeTarget "FlowShare" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				F10A5E000000000000000051 /* debug */,
-				F10A5E000000000000000052 /* release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = debug;

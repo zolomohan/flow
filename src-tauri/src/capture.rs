@@ -128,6 +128,13 @@ fn inbox_files(conn: &Connection) -> Vec<PathBuf> {
     if found.is_empty() {
         found.push(path);
     }
+    // And whatever Siri's own intents left (`siri_dir`).
+    if let Some(dir) = siri_dir() {
+        let siri = dir.join(SIRI_INBOX);
+        if siri.exists() {
+            found.push(siri);
+        }
+    }
     found
 }
 
@@ -254,7 +261,81 @@ pub fn write_book(conn: &Connection) -> Result<PathBuf> {
     }
     std::fs::write(&path, book_text(conn)?).map_err(oops)?;
     std::fs::write(book_json_path(conn), book_json(conn)?).map_err(oops)?;
+    // And Siri's own copy, for the App Intents extension's pickers.
+    let _ = write_siri_catalog(conn);
     Ok(path)
+}
+
+/* ------------------------------------------------------------ Siri, natively
+
+   Flow's App Intents extension (`FlowIntents`) lives outside the app and
+   never opens the book. It reads what to offer from a catalog the app keeps
+   in the App Group container, and leaves what was said, already filled in
+   and confirmed on Siri's own card, as a line in an inbox beside it, which
+   the next sync files like any other capture: */
+
+/// `<group>/Siri`, where the catalog and the intents' inbox live. None
+/// outside an App Group (the Mac, a test).
+pub fn siri_dir() -> Option<PathBuf> {
+    std::env::var_os("FLOW_BOOK_DIR").map(|d| PathBuf::from(d).join("Siri"))
+}
+
+/// The intents' inbox: one JSON object per thing logged through Siri.
+pub const SIRI_INBOX: &str = "midas-inbox.json";
+
+/// What the intents offer: the accounts money moves through, and every
+/// category that can be filed under (as `Group > Name`, which is how a
+/// capture names one), by the kind of money it is for.
+pub fn siri_catalog(conn: &Connection) -> Result<String> {
+    use serde_json::json;
+    let mut stmt = conn
+        .prepare("SELECT id, name, kind FROM accounts WHERE archived = 0 ORDER BY sort_order")
+        .map_err(oops)?;
+    let accounts: Vec<serde_json::Value> = stmt
+        .query_map([], |r| {
+            Ok(json!({ "id": r.get::<_, String>(0)?, "name": r.get::<_, String>(1)?, "kind": r.get::<_, String>(2)? }))
+        })
+        .map_err(oops)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(oops)?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT c.id, c.name, p.name, c.kind
+             FROM categories c
+             LEFT JOIN categories p ON p.id = c.parent_id
+             WHERE c.parent_id IS NOT NULL
+                OR NOT EXISTS (SELECT 1 FROM categories k WHERE k.parent_id = c.id)
+             ORDER BY COALESCE(p.sort_order, c.sort_order), COALESCE(p.name, c.name), c.sort_order",
+        )
+        .map_err(oops)?;
+    let categories: Vec<serde_json::Value> = stmt
+        .query_map([], |r| {
+            let name: String = r.get(1)?;
+            let group: Option<String> = r.get(2)?;
+            let path = match &group {
+                Some(g) => format!("{g} > {name}"),
+                None => name.clone(),
+            };
+            Ok(json!({
+                "id": r.get::<_, String>(0)?,
+                "name": name,
+                "group": group,
+                "path": path,
+                "kind": r.get::<_, String>(3)?,
+            }))
+        })
+        .map_err(oops)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(oops)?;
+    serde_json::to_string(&json!({ "accounts": accounts, "categories": categories, "at": now() }))
+        .map_err(|e| e.to_string())
+}
+
+pub fn write_siri_catalog(conn: &Connection) -> Result<()> {
+    let Some(dir) = siri_dir() else { return Ok(()) };
+    std::fs::create_dir_all(&dir).map_err(oops)?;
+    std::fs::write(dir.join("catalog.json"), siri_catalog(conn)?).map_err(oops)?;
+    Ok(())
 }
 
 /// The book as a shortcut's pickers need it.

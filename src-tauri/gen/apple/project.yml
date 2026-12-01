@@ -30,7 +30,10 @@ targets:
     sources:
       - path: Sources
       - path: Assets.xcassets
+      # The Rust library is linked (libapp.a, below), never copied in: the
+      # built copies under Externals are not resources.
       - path: Externals
+        excludes: ["**/*.a"]
       - path: midas_iOS
       - path: assets
         buildPhase: resources
@@ -63,6 +66,7 @@ targets:
         RUST_LOG: info
     settings:
       base:
+        DEVELOPMENT_TEAM: UV3UK25NGU
         ENABLE_BITCODE: false
         ARCHS: [arm64]
         VALID_ARCHS: arm64 
@@ -73,6 +77,7 @@ targets:
       groups: [app]
     dependencies:
       - target: FlowShare
+      - target: FlowIntents
       - framework: libapp.a
         embed: false
       - sdk: CoreGraphics.framework
@@ -108,4 +113,28 @@ targets:
         ENABLE_BITCODE: false
         ARCHS: [arm64]
         APPLICATION_EXTENSION_API_ONLY: true
+        SKIP_INSTALL: YES
         DEVELOPMENT_TEAM: UV3UK25NGU
+  # Siri, natively: Flow's App Intents ("Log a spend in flow"), with
+  # Siri's own questions and confirmation card. Leaves what was said in the
+  # App Group folder for the app to file. See FlowIntents/FlowIntents.swift.
+  FlowIntents:
+    type: extensionkit-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: FlowIntents
+    entitlements:
+      path: FlowIntents/FlowIntents.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mohanraj.midas]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohanraj.midas.intents
+        INFOPLIST_FILE: FlowIntents/Info.plist
+        ENABLE_BITCODE: false
+        ARCHS: [arm64]
+        APPLICATION_EXTENSION_API_ONLY: true
+        SKIP_INSTALL: YES
+        DEVELOPMENT_TEAM: UV3UK25NGU
+        SWIFT_VERSION: "5.0"
