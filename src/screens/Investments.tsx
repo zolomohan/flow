@@ -14,7 +14,7 @@ import type {
   Holding, HoldingKind, InvestmentTab, InvestmentLot, ValuePoint,
 } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
-import { InvestedReturnCard, RangePick, ValueHero, rangeDays, type InvestRange } from '../components/InvestCards';
+import { RangePick, ValueHero, rangeDays, type InvestRange } from '../components/InvestCards';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { StackOverlay } from '../components/StackOverlay';
 
@@ -326,19 +326,15 @@ export function Investments({
                   line={heroLine}
                   tint={TINTS[tab]}
                   aside={<RangePick value={range} onChange={setRange} />}
+                  split={
+                    tab === 'deposit'
+                      ? { invested, gain, inLabel: 'Principal', gainLabel: 'Interest' }
+                      : tab === 'fund'
+                        ? { invested, gain }
+                        : undefined
+                  }
                 />
-                {tab === 'deposit' ? (
-                  <InvestedReturnCard
-                    invested={invested}
-                    gain={gain}
-                    tint={TINTS[tab]}
-                    title="Principal vs interest"
-                    inLabel="Principal"
-                    gainLabel="Interest"
-                  />
-                ) : tab === 'fund' ? (
-                  <InvestedReturnCard invested={invested} gain={gain} tint={TINTS[tab]} />
-                ) : (
+                {tab !== 'gold' ? null : (
                   /* Gold was weighed, not bought: what it is, and the rate it
                      is valued at — which opens the rate's own year. */
                   <Card className="pf-gold">

@@ -14,7 +14,7 @@ import {
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import { isDeposit } from '../lib/types';
 import { PHONE, useMediaQuery } from '../lib/media';
-import { InvestedReturnCard, RangePick, ValueHero, rangeDays, type InvestRange } from '../components/InvestCards';
+import { RangePick, ValueHero, rangeDays, type InvestRange } from '../components/InvestCards';
 import type { Holding, InvestmentLot, ValuePoint } from '../lib/types';
 
 /** 22K reads better than 9160 everywhere it is shown. */
@@ -346,6 +346,13 @@ export function HoldingDetail({
             tint={tint}
             /* The window belongs to the line it draws, so it sits on it. */
             aside={!soldOut && <RangePick value={range} onChange={setRange} />}
+            split={
+              isGold || base <= 0
+                ? undefined
+                : deposit
+                  ? { invested: cost, gain, inLabel: 'Principal', gainLabel: 'Interest' }
+                  : { invested: base, gain }
+            }
           />
         )}
 
@@ -356,20 +363,6 @@ export function HoldingDetail({
           </p>
         )}
 
-        {!isGold && base > 0 && (
-          deposit ? (
-            <InvestedReturnCard
-              invested={cost}
-              gain={gain}
-              tint={tint}
-              title="Principal vs interest"
-              inLabel="Principal"
-              gainLabel="Interest"
-            />
-          ) : (
-            <InvestedReturnCard invested={base} gain={gain} tint={tint} />
-          )
-        )}
 
         <Card className="hd-facts">
           <CardHead title="Details" />

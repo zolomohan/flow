@@ -45,8 +45,11 @@ export function RangePick({
 
 /** The Dashboard's navy card for a value: its label, the figure, its line. */
 export function ValueHero({
-  label = 'Total value', value, line, tint, aside,
+  label = 'Total value', value, line, tint, aside, split,
 }: {
+  /** What went in and what it has made, drawn under the line as part of
+   *  the card: a hairline bar of the two and their figures. */
+  split?: { invested: Paise; gain: Paise; inLabel?: string; gainLabel?: string };
   label?: string;
   value: Paise;
   line: ValuePoint[] | null;
@@ -82,7 +85,42 @@ export function ValueHero({
           morph
         />
       </div>
+      {split && split.invested > 0 && <HeroSplit {...split} />}
     </motion.section>
+  );
+}
+
+/**
+ * Under a value hero's line: what went in and what it has made, in the
+ * hero's own white on its ground. A hairline bar runs the two side by side
+ * where the chart ends, and under it the two figures, the return with its
+ * percentage. Money only, compact.
+ */
+function HeroSplit({
+  invested, gain, inLabel = 'Invested', gainLabel = 'Return',
+}: { invested: Paise; gain: Paise; inLabel?: string; gainLabel?: string }) {
+  const up = gain >= 0;
+  const pct = invested > 0 ? (gain / invested) * 100 : null;
+  return (
+    <div className="hero-split">
+      <div className="hero-split-bar" aria-hidden>
+        <i className="is-in" style={{ flexGrow: up ? invested : Math.max(0, invested + gain) }} />
+        {gain !== 0 && <i className={up ? 'is-up' : 'is-down'} style={{ flexGrow: Math.abs(gain) }} />}
+      </div>
+      <div className="hero-split-figs">
+        <span>
+          <small>{inLabel}</small>
+          <strong>{compactMoney(invested)}</strong>
+        </span>
+        <span className="is-right">
+          <small>{up ? gainLabel : 'Loss'}</small>
+          <strong>
+            {up ? '+' : '−'}{compactMoney(Math.abs(gain))}
+            {pct !== null && <em className={up ? 'is-up' : 'is-down'}>{percent(pct, { sign: true })}</em>}
+          </strong>
+        </span>
+      </div>
+    </div>
   );
 }
 

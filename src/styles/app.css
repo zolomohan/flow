@@ -9962,3 +9962,42 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
 @media (prefers-reduced-motion: reduce) {
   .tx-parts.is-revealed > .tx-parts-inner { animation: none; }
 }
+
+/* Under a value hero's line (ValueHero `split`): what went in and what it
+   has made, in the hero's own whites. A hairline bar continues where the
+   chart ends, the two figures under it, the return with its percentage. */
+.hero-split { display: grid; gap: 10px; margin-top: 6px; }
+.hero-split-bar {
+  display: flex;
+  gap: 2px;
+  height: 3px;
+  border-radius: 99px;
+  overflow: hidden;
+}
+.hero-split-bar i { flex-basis: 0; min-width: 2px; border-radius: 99px; }
+.hero-split-bar .is-in { background: rgba(255, 255, 255, 0.38); }
+.hero-split-bar .is-up { background: var(--green-bright, #4ade80); }
+.hero-split-bar .is-down { background: #ff8a8a; }
+.hero-split-figs { display: flex; justify-content: space-between; gap: 12px; }
+.hero-split-figs > span { display: grid; gap: 1px; min-width: 0; }
+.hero-split-figs > .is-right { text-align: right; justify-items: end; }
+.hero-split-figs small {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: var(--wide, 0.04em);
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.62);
+}
+.hero-split-figs strong {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: var(--num-weight, 600);
+  letter-spacing: -0.01em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.hero-split-figs em { font-style: normal; font-size: 13px; font-weight: 600; }
+.hero-split-figs em.is-up { color: var(--green-bright, #4ade80); }
+.hero-split-figs em.is-down { color: #ff8a8a; }

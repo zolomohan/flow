@@ -12,7 +12,7 @@ import { motion } from 'motion/react';
 import { PriceChart, Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { BigMoney } from '../components/Money';
-import { InvestedReturnCard, RangePick, ValueHero } from '../components/InvestCards';
+import { RangePick, ValueHero } from '../components/InvestCards';
 import { Card, CardHead, Segmented, type SegmentOption } from '../components/ui';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { api } from '../lib/api';
@@ -125,31 +125,8 @@ export function Portfolio({
             value={worth}
             line={line}
             aside={<RangePick value={range} onChange={setRange} />}
+            split={{ invested, gain }}
           />
-        )}
-
-        {open.length > 0 && (
-          <InvestedReturnCard invested={invested} gain={gain} />
-        )}
-
-        {worth > 0 && (
-          <Card className="portfolio-mix">
-            <CardHead title="Allocation" />
-            <div className="portfolio-mix-bar" aria-hidden>
-              {groups.filter((g) => g.worth > 0).map((g) => (
-                <i key={g.tab} style={{ flexGrow: g.worth, background: g.color }} />
-              ))}
-            </div>
-            <div className="portfolio-mix-keys">
-              {groups.filter((g) => g.worth > 0).map((g) => (
-                <span key={g.tab}>
-                  <i style={{ background: g.color }} />
-                  {g.name}
-                  <strong>{percent((g.worth / worth) * 100)}</strong>
-                </span>
-              ))}
-            </div>
-          </Card>
         )}
 
         {/* Each sleeve on the tinted ground of its own page's hero, cut
@@ -201,6 +178,28 @@ export function Portfolio({
             );
           })}
         </motion.div>
+
+        {/* What it is made of, last: the sleeves above already say it card
+            by card, so the bar is the summary under them. */}
+        {worth > 0 && (
+          <Card className="portfolio-mix">
+            <CardHead title="Allocation" />
+            <div className="portfolio-mix-bar" aria-hidden>
+              {groups.filter((g) => g.worth > 0).map((g) => (
+                <i key={g.tab} style={{ flexGrow: g.worth, background: g.color }} />
+              ))}
+            </div>
+            <div className="portfolio-mix-keys">
+              {groups.filter((g) => g.worth > 0).map((g) => (
+                <span key={g.tab}>
+                  <i style={{ background: g.color }} />
+                  {g.name}
+                  <strong>{percent((g.worth / worth) * 100)}</strong>
+                </span>
+              ))}
+            </div>
+          </Card>
+        )}
       </div>
     );
   }
