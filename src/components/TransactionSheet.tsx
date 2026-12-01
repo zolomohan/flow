@@ -544,6 +544,9 @@ export function TransactionSheet({
     accounts, categories, labels, debts, saveTransaction, deleteTransaction, toast, settings,
     templates, saveTemplate, markTemplateUsed, payPlan,
   } = useStore();
+  /** Opened to look over something that is not a posting yet, rather than to
+   *  write one. */
+  const reviewing = !!onSubmit;
   const live = useMemo(() => accounts.filter((a) => !a.archived && !a.system), [accounts]);
   // The account every debt runs through, named by the book itself.
   const holding = useMemo(() => accounts.find((a) => a.system), [accounts]);
@@ -802,9 +805,12 @@ export function TransactionSheet({
     // it. One already written is opened to look at or change one thing, and
     // on a phone a keyboard over half of it is in the way of both.
     if (editing?.id && window.matchMedia(PHONE).matches) return;
+    // Nor is one being reviewed — a capture from the Inbox, a statement row
+    // waiting to import: it is read first, and changed only if it is wrong.
+    if (reviewing) return;
     const focus = window.setTimeout(() => amountRef.current?.focus(), 220);
     return () => window.clearTimeout(focus);
-  }, [open, editing, draft, splitFocus]);
+  }, [open, editing, draft, splitFocus, reviewing]);
 
   // Categories only apply to one side of the ledger at a time.
   const palette = useMemo(
