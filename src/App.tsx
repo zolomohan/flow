@@ -319,7 +319,7 @@ function Shell() {
   // Receipts, screenshots and statements shared to Flow from other apps.
   useSharedInbox(ready, () => setRoute('ask'));
   // A toast's Review button: the Inbox opens the capture itself.
-  const { reviewCapture } = useStore();
+  const { reviewCapture, viewTransaction, setViewTransaction } = useStore();
   useEffect(() => {
     if (reviewCapture) setRoute('siri');
   }, [reviewCapture, setRoute]);
@@ -559,6 +559,13 @@ function Shell() {
       /* it is gone, and the sheet says nothing rather than the wrong thing */
     }
   }, []);
+
+  // A toast's View button: the logged transaction opens in its sheet.
+  useEffect(() => {
+    if (!viewTransaction) return;
+    setViewTransaction(null);
+    void openTransactionById(viewTransaction);
+  }, [viewTransaction, setViewTransaction, openTransactionById]);
 
   const openTransaction = useCallback((tx: Transaction) => {
     setDraft(undefined);

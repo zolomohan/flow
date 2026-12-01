@@ -26,11 +26,11 @@ const loggable = (path: string) => LOGGABLE.includes(path.split('.').pop()?.toLo
  * again next launch, not on every trip to the front.
  */
 export function useSharedInbox(ready: boolean, openAsk: () => void) {
-  const { logCapture, logSharedFile } = useStore();
+  const { logCapture, logSharedFile, toast, dismissToast } = useStore();
   const busy = useRef(false);
   const tried = useRef(new Set<string>());
-  const latest = useRef({ logCapture, logSharedFile, openAsk });
-  latest.current = { logCapture, logSharedFile, openAsk };
+  const latest = useRef({ logCapture, logSharedFile, openAsk, toast, dismissToast });
+  latest.current = { logCapture, logSharedFile, openAsk, toast, dismissToast };
 
   useEffect(() => {
     if (!ready || !isDesktop) return;
@@ -51,10 +51,20 @@ export function useSharedInbox(ready: boolean, openAsk: () => void) {
       if (share.files.length > files.length || (files.length === 0 && !words)) {
         return askWith(share);
       }
-      if (files.length === 0) {
-        await latest.current.logCapture(words, null);
-      } else {
-        for (const path of files) await latest.current.logSharedFile(path, words || null);
+      // Said while Claude reads it, in the same toast the outcome then takes
+      // the place of, with Review or View on it.
+      const reading = latest.current.toast(
+        files.length > 1 ? `Reading ${files.length} things you shared…` : 'Reading what you shared…',
+        'busy',
+      );
+      try {
+        if (files.length === 0) {
+          await latest.current.logCapture(words, null);
+        } else {
+          for (const path of files) await latest.current.logSharedFile(path, words || null);
+        }
+      } finally {
+        latest.current.dismissToast(reading);
       }
       await api.sharedDone(share.id);
     };

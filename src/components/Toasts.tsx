@@ -18,7 +18,11 @@ export function Toasts() {
             exit={{ opacity: 0, y: 8, scale: 0.96 }}
             transition={spring}
           >
-            <Icon name={toast.tone === 'ok' ? 'check' : 'alert-circle'} size={15} />
+            {toast.tone === 'busy' ? (
+              <span className="toast-spin" aria-hidden />
+            ) : (
+              <Icon name={toast.tone === 'ok' ? 'check' : 'alert-circle'} size={15} />
+            )}
             <span className="toast-text">{toast.message}</span>
             {toast.action && (
               <button
