@@ -5221,3 +5221,84 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     color: var(--ink-2);
   }
 }
+
+/* ==================================================================
+   The split editor on the phone (the new/edit panel's Split page). Each
+   part is one card on two lines: its number, the category across, and the
+   way to remove it at the right; under the category, the amount and the
+   note side by side. Fields are a thumb's height, the number and the
+   category's stripe tie the card to its slice of the bar above, and the
+   actions sit under the parts: adding one wide, evening out and not
+   splitting quieter beside it.
+   ================================================================== */
+@media (max-width: 760px) {
+  html:not(#_) .split-lines { gap: 10px; }
+  html:not(#_) .split-bar { height: 8px; gap: 3px; margin: 6px 0 2px; }
+  html:not(#_) .split-line {
+    display: grid;
+    grid-template-columns: 22px 116px minmax(0, 1fr) 36px;
+    grid-template-areas:
+      'idx cat cat x'
+      '.   amt note note';
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 8px;
+    margin-top: 10px;
+    padding: 10px 8px 12px 14px;
+    border-radius: var(--r-lg);
+  }
+  html:not(#_) .split-line::before { top: 12px; bottom: 12px; }
+  html:not(#_) .split-line-row,
+  html:not(#_) .split-line-foot { display: contents; }
+  html:not(#_) .split-line-index {
+    grid-area: idx;
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+  html:not(#_) .split-line-row > .select { grid-area: cat; min-width: 0; }
+  html:not(#_) .split-line-row > .icon-btn {
+    grid-area: x;
+    justify-self: end;
+    width: 36px;
+    height: 36px;
+    color: var(--ink-3);
+  }
+  html:not(#_) .split-line-amount { grid-area: amt; width: auto; min-width: 0; }
+  html:not(#_) .split-line-amount .input { height: 40px; font-size: 16px; font-variant-numeric: tabular-nums; }
+  html:not(#_) .split-line-amount .input:disabled { opacity: 1; color: var(--ink-2); }
+  html:not(#_) .split-line-note {
+    grid-area: note;
+    height: 40px;
+    margin: 0;
+    font-size: 15px;
+  }
+  html:not(#_) .split-line-row > .select :is(button, .select-trigger) { min-height: 40px; }
+
+  html:not(#_) .split-foot {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  html:not(#_) .split-foot-gap { display: none; }
+  html:not(#_) .split-foot > .btn { height: 40px; justify-content: center; }
+  html:not(#_) .split-foot > .btn:only-child { grid-column: 1 / -1; }
+}
+
+/* The ledger's "N items" on the phone: words and a chevron, no pill. */
+@media (max-width: 760px) {
+  html:not(#_) .tx-items {
+    height: auto;
+    margin-top: 3px;
+    padding: 2px 0;
+    background: none;
+    color: var(--ink-3);
+  }
+  html:not(#_) .tx-items.is-unfolded { color: var(--ink-2); }
+}
+/* A thumb's worth of target round the words, which are small. */
+@media (max-width: 760px) {
+  html:not(#_) .tx-items { position: relative; }
+  html:not(#_) .tx-items::before { content: ''; position: absolute; inset: -10px -14px; }
+}

@@ -236,7 +236,16 @@ export function TransactionRow({
             )}
           </span>
           {folds && (
-            <span className={`tx-items ${unfolded ? 'is-unfolded' : ''}`}>
+            <span
+              className={`tx-items ${unfolded ? 'is-unfolded' : ''}`}
+              // Open, the count folds the parts away again (a tap anywhere
+              // else on the bill edits it); folded, a tap is the row's own.
+              onClick={(e) => {
+                if (!unfolded || !tapUnfolds) return;
+                e.stopPropagation();
+                setUnfolded(false);
+              }}
+            >
               {partCount} {partCount === 1 ? 'item' : 'items'}
               <Icon name="chevron-down" size={12} strokeWidth={2.4} />
             </span>
