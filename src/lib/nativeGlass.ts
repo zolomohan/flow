@@ -282,11 +282,17 @@ export function useNativeGlass(on: boolean, routeKey: string) {
         removeGlassButton('switch');
       }
     });
-    // The drawer slides the page aside: the switch goes the moment it does.
+    // The drawer slides the page aside: the switch slides off with it the
+    // moment it starts (UIKit animates it out), and back in once it is home.
     const undrawer = drawerProgress.on('change', (v) => {
       if (v > 0.001 && last.switch !== 'none') {
         last.switch = 'none';
-        removeGlassButton('switch');
+        if (views) {
+          placeGlassButton({
+            id: 'switch', symbol: '', x: views.x, y: views.y, size: views.height, width: views.width,
+            visible: false, segments: views.segments, selected: views.selected, look: views.look,
+          });
+        } else removeGlassButton('switch');
       } else if (v <= 0.001) tick();
     });
     const off = onGlassButton((id, action) => {

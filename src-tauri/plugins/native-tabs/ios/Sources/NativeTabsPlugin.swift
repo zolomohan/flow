@@ -973,6 +973,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         self.routes = wanted
         changed = true
       }
+      // Coming up from nothing (the app opening, a reload): it rises into
+      // place rather than appearing, once its height is known.
+      let arriving = self.controller == nil || self.container?.isHidden != false
+        || (self.container?.alpha ?? 0) < 0.01 || self.barDown
       guard let controller = self.install(), let container = self.container,
         let host = container.superview
       else {
@@ -1008,6 +1012,15 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       if let span = self.glassSpan(bar, in: host) {
         answer["left"] = Double(span.minX)
         answer["width"] = Double(span.width)
+      }
+      if arriving {
+        container.transform = CGAffineTransform(translationX: 0, y: covered + 24)
+        UIView.animate(
+          withDuration: 0.6, delay: 0.05, usingSpringWithDamping: 0.86, initialSpringVelocity: 0,
+          options: [.allowUserInteraction, .beginFromCurrentState]
+        ) {
+          container.transform = .identity
+        }
       }
       invoke.resolve(answer)
     }
@@ -1306,13 +1319,47 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       control.setTitles(segments.map { $0.title })
       if let look = args.look { control.apply(look) }
       let origin = webview.convert(CGPoint(x: args.x, y: args.y), to: host)
-      control.frame = CGRect(
-        x: origin.x, y: origin.y,
+      // By bounds and centre, which hold while it is sliding in or out.
+      let size = CGSize(
         width: CGFloat(args.width ?? args.size * Double(segments.count)), height: CGFloat(args.size))
+      control.bounds = CGRect(origin: .zero, size: size)
+      control.center = CGPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2)
       if let selected = args.selected, let place = ids.firstIndex(of: selected) {
         control.select(place, animated: !fresh && !control.isHidden)
       }
-      control.isHidden = self.covered || args.visible == false
+      // Asked down (the drawer opening) it slides off to the right with the
+      // page and fades, and comes back the same way, rather than blinking.
+      let hide = self.covered || args.visible == false
+      let showing = !control.isHidden && control.alpha > 0.01
+      if fresh || self.covered {
+        control.layer.removeAllAnimations()
+        control.alpha = 1
+        control.transform = .identity
+        control.isHidden = hide
+      } else if hide && showing {
+        UIView.animate(
+          withDuration: 0.24, delay: 0, options: [.curveEaseIn, .beginFromCurrentState]
+        ) {
+          control.alpha = 0
+          control.transform = CGAffineTransform(translationX: 48, y: 0)
+        } completion: { done in
+          if done, control.alpha < 0.01 {
+            control.isHidden = true
+            control.transform = .identity
+          }
+        }
+      } else if !hide && !showing {
+        control.isHidden = false
+        control.alpha = 0
+        control.transform = CGAffineTransform(translationX: 48, y: 0)
+        UIView.animate(
+          withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
+          options: [.allowUserInteraction, .beginFromCurrentState]
+        ) {
+          control.alpha = 1
+          control.transform = .identity
+        }
+      }
       invoke.resolve()
     }
   }

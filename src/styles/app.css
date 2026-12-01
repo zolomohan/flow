@@ -10001,3 +10001,8 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
 .hero-split-figs em { font-style: normal; font-size: 13px; font-weight: 600; }
 .hero-split-figs em.is-up { color: var(--green-bright, #4ade80); }
 .hero-split-figs em.is-down { color: #ff8a8a; }
+/* The bar runs the card's whole width, edge to edge as the chart above it
+   does, square at both ends; only the figures keep the card's margins. */
+.hero-split-bar { margin-inline: -26px; border-radius: 0; }
+.hero-split-bar i { border-radius: 0; }
+@media (max-width: 760px) { .hero-split-bar { margin-inline: -18px; } }
