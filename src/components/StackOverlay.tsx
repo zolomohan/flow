@@ -61,9 +61,15 @@ function Layer({ children }: { children: ReactNode }) {
     <motion.div
       ref={el}
       className="stack-overlay"
-      initial={{ x: '100%' }}
-      animate={{ x: 0 }}
-      exit={{ x: '100%' }}
+      /* `transform` rather than `x`: motion hands a whole transform to the
+         browser, which runs it on the compositor (the spring as a `linear()`
+         curve), where `x` was stepped from JavaScript on every frame — and
+         stalled on the very frames the page arriving is being drawn. Home,
+         no transform at all, so what is fixed inside is placed against the
+         screen. */
+      initial={{ transform: 'translateX(100%)' }}
+      animate={{ transform: 'translateX(0%)', transitionEnd: { transform: 'none' } }}
+      exit={{ transform: 'translateX(100%)' }}
       transition={{ type: 'spring', stiffness: 420, damping: 42, mass: 0.9 }}
     >
       <motion.div ref={inner} className="stack-overlay-inner" style={{ x }}>

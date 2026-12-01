@@ -13,6 +13,7 @@ import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { Icon } from './Icon';
 import { Answer, PendingCard } from './ChatParts';
 import { AttachButton, AttachedFiles } from './ChatAttach';
+import { rideKeyboard } from '../lib/motion';
 import { createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
 import type { Transaction } from '../lib/types';
 import { onGlassButton, onIOS, placeChatButton, removeGlassButton } from '../lib/nativeTabs';
@@ -82,6 +83,7 @@ export function AddChat({
   const cast = useTransform(p, (v) => 1 - v);
   const panel = useRef<HTMLElement>(null);
   const carrier = useRef<HTMLDivElement>(null);
+  const rideRef = useRef<HTMLDivElement>(null);
   const shadeRef = useRef<HTMLDivElement>(null);
   const leaving = useRef(false);
   const body = useRef<HTMLDivElement>(null);
@@ -99,7 +101,27 @@ export function AddChat({
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);
-    return () => watch.disconnect();
+    /* The keyboard: the shell has already laid the page out for it
+       (`--kb`, `App`), which made the panel shorter. Half open, that moves
+       it up by as much — but only once `span` is measured again, which the
+       observer would do a frame or more later, as a jump. So it is measured
+       now, and the panel slides from where it was to there on the
+       keyboard's timing, as a transform. */
+    const onKeyboard = (e: Event) => {
+      const { duration } = (e as CustomEvent<{ duration: number }>).detail;
+      // Worked out here rather than read off `room`, which catches up with
+      // `span` only on the next frame.
+      const strip = () => (1 - p.get()) * span.get();
+      const was = strip();
+      measure();
+      const ride = rideRef.current;
+      if (ride) rideKeyboard(ride, was - strip(), duration);
+    };
+    window.addEventListener('native-keyboard', onKeyboard);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('native-keyboard', onKeyboard);
+    };
   }, [span]);
 
   // In from below, the way it goes out. Before the first paint, so it is
@@ -349,6 +371,8 @@ export function AddChat({
         onClick={() => settle('close')}
       />
       <div ref={carrier} className="add-chat-carrier">
+      {/* Slid by the shell as the keyboard comes and goes (`App`). */}
+      <div ref={rideRef} className="add-chat-ride">
       <motion.section
         ref={panel}
         className={`add-chat ${full ? 'is-full' : ''}`}
@@ -494,6 +518,7 @@ export function AddChat({
           <motion.div className="add-chat-room" style={{ height: room }} aria-hidden />
         </div>
       </motion.section>
+      </div>
       </div>
     </>
   );

@@ -1,5 +1,27 @@
 import type { Transition, Variants } from 'motion/react';
 
+/** The id a keyboard slide carries, so the next one can find it and stop it. */
+export const KEYBOARD_RIDE = 'keyboard-ride';
+
+/**
+ * Slides something the keyboard has just moved from where it was (`moved`
+ * pixels lower than where the layout now puts it; negative for higher) to
+ * where it now is, on the keyboard's own timing and curve. The layout makes
+ * room for the keyboard in one step and this is how it is seen to move: as a
+ * transform, which the compositor runs, rather than a padding or a height
+ * eased on the main thread and laid out again every frame.
+ */
+export function rideKeyboard(el: HTMLElement, moved: number, duration: number) {
+  for (const a of el.getAnimations()) if (a.id === KEYBOARD_RIDE) a.cancel();
+  if (!duration || Math.abs(moved) < 1) return;
+  const ease = getComputedStyle(document.documentElement).getPropertyValue('--kb-ease').trim() || 'ease-out';
+  const ride = el.animate(
+    [{ transform: `translateY(${moved}px)` }, { transform: 'translateY(0px)' }],
+    { duration, easing: ease },
+  );
+  ride.id = KEYBOARD_RIDE;
+}
+
 /** The spring everything interactive uses — quick, barely any overshoot. */
 export const spring: Transition = {
   type: 'spring',

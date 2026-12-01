@@ -451,10 +451,13 @@
   .scrim {
     align-items: end;
     justify-items: stretch;
+    /* Lifted clear of the keyboard in one step, not by a transition: a
+       padding eased over the keyboard's quarter second laid the whole sheet
+       out again on every frame of it, from the main thread, while the
+       sheet's own height had already jumped — the panel jittered. The
+       shell slides the sheet from where it was to where this puts it, as
+       a transform on the keyboard's own timing (`App`, `native-keyboard`). */
     padding: 0 0 var(--kb, 0px);
-    /* With the keyboard, for as long as it takes (`--kb-ms`, from the iOS
-       app) on the curve it moves on. */
-    transition: padding-bottom var(--kb-ms, 120ms) var(--kb-ease);
   }
   .scrim.is-stacked { padding: 0 0 var(--kb, 0px); }
   /* No blur behind a phone's sheet: the scrim fades in, and a full-screen
@@ -494,10 +497,30 @@
      the Mac's 400px card stranded at the bottom with gaps either side. */
   .sheet.is-confirm { max-width: none; }
   .sheet {
+    position: relative;
     max-width: none;
     max-height: min(92dvh, calc(100dvh - var(--kb, 0px) - var(--safe-t) - 8px));
+    min-height: 0;
     border-radius: var(--r-3xl) var(--r-3xl) 0 0;
     border-bottom: 0;
+    /* Not clipped, so the skirt below can hang out of it. Only the head
+       meets the rounded corners, and it paints nothing of its own there;
+       the body scrolls inside its own box. */
+    overflow: visible;
+  }
+  /* The sheet's paper carries on below its foot, off the bottom of the
+     screen. The keyboard's top corners are rounded and the sheet stops at
+     the keyboard's top edge, so without it the page showed through either
+     side, and through any gap while the two travelled. */
+  .sheet::before {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: -1px;
+    right: -1px;
+    height: 100vh;
+    background: var(--surface);
+    pointer-events: none;
   }
   .sheet-head {
     position: relative;
@@ -1629,7 +1652,8 @@
   z-index: 57;
   pointer-events: none;
 }
-.add-chat-carrier > .add-chat { pointer-events: auto; }
+.add-chat-ride { position: absolute; inset: 0; }
+.add-chat-carrier .add-chat { pointer-events: auto; }
 .add-chat {
   --lift: var(--kb, 0px);
   position: fixed;
@@ -1639,6 +1663,17 @@
   z-index: 57;
   height: calc(100dvh - var(--lift));
   touch-action: none;
+}
+/* The panel's paper carries on behind the keyboard (see `.sheet::before`). */
+.add-chat::before {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  background: var(--surface);
+  pointer-events: none;
 }
 .add-chat-cap {
   position: absolute;
