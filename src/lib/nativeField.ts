@@ -101,6 +101,14 @@ export function useNativeComposer(o: ComposerOptions) {
   }, [active]);
 
   const visible = !o.hidden && !moving;
+  /** Whether a sheet or the like is laid over the page's composer row:
+   *  UIKit's field sits over everything, so it goes down under one. */
+  const covered = () => {
+    const el = o.anchor.current;
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return !uncovered(el, r.left + r.width / 2, r.top + r.height / 2);
+  };
   const place = useRef<(fromRender: boolean) => void>(() => {});
   place.current = (fromRender) => {
     if (!active) return;
@@ -129,7 +137,7 @@ export function useNativeComposer(o: ComposerOptions) {
       leading: o.leading,
       trailing: o.trailing,
       enabled: o.enabled !== false,
-      visible,
+      visible: visible && !covered(),
       focus,
     };
     // The page re-renders on every word of an answer; UIKit only hears of

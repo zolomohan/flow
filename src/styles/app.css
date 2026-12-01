@@ -10124,3 +10124,100 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
   color: var(--ink);
 }
 .auto-strip-off:active { background: var(--surface-inset); }
+
+/* ==================================================================
+   The capture review panel (CaptureReview): a card per capture with what
+   was said as the lead, what Claude read of it under it, and its two
+   answers across the foot, Review the stronger.
+   ================================================================== */
+.rv { display: grid; gap: 12px; padding-bottom: 12px; }
+.rv-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+}
+.rv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rv-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rv-state {
+  flex: none;
+  height: 22px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.rv-state.is-waiting { color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); }
+.rv-state.is-ready { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+.rv-said { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.35; color: var(--ink); }
+.rv-read {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-inset);
+}
+.rv-what { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.rv-what strong,
+.rv-what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-what strong { font-size: 14px; font-weight: 600; color: var(--ink); }
+.rv-what span { font-size: 12.5px; color: var(--ink-3); }
+.rv-amount { flex: none; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); }
+.rv-amount.is-in { color: var(--green); }
+.rv-problem { margin: 0; font-size: 12.5px; color: var(--red); }
+.rv-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
+.rv-dismiss,
+.rv-review {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 42px;
+  border-radius: 99px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.rv-dismiss { background: var(--surface-inset); color: var(--ink-2); }
+.rv-review { background: var(--solid); color: var(--on-solid); }
+.rv-dismiss:active,
+.rv-review:active { transform: scale(0.97); }
+
+/* The review toast on the Mac: amber, waiting on you. */
+.toast-review > svg { color: var(--amber); }
+
+/* The Inbox inside Settings: no screen of its own, the check a full row. */
+.captures-embedded { display: grid; gap: 14px; }
+.captures-embedded .captures-check { justify-content: center; }
+
+/* The invested/return section as the card's foot: a band across its whole
+   width and down to its bottom edge, a shade deeper than the card, the
+   hairline bar along its top and the figures in it. */
+html:not(#_) .hero-split {
+  gap: 12px;
+  margin: 16px -26px -20px;
+  padding: 0 26px 16px;
+  background: rgba(0, 0, 0, 0.16);
+}
+html:not(#_) .hero-split-bar { margin-inline: -26px; }
+@media (max-width: 760px) {
+  html:not(#_) .hero-split { margin: 14px -18px -16px; padding: 0 18px 14px; }
+  html:not(#_) .hero-split-bar { margin-inline: -18px; }
+  html:not(#_) .pf-sleeve .hero-split { margin: 4px -16px -14px; padding: 0 16px 12px; }
+  html:not(#_) .pf-sleeve .hero-split-bar { margin-inline: -16px; }
+}

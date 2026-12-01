@@ -5954,3 +5954,19 @@ html:not(#_) .pf-sleeve .hero-split-bar { margin-inline: -16px; }
     font-size: 16px;
   }
 }
+/* Your chats: the rows straight on the sheet, as an iOS list is, with no
+   box of their own; the + is the head's (sheetGlass). */
+@media (max-width: 760px) {
+  html:not(#_) .ask-chats.is-sheet .ask-chats-list {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    margin: 0 -16px;
+  }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-item { padding-left: 2px; padding-right: 10px; }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-item + .ask-chat-item::before { left: 16px; }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-open { padding-left: 16px; }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-item.is-active { background: none; }
+  html:not(#_) .ask-chats.is-sheet .ask-chat-item.is-active .ask-chat-title { color: var(--blue); }
+  html:not(#_) .ask-chats.is-sheet .ask-chats-label { display: none; }
+}

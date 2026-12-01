@@ -422,10 +422,12 @@ final class GlassToast: UIView {
       spinner = nil
       glyph.isHidden = false
       let ok = arg.tone == "ok"
+      // `review`: something waiting on you (captures to check), not a fault.
+      let review = arg.tone == "review"
       glyph.image = UIImage(
-        systemName: ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill",
+        systemName: review ? "tray.full.fill" : ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill",
         withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
-      glyph.tintColor = ok ? UIColor.systemGreen : UIColor.systemRed
+      glyph.tintColor = review ? UIColor.systemOrange : ok ? UIColor.systemGreen : UIColor.systemRed
     }
     if let title = arg.button, !title.isEmpty {
       let b = button ?? UIButton(type: .system)

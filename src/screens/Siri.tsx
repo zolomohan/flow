@@ -11,6 +11,7 @@ import { dayKey, dayLabel, money, timeLabel } from '../lib/format';
 import type { Capture, TransactionInput } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
 import { PHONE, useMediaQuery } from '../lib/media';
+import { setCaptureReviewOpen, useCaptureReviewOpen } from '../lib/captureReview';
 
 
 /** What a missing field is called where a person can read it. */
@@ -37,21 +38,21 @@ const MISSING: Record<string, string> = {
  * what they became, and reads the figures off the posting rather than off
  * what was heard — correct the transaction and the record of it follows.
  */
-export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) => void }) {
+export function Siri({
+  onOpenTransaction, embedded,
+}: {
+  onOpenTransaction?: (id: string) => void;
+  /** Inside Settings' own page, which has the title and the way back. */
+  embedded?: boolean;
+}) {
   const {
     captures, captureHistory, lastCaptureSync, syncCaptures, settings, saveSetting,
-    accounts, categories, postCapture, reviewCapture, setReviewCapture,
+    accounts, categories, postCapture,
   } = useStore();
   // The capture open in the transaction sheet, by id: the list refreshes
   // under the sheet on every sync, and a copy would go stale in place.
   const [reviewing, setReviewing] = useState<string | null>(null);
   const reviewed = captures.find((c) => c.id === reviewing) ?? null;
-  // Asked for from elsewhere: a toast's Review button.
-  useEffect(() => {
-    if (!reviewCapture) return;
-    setReviewing(reviewCapture);
-    setReviewCapture(null);
-  }, [reviewCapture, setReviewCapture]);
   const auto = settings[CAPTURE_AUTO] !== '0';
   const [checking, setChecking] = useState(false);
   const phone = useMediaQuery(PHONE);
@@ -77,7 +78,8 @@ export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) =
   );
 
   return (
-    <div className="screen has-fold">
+    <div className={embedded ? 'captures-embedded' : 'screen has-fold'}>
+      {embedded ? null : (
       <header className="screen-head">
         <div>
           <PageTitle>Inbox</PageTitle>
@@ -98,6 +100,7 @@ export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) =
           <div className="head-actions">{tools}</div>
         )}
       </header>
+      )}
       {/* On the phone the switch is a row of its own under the head, said in
           words, as a setting is; checking again is the ⋯'s one item. */}
       {phone && (
@@ -118,6 +121,11 @@ export function Siri({ onOpenTransaction }: { onOpenTransaction?: (id: string) =
             onChange={(on) => saveSetting(CAPTURE_AUTO, on ? '1' : '0')}
           />
         </Card>
+      )}
+      {embedded && (
+        <Button tone="secondary" icon="refresh-cw" onClick={check} disabled={checking} className="captures-check">
+          {checking ? 'Checking…' : 'Check for new captures'}
+        </Button>
       )}
 
       {captures.length === 0 ? (
@@ -461,3 +469,121 @@ const SOURCE_ICON: Record<string, string> = {
   sms: 'messages-square',
   typed: 'pencil',
 };
+
+/**
+ * Everything waiting on you, as a panel that opens over whatever page you
+ * are on (from the persistent "to review" toast, or a capture's own
+ * Review): one card per capture with what was said, what Claude read of
+ * it, and what it is still waiting on, and its two answers, Review (the
+ * transaction sheet on Claude's reading, which is what puts it in the
+ * book) and Dismiss. It closes itself once nothing is left.
+ */
+export function CaptureReview() {
+  const {
+    captures, accounts, categories, postCapture, dismissCapture, reviewCapture, setReviewCapture,
+  } = useStore();
+  const open = useCaptureReviewOpen();
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const reviewed = captures.find((c) => c.id === reviewing) ?? null;
+
+  // A capture asked for by id from elsewhere: the panel, open on it.
+  useEffect(() => {
+    if (!reviewCapture) return;
+    setCaptureReviewOpen(true);
+    setReviewing(reviewCapture);
+    setReviewCapture(null);
+  }, [reviewCapture, setReviewCapture]);
+
+  // Nothing left: the panel has done its job.
+  useEffect(() => {
+    if (open && captures.length === 0 && !reviewing) setCaptureReviewOpen(false);
+  }, [open, captures.length, reviewing]);
+
+  return (
+    <>
+      <Sheet
+        open={open}
+        onClose={() => setCaptureReviewOpen(false)}
+        title="To review"
+        subtitle={`${captures.length} waiting`}
+      >
+        <div className="rv">
+          {captures.map((capture) => (
+            <ReviewCard
+              key={capture.id}
+              capture={capture}
+              onReview={() => setReviewing(capture.id)}
+              onDismiss={() => dismissCapture(capture.id)}
+            />
+          ))}
+        </div>
+      </Sheet>
+      <TransactionSheet
+        open={!!reviewed}
+        onClose={() => setReviewing(null)}
+        editing={reviewed ? pendingTransaction(captureInput(reviewed), accounts, categories) : null}
+        onSubmit={(input) => {
+          if (!reviewed) return;
+          const id = reviewed.id;
+          setReviewing(null);
+          void postCapture(id, {
+            ...input,
+            id: null,
+            splits: input.splits?.map((x) => ({ ...x, id: null })),
+            shares: input.shares?.map((x) => ({ ...x, id: null })),
+          }).catch(() => {
+            /* the store has already said what went wrong */
+          });
+        }}
+      />
+    </>
+  );
+}
+
+function ReviewCard({
+  capture, onReview, onDismiss,
+}: { capture: Capture; onReview: () => void; onDismiss: () => void }) {
+  const { accounts, categories } = useStore();
+  const tx = useMemo(
+    () => pendingTransaction(captureInput(capture), accounts, categories),
+    [capture, accounts, categories],
+  );
+  const waiting = capture.problem
+    ? `Couldn't read it`
+    : capture.unresolved.length > 0
+      ? `Needs ${capture.unresolved.map((w) => MISSING[w] ?? w).join(', ').replace(/^no /, '')}`
+      : 'Ready to add';
+  const source = capture.source === 'siri' ? 'Siri' : capture.source === 'share' ? 'Shared' : capture.source === 'image' ? 'Photo' : 'Shortcut';
+  const filed = [tx.accountName, tx.categoryName].filter(Boolean).join(' · ');
+  return (
+    <article className="rv-card">
+      <header className="rv-top">
+        <span className="rv-source">
+          {capture.source === 'siri' ? <SiriMark size={13} /> : <Icon name={SOURCE_ICON[capture.source] ?? 'pencil'} size={13} />}
+          {source} · {dayLabel(capture.capturedAt)}, {timeLabel(capture.capturedAt)}
+        </span>
+        <span className={`rv-state ${capture.problem || capture.unresolved.length ? 'is-waiting' : 'is-ready'}`}>
+          {waiting}
+        </span>
+      </header>
+      {capture.said && <p className="rv-said">“{capture.said}”</p>}
+      <div className="rv-read">
+        <span className="rv-what">
+          <strong>{tx.merchant || capture.categoryName || 'Nothing read yet'}</strong>
+          <span>{filed || 'No account or category yet'}</span>
+        </span>
+        <span className={`rv-amount ${tx.kind === 'income' ? 'is-in' : ''}`}>
+          {tx.amount ? money(tx.amount) : '—'}
+        </span>
+      </div>
+      {capture.problem && <p className="rv-problem">{capture.problem}</p>}
+      <div className="rv-actions">
+        <button type="button" className="rv-dismiss" onClick={onDismiss}>Dismiss</button>
+        <button type="button" className="rv-review" onClick={onReview}>
+          Review
+          <Icon name="chevron-right" size={15} />
+        </button>
+      </div>
+    </article>
+  );
+}

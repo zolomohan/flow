@@ -33,7 +33,7 @@ import { Toasts } from './components/Toasts';
 import { Button, Empty } from './components/ui';
 import { Overview } from './screens/Overview';
 import { Transactions } from './screens/Transactions';
-import { Siri } from './screens/Siri';
+import { CaptureReview, Siri } from './screens/Siri';
 import { Ask } from './screens/Ask';
 import { Planned } from './screens/Planned';
 import { Accounts } from './screens/Accounts';
@@ -319,11 +319,9 @@ function Shell() {
   } = useHistory('overview');
   // Receipts, screenshots and statements shared to Flow from other apps.
   useSharedInbox(ready, () => setRoute('ask'));
-  // A toast's Review button: the Inbox opens the capture itself.
-  const { reviewCapture, viewTransaction, setViewTransaction } = useStore();
-  useEffect(() => {
-    if (reviewCapture) setRoute('siri');
-  }, [reviewCapture, setRoute]);
+  // A toast's Review button opens the capture in the review panel
+  // (`CaptureReview`, mounted below), over whatever page is up.
+  const { viewTransaction, setViewTransaction } = useStore();
   /* The tab under the pages pushed over it on the phone: the last one shown.
      Back from a page lands on it whenever the trail goes back to it. */
   const lastTabRef = useRef<Route>('overview');
@@ -1175,6 +1173,7 @@ function Shell() {
         onUseTemplate={useTemplate}
         onOpenTransaction={openTransaction}
       />
+      <CaptureReview />
       <Toasts />
     </div>
   );

@@ -253,7 +253,8 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
     ],
     bottom: safeAreaBottom() + 10,
     lift: 8,
-    hidden: !arrived,
+    // Down under the chats sheet (and any other laid over the page).
+    hidden: !arrived || listOpen,
     focus: true,
   });
 
@@ -292,17 +293,25 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
             /* On the phone the chats are a sheet of their own: a new one at
                the top, then every kept chat as a full-width row with its
                rename and delete beside it. */
-            <Sheet open={listOpen} onClose={() => setListOpen(false)} title="Your chats">
+            <Sheet
+              open={listOpen}
+              onClose={() => setListOpen(false)}
+              title="Your chats"
+              // A new chat is the head's one action, a + at its right.
+              footer={
+                <div className="foot-actions">
+                  <Button
+                    tone="primary"
+                    data-glass-symbol="plus"
+                    onClick={() => { setListOpen(false); newChat(); }}
+                    disabled={busy}
+                  >
+                    New chat
+                  </Button>
+                </div>
+              }
+            >
               <div className="ask-chats is-sheet">
-                <button
-                  type="button"
-                  className="ask-chats-new"
-                  onClick={() => { setListOpen(false); newChat(); }}
-                  disabled={busy}
-                >
-                  <span className="ask-chats-new-icon"><Icon name="plus" size={17} /></span>
-                  New chat
-                </button>
     <div className="ask-chats-list">
                       {chat.chats.length === 0 && <p className="ask-chats-none">Chats you save are kept here.</p>}
                       {chat.chats.map((c) => (

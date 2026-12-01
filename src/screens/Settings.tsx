@@ -1,3 +1,4 @@
+import { Siri } from './Siri';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { getVersion } from '@tauri-apps/api/app';
@@ -41,7 +42,7 @@ import { PHONE, useMediaQuery } from '../lib/media';
 type Section =
   | 'profile'
   | 'appearance' | 'accessibility'
-  | 'transactions' | 'privacy'
+  | 'transactions' | 'captures' | 'privacy'
   | 'claude' | 'sync' | 'backups' | 'data'
   | 'about';
 
@@ -65,6 +66,8 @@ const GROUPS: SectionInfo[][] = [
   [
     { value: 'transactions', label: 'Transactions', icon: 'receipt', tint: '#30b0c7',
       blurb: 'What a new entry needs, what the Inbox logs, and how numbers and weeks read.' },
+    { value: 'captures', label: 'Siri & Shortcuts', icon: 'sparkles', tint: '#bf5af2',
+      blurb: 'What Siri, Shortcuts and the share sheet send in, and what it waits on you for.' },
     { value: 'privacy', label: 'Privacy', icon: 'eye-off', tint: '#636366',
       blurb: 'What the screen shows to whoever else is looking at it.' },
   ],
@@ -229,6 +232,7 @@ function SectionBody({ section }: { section: Section }) {
     case 'appearance': return <AppearancePanel />;
     case 'accessibility': return <AccessibilityPanel />;
     case 'transactions': return <TransactionsPanel />;
+    case 'captures': return <Siri embedded />;
     case 'privacy': return <PrivacyPanel />;
     case 'claude': return <ClaudePanel />;
     case 'sync': return <><WifiCard /><ShareCard /></>;

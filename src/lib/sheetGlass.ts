@@ -68,7 +68,12 @@ function slotsOf(head: HTMLElement): { leading: Slot | null; trailing: Slot | nu
     ':scope > .sheet-head-action > .foot-actions:last-child > .btn-primary',
   );
   if (confirm) {
-    trailing = { el: confirm, symbol: 'checkmark', prominent: true, disabled: confirm.disabled };
+    // Its own symbol when it says one (`data-glass-symbol`: Your chats' +),
+    // in plain glass; else the confirm's tick in the accent.
+    const own = confirm.dataset.glassSymbol;
+    trailing = own
+      ? { el: confirm, symbol: own, disabled: confirm.disabled }
+      : { el: confirm, symbol: 'checkmark', prominent: true, disabled: confirm.disabled };
   } else {
     // A head with its close at the right (the record picker).
     const close = head.querySelector<HTMLElement>(':scope > .icon-btn[aria-label="Close"]');
