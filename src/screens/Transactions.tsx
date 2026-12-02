@@ -51,14 +51,14 @@ type PaidBy = 'anyone' | 'me' | 'others';
 const PAID_BY: SegmentOption<PaidBy>[] = [
   { value: 'anyone', label: 'Anyone' },
   { value: 'me', label: 'Me' },
-  { value: 'others', label: 'Someone else', icon: 'handshake' },
+  { value: 'others', label: 'Someone else' },
 ];
 
 const KIND_FILTERS: SegmentOption<KindFilter>[] = [
   { value: 'all', label: 'All' },
-  { value: 'expense', label: 'Out', icon: 'arrow-up-right' },
-  { value: 'income', label: 'In', icon: 'arrow-down-left' },
-  { value: 'transfer', label: 'Moved', icon: 'arrow-left-right' },
+  { value: 'expense', label: 'Expense' },
+  { value: 'income', label: 'Income' },
+  { value: 'transfer', label: 'Transfer' },
 ];
 
 const RANGES: SegmentOption<Range>[] = [
@@ -689,7 +689,7 @@ export function Transactions({
       { icon: 'folder', label: 'Folder', tone: 'blue', onClick: () => openTags(tx, 'folders') },
       { icon: 'bookmark', label: 'Label', tone: 'purple', onClick: () => openTags(tx, 'labels') },
       ...(onAskAbout || onQuickAsk
-        ? [{ icon: 'sparkles', label: 'Ask AI', tone: 'green' as const, onClick: () => askAboutOne(tx) }]
+        ? [{ icon: 'sparkles', label: 'Ask Claude', tone: 'green' as const, onClick: () => askAboutOne(tx) }]
         : []),
     ],
   });

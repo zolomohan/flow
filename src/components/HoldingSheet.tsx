@@ -19,8 +19,8 @@ import type { Holding, HoldingKind, LotKind, Scheme } from '../lib/types';
 
 /** Which kind of deposit, once the sheet is already on deposits. */
 const DEPOSIT_KINDS: SegmentOption<HoldingKind>[] = [
-  { value: 'fd', label: 'Fixed', icon: 'landmark', accent: 'var(--blue)' },
-  { value: 'rd', label: 'Recurring', icon: 'repeat', accent: 'var(--blue)' },
+  { value: 'fd', label: 'Fixed', icon: 'landmark' },
+  { value: 'rd', label: 'Recurring', icon: 'repeat' },
 ];
 
 const PURITIES: SegmentOption<string>[] = [
@@ -33,8 +33,8 @@ const PURITIES: SegmentOption<string>[] = [
 type Source = 'post' | 'link' | 'none';
 
 const SOURCES: SegmentOption<Source>[] = [
-  { value: 'post', label: 'New transfer', icon: 'arrow-left-right' },
-  { value: 'link', label: 'Existing record', icon: 'search' },
+  { value: 'post', label: 'Add record', icon: 'plus' },
+  { value: 'link', label: 'Link a record', icon: 'link' },
   { value: 'none', label: 'Not recorded', icon: 'circle-dashed' },
 ];
 

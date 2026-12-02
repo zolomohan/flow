@@ -21,9 +21,9 @@ import type { Debt, DebtDirection, DebtPayment } from '../lib/types';
 type RecordWay = 'none' | 'link' | 'write';
 
 const RECORD_WAYS: SegmentOption<RecordWay>[] = [
-  { value: 'none', label: 'Not recorded', icon: 'circle-dashed' },
-  { value: 'link', label: 'Link a record', icon: 'link' },
   { value: 'write', label: 'Add record', icon: 'plus' },
+  { value: 'link', label: 'Link a record', icon: 'link' },
+  { value: 'none', label: 'Not recorded', icon: 'circle-dashed' },
 ];
 
 /** A repayment asks the same question, in the order it is usually answered:

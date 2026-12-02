@@ -72,7 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'overview', label: 'Dashboard', icon: 'layout-dashboard' },
       { id: 'transactions', label: 'Transactions', icon: 'list-filter' },
-      { id: 'ask', label: 'Ask', icon: 'messages-square' },
+      { id: 'ask', label: 'Ask Claude', icon: 'messages-square' },
       { id: 'planned', label: 'Planned', icon: 'repeat' },
     ],
   },

@@ -118,7 +118,7 @@ export function Portfolio({
             the value card, at its top right, as a holding's page has it: it
             belongs to the line it draws. */}
         <header className="screen-head cards-head">
-          <h1>Assets</h1>
+          <h1>Investments</h1>
         </header>
 
         {open.length > 0 && (
@@ -215,7 +215,7 @@ export function Portfolio({
   return (
     <div className="screen portfolio">
       <header className="screen-head">
-        <h1>Assets</h1>
+        <h1>Investments</h1>
       </header>
 
       {open.length > 0 && (

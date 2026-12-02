@@ -25,9 +25,9 @@ export interface PlanDraft {
 }
 
 const KINDS: { value: TxKind; label: string; icon: string; accent: string }[] = [
-  { value: 'expense', label: 'Goes out', icon: 'arrow-up-right', accent: 'var(--red)' },
-  { value: 'income', label: 'Comes in', icon: 'arrow-down-left', accent: 'var(--green)' },
-  { value: 'transfer', label: 'Moves', icon: 'arrow-left-right', accent: 'var(--blue)' },
+  { value: 'expense', label: 'Expense', icon: 'arrow-up-right', accent: 'var(--ink)' },
+  { value: 'income', label: 'Income', icon: 'arrow-down-left', accent: 'var(--green)' },
+  { value: 'transfer', label: 'Transfer', icon: 'arrow-left-right', accent: 'var(--blue)' },
 ];
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
