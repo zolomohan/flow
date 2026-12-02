@@ -365,7 +365,7 @@ export function Overview({
             {portfolio.sleeves.length > 0 && (
               <Card className="wealth-card">
                 <CardHead
-                  title="Assets"
+                  title="Investments"
                   hint="At today's prices"
                   action={
                     <Button
@@ -382,6 +382,10 @@ export function Overview({
                   <BigMoney value={portfolio.value} className="figure-value" />
                   {portfolio.gainPct === null ? (
                     <span className="delta delta-flat">nothing bought to compare against</span>
+                  ) : portfolio.value === 0 && portfolio.gain < 0 ? (
+                    /* Worth nothing against money put in is a price not yet
+                       fetched, not a total loss. */
+                    <span className="delta delta-flat">no price yet</span>
                   ) : (
                     <span className={`delta ${portfolio.gain >= 0 ? 'is-good' : 'is-bad'}`}>
                       <Icon
