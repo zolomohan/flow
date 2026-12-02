@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open as pickFiles } from '@tauri-apps/plugin-dialog';
 import { Icon } from '../components/Icon';
-import { Button, Confirm, GlassMenu, Sheet } from '../components/ui';
+import { Button, Confirm, Empty, GlassMenu, Sheet } from '../components/ui';
 import { Answer, PendingCard } from '../components/ChatParts';
 import { api, isDesktop } from '../lib/api';
 import {
@@ -313,7 +313,9 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
             >
               <div className="ask-chats is-sheet">
     <div className="ask-chats-list">
-                      {chat.chats.length === 0 && <p className="ask-chats-none">Chats you save are kept here.</p>}
+                      {chat.chats.length === 0 && (phone
+                        ? <Empty art="inbox" title="No saved chats" body="Chats you save are kept here." />
+                        : <p className="ask-chats-none">Chats you save are kept here.</p>)}
                       {chat.chats.map((c) => (
                         <div key={c.id} className={`ask-chat-item ${c.id === chat.chatId ? 'is-active' : ''}`}>
                           {renaming?.id === c.id ? (
@@ -379,7 +381,9 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
               >
                 <div className="ask-chats-label">Your chats</div>
                 <div className="ask-chats-list">
-                  {chat.chats.length === 0 && <p className="ask-chats-none">Chats you save are kept here.</p>}
+                  {chat.chats.length === 0 && (phone
+                        ? <Empty art="inbox" title="No saved chats" body="Chats you save are kept here." />
+                        : <p className="ask-chats-none">Chats you save are kept here.</p>)}
                   {chat.chats.map((c) => (
                     <div key={c.id} className={`ask-chat-item ${c.id === chat.chatId ? 'is-active' : ''}`}>
                       {renaming?.id === c.id ? (

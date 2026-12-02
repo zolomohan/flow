@@ -265,8 +265,6 @@ export function PlanSheet({
                 options={CADENCES.map((c) => ({
                   value: c.value,
                   label: c.label,
-                  icon: 'repeat',
-                  color: 'var(--ink-3)',
                 }))}
                 value={cadence}
                 onChange={(v) => setCadence((v as PlanCadence) ?? 'monthly')}

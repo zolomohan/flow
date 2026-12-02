@@ -155,10 +155,15 @@ export function Segmented<T extends string>({
 
 /* ------------------------------------------------------------------ Fields */
 
+/** The label of the field a control sits in, so a picker opened from it is
+ *  headed with the field's own name ("How often") rather than "Select". */
+const FieldLabel = createContext<string | null>(null);
+
 export function Field({
   label, hint, error, children,
 }: { label: string; hint?: string; error?: string | null; children: ReactNode }) {
   return (
+    <FieldLabel.Provider value={label}>
     <label className="field">
       <span className="field-label">
         {label}
@@ -178,6 +183,7 @@ export function Field({
         )}
       </AnimatePresence>
     </label>
+    </FieldLabel.Provider>
   );
 }
 
@@ -272,6 +278,7 @@ export function Select({
   const [query, setQuery] = useState('');
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const fieldLabel = useContext(FieldLabel);
   const selected = options.find((o) => o.value === value) ?? null;
   /* On the phone a dropdown opens as a screen of its own: every option on a
      full-width row, nothing cut short, and a filter whenever the list is
@@ -404,14 +411,16 @@ export function Select({
               } ${option.heading ? 'is-heading' : ''}`}
               onClick={() => { onChange(option.value); setOpen(false); }}
             >
-              <span
-                className={`swatch ${option.logo || option.tile ? 'has-logo' : ''}`}
-                style={option.logo || option.tile ? { color: option.color } : { background: option.color ?? 'var(--ink-3)' }}
-              >
-                {option.logo
-                  ? <img className="account-logo" src={option.logo} alt="" draggable={false} />
-                  : option.icon && <Icon name={option.icon} size={12} strokeWidth={2.2} />}
-              </span>
+              {(option.logo || option.icon || option.color) && (
+                <span
+                  className={`swatch ${option.logo || option.tile ? 'has-logo' : ''}`}
+                  style={option.logo || option.tile ? { color: option.color } : { background: option.color ?? 'var(--ink-3)' }}
+                >
+                  {option.logo
+                    ? <img className="account-logo" src={option.logo} alt="" draggable={false} />
+                    : option.icon && <Icon name={option.icon} size={12} strokeWidth={2.2} />}
+                </span>
+              )}
               <span className="select-option-label">{option.label}</span>
               {(option.hint ?? (term ? option.under : null)) && (
                 <span className="select-option-hint">{option.hint ?? option.under}</span>
@@ -429,7 +438,7 @@ export function Select({
       className="select-screen"
       role="dialog"
       aria-modal="true"
-      aria-label={title ?? placeholder}
+      aria-label={title ?? fieldLabel ?? placeholder}
       /* A whole transform rather than motion's `y`, so it runs as a web
          animation on the compositor: `y` is stepped from JavaScript every
          frame, on the same thread that is laying out the long list inside
@@ -443,7 +452,7 @@ export function Select({
         <button type="button" className="sheet-head-cancel" onClick={() => setOpen(false)} aria-label="Close">
           <Icon name="x" size={18} strokeWidth={2.4} />
         </button>
-        <h2 className="sheet-title">{title ?? placeholder.replace(/…$/, '')}</h2>
+        <h2 className="sheet-title">{title ?? fieldLabel ?? placeholder.replace(/…$/, '')}</h2>
         <span aria-hidden />
       </header>
       <div className="select-screen-list">{body}</div>
@@ -488,14 +497,16 @@ export function Select({
       >
         {selected ? (
           <span className="select-value">
-            <span
-              className={`swatch ${selected.logo || selected.tile ? 'has-logo' : ''}`}
-              style={selected.logo || selected.tile ? { color: selected.color } : { background: selected.color ?? 'var(--ink-3)' }}
-            >
-              {selected.logo
-                ? <img className="account-logo" src={selected.logo} alt="" draggable={false} />
-                : selected.icon && <Icon name={selected.icon} size={12} strokeWidth={2.2} />}
-            </span>
+            {(selected.logo || selected.icon || selected.color) && (
+              <span
+                className={`swatch ${selected.logo || selected.tile ? 'has-logo' : ''}`}
+                style={selected.logo || selected.tile ? { color: selected.color } : { background: selected.color ?? 'var(--ink-3)' }}
+              >
+                {selected.logo
+                  ? <img className="account-logo" src={selected.logo} alt="" draggable={false} />
+                  : selected.icon && <Icon name={selected.icon} size={12} strokeWidth={2.2} />}
+              </span>
+            )}
             {selected.label}
           </span>
         ) : (

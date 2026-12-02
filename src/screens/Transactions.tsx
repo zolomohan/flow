@@ -1257,20 +1257,25 @@ export function Transactions({
           title="Filters"
           footer={
             <>
-              <Button
-                tone="ghost"
-                onClick={() => {
-                  clearFilters();
-                  setKind('all');
-                  setRange('all');
-                }}
-                disabled={phoneFilterCount === 0}
-              >
-                Reset
-              </Button>
-              <Button tone="primary" onClick={() => setShowFilters(false)}>
-                {loading ? 'Show' : `Show ${total.toLocaleString('en-IN')}`}
-              </Button>
+              <div className="foot-lead">
+                <Button
+                  tone="ghost"
+                  icon="undo-2"
+                  onClick={() => {
+                    clearFilters();
+                    setKind('all');
+                    setRange('all');
+                  }}
+                  disabled={phoneFilterCount === 0}
+                >
+                  Reset filters
+                </Button>
+              </div>
+              <div className="foot-actions">
+                <Button tone="primary" onClick={() => setShowFilters(false)}>
+                  {loading ? 'Show' : `Show ${total.toLocaleString('en-IN')}`}
+                </Button>
+              </div>
             </>
           }
         >

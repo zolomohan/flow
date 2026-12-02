@@ -582,11 +582,7 @@
     padding: 0;
     border-radius: 99px;
   }
-  .sheet-head-cancel {
-    justify-self: start;
-    background: var(--surface-inset);
-    color: var(--ink-2);
-  }
+  .sheet-head-cancel { justify-self: start; }
   .sheet-head-action { justify-self: end; display: flex; min-width: 0; }
   .sheet-head-action > *,
   .sheet-head-action .foot-actions > * { display: none; }
@@ -4764,10 +4760,6 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   background: var(--surface);
   box-shadow: 0 0 0 8px var(--bg);
 }
-.select-screen-head .sheet-head-cancel {
-  background: var(--surface);
-  border: 1px solid var(--line-soft);
-}
 /* 16px, so iOS doesn't zoom the page to type. */
 .select-screen .select-search input { font-size: 16px; }
 .select-screen .select-group,
@@ -5052,28 +5044,17 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   .ask-composer.is-native .ask-attached { padding: 0 2px 6px; }
 }
 
-/* The + panel's head reads as Ask's: a glass circle, the title beside it at
-   a page title's size, and the one action as a glass circle at the right. */
-.add-chat-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 2px;
-}
-.add-chat-title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  text-align: left;
-  font-size: 23px;
-  font-weight: 600;
-  letter-spacing: var(--tight);
-}
-@media (max-width: 400px) { .add-chat-title { font-size: 21px; } }
+/* Every sheet's head buttons, whichever sheet drew them: the same glass
+   circle at the same size, so a sheet's way out and its one action look
+   alike everywhere (UIKit draws its own over these on the iPhone). */
+.add-chat-title { margin: 0; letter-spacing: normal; }
 .add-chat-manual,
-.add-chat-close {
-  width: 44px;
-  height: 44px;
+.add-chat-close,
+.sheet > .sheet-head > .sheet-head-cancel,
+.sheet > .sheet-head > .icon-btn[aria-label="Back"],
+.select-screen-head > .sheet-head-cancel {
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--glass-border);
   background: var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -5081,8 +5062,14 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   box-shadow: var(--glass-shadow);
   color: var(--ink);
 }
-.add-chat-manual.is-spacer { display: none; }
-:root:not([data-theme='light']) :is(.add-chat-manual, .add-chat-close) { color: var(--glass-ink); }
+.add-chat-manual.is-spacer { visibility: hidden; }
+:root:not([data-theme='light']) :is(.add-chat-manual, .add-chat-close, .sheet > .sheet-head > .sheet-head-cancel, .sheet > .sheet-head > .icon-btn[aria-label="Back"], .select-screen-head > .sheet-head-cancel) { color: var(--glass-ink); }
+/* A head action that says its own symbol (Your chats' new chat) shows it
+   rather than the tick. */
+.sheet-head-action .btn-primary[data-glass-symbol="plus"]::after {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+}
 .add-chat-log { border-top: 0; }
 
 /* Searching the ledger on the iPhone: the title steps aside to the left and
