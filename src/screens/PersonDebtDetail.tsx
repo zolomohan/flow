@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { PersonAvatar } from '../components/People';
 import { useOpensAtTop } from '../lib/detailScroll';
 import { DebtTimeline, debtEvents, useDebtEntries } from '../components/DebtTimeline';
 import { motion } from 'motion/react';
@@ -7,7 +8,7 @@ import { useStackPage } from '../lib/stack';
 import { BigMoney } from '../components/Money';
 import { AddMenu, Card, CardHead, type AddMenuItem } from '../components/ui';
 import type { DebtPerson } from '../lib/debts';
-import { dayLabel, debtProgress, initials, isShareOfBill, money } from '../lib/format';
+import { dayLabel, debtProgress, isShareOfBill, money } from '../lib/format';
 import { Figure } from './DebtDetail';
 import type { Debt, DebtAddition, DebtPayment, Transaction } from '../lib/types';
 
@@ -70,7 +71,7 @@ export function PersonDebtDetail({
       <header className="screen-head detail-head">
         <div className="detail-id">
           <GlassBack onBack={onBack} label="Back to Debts" />
-          <span className="debt-avatar">{initials(person.counterparty)}</span>
+          <PersonAvatar name={person.counterparty} />
           <div>
             <h1>{person.counterparty}</h1>
             <p>

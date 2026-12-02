@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { PersonAvatar } from './People';
 import { Icon } from './Icon';
 import { AccountMark, MerchantLogo, accountTint } from './MerchantLogo';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
-import { debtProgress, initials, isShareOfBill, monthKey, monthLabel, money, shortDayLabel } from '../lib/format';
+import { debtProgress, isShareOfBill, monthKey, monthLabel, money, shortDayLabel } from '../lib/format';
 import type { Account, Debt, DebtAddition, DebtPayment, Paise, Transaction } from '../lib/types';
 
 /**
@@ -478,7 +479,7 @@ function DebtEventRow({
                         person.you ? 'is-you' : ''
                       }`}
                     >
-                      <span className="tx-part-mark">{person.you ? 'You' : initials(person.name)}</span>
+                      <PersonAvatar name={person.name} className="tx-part-mark" label={person.you ? 'You' : undefined} />
                       <span className="tx-part-main">
                         <span className="tx-part-name">{person.you ? 'Your part' : person.name}</span>
                         {person.status && <span className="tx-part-sub">{person.status}</span>}

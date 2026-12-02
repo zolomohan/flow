@@ -67,6 +67,7 @@ fn named_key(table: &str) -> Option<&'static [&'static str]> {
         "holdings" => &["kind", "name"],
         "plans" => &["kind", "name"],
         "captures" => &["digest"],
+        "people" => &["name"],
         "card_terms" => &["account_id", "effective_on"],
         _ => return None,
     })

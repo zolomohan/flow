@@ -18,7 +18,8 @@ import {
   type Display, type Theme,
 } from './display';
 import { isDeposit } from './types';
-import { setNativeGround } from './nativeTabs';
+import { onIOS, setNativeGround } from './nativeTabs';
+import { refreshPeople } from './contacts';
 import { nudgeWifiSync, useWifiAutoSync } from './wifiSync';
 import type {
   Account,
@@ -47,6 +48,8 @@ import type {
   FolderInput,
   Label,
   LabelInput,
+  Person,
+  PersonInput,
   Overview,
   Plan,
   PlanInput,
@@ -126,6 +129,14 @@ interface Store {
   holdings: Holding[];
   /** Every label in the book, with how many postings carry each. */
   labels: Label[];
+  /** Everyone the phone's Contacts has told the book about, by name. */
+  people: Person[];
+  savePerson: (input: PersonInput) => Promise<Person>;
+  savePeople: (inputs: PersonInput[]) => Promise<Person[]>;
+  deletePerson: (id: string) => Promise<void>;
+  /** Brings people level with the iPhone's Contacts; answers how many
+   *  changed. Nothing anywhere but the phone. */
+  refreshContacts: () => Promise<number>;
   /** Every folder, with what it holds already added up. */
   folders: Folder[];
   /** Saved transaction templates, what you reach for most first. */
@@ -277,6 +288,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [debts, setDebts] = useState<Debt[]>([]);
   const [holdings, setHoldings] = useState<Holding[]>([]);
   const [labels, setLabels] = useState<Label[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [captures, setCaptures] = useState<Capture[]>([]);
   const [captureHistory, setCaptureHistory] = useState<Capture[]>([]);
@@ -392,7 +404,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       let [
         nextAccounts, nextCategories, nextUsage, nextDebts, nextHoldings, nextOverview,
         nextSettings, nextLabels, nextTemplates, nextPlans, nextCaptures, nextSpoken,
-        nextFolders,
+        nextFolders, nextPeople,
       ] = await Promise.all([
         api.listAccounts(),
         api.listCategories(),
@@ -407,6 +419,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         api.listCaptures(),
         api.captureHistory(),
         api.listFolders(),
+        // Faces are a nicety: a book that can't list them still opens.
+        api.listPeople().catch(() => [] as Person[]),
       ]);
       // After the first read, a transition: the redraw of everything that
       // reads the book is broken up and gives way to whatever is moving, a
@@ -431,6 +445,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       setSettings(nextSettings);
       setLabels(nextLabels);
+      setPeople(nextPeople);
       setFolders(nextFolders);
       setTemplates(nextTemplates);
       setPlans(nextPlans);
@@ -577,6 +592,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Prices go stale overnight, so top them up once after the book loads. Doing
   // it here rather than inside the screen keeps the Overview's net worth right
   // even when the Investments screen is never opened.
+  // On the phone, people are read again from Contacts once a launch: a new
+  // photo or number, and names in the book that match a contact exactly.
+  // Never asks for access; Settings › Contacts does that.
+  const peopleRef = useRef(people);
+  peopleRef.current = people;
+  const debtsRef = useRef(debts);
+  debtsRef.current = debts;
+  const refreshContacts = useCallback(async () => {
+    if (!onIOS) return 0;
+    const merchants = await api.knownMerchants().catch(() => [] as string[]);
+    const names = [...debtsRef.current.map((d) => d.counterparty), ...merchants];
+    return refreshPeople(peopleRef.current, names, async (inputs) => {
+      await api.savePeople(inputs);
+      setRevision((r) => r + 1);
+      nudgeWifiSync();
+    });
+  }, []);
+  const contactsRead = useRef(false);
+  useEffect(() => {
+    if (!ready || contactsRead.current || !onIOS) return;
+    contactsRead.current = true;
+    refreshContacts().catch(() => {});
+  }, [ready, refreshContacts]);
+
   const primed = useRef(false);
   useEffect(() => {
     if (!ready || primed.current || !holdings.length) return;
@@ -599,6 +638,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       debts,
       holdings,
       labels,
+      people,
+      savePerson: (input) => mutate(() => api.savePerson(input)),
+      savePeople: (inputs) => mutate(() => api.savePeople(inputs)),
+      deletePerson: (id) => mutate(() => api.deletePerson(id)),
+      refreshContacts,
       folders,
       templates,
       plans,
@@ -793,6 +837,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       debts,
       holdings,
       labels,
+      people,
+      refreshContacts,
       folders,
       templates,
       plans,

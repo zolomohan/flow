@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from './Icon';
 import { DateField } from './DateField';
 import { TransactionPicker } from './TransactionPicker';
+import { ContactOption, ContactPickButton, useContactMatches, useRememberContact } from './People';
 import {
   Button, Confirm, Field, OptionRail, Segmented, Sheet, Switch, TextInput,
   type SegmentOption, type SelectOption,
@@ -121,6 +122,9 @@ export function DebtSheet({
       .filter((name) => name.toLowerCase().includes(term) && name.toLowerCase() !== term)
       .slice(0, 6);
   }, [known, counterparty]);
+  // And whoever in the iPhone's Contacts the name could be.
+  const contactMatches = useContactMatches(counterparty, suggesting, known);
+  const rememberContact = useRememberContact();
 
   // Writing the record is for a debt being entered now: an edit that offered
   // it would write a second debt beside the one being changed, since the
@@ -231,7 +235,7 @@ export function DebtSheet({
                 its colours, its idea of a highlight — which is why the names
                 were barely legible against this sheet. This is the same
                 listbox the rest of the app opens. */}
-            <div className="suggest">
+            <div className="suggest person-field">
               <TextInput
                 value={counterparty}
                 placeholder="Suhruth"
@@ -245,8 +249,15 @@ export function DebtSheet({
                 onBlur={() => setSuggesting(false)}
                 onKeyDown={(e) => e.key === 'Escape' && setSuggesting(false)}
               />
+              <ContactPickButton
+                onPick={(name) => {
+                  setCounterparty(name);
+                  setSuggesting(false);
+                  setError(null);
+                }}
+              />
               <AnimatePresence>
-                {suggesting && suggestions.length > 0 && (
+                {suggesting && suggestions.length + contactMatches.length > 0 && (
                   <motion.div
                     className="select-menu suggest-menu"
                     variants={popover}
@@ -271,6 +282,18 @@ export function DebtSheet({
                         <Icon name="user-round" size={14} />
                         <span className="select-option-label">{name}</span>
                       </button>
+                    ))}
+                    {contactMatches.map((contact) => (
+                      <ContactOption
+                        key={contact.id}
+                        contact={contact}
+                        onChoose={(c) => {
+                          rememberContact(c);
+                          setCounterparty(c.name);
+                          setSuggesting(false);
+                          setError(null);
+                        }}
+                      />
                     ))}
                   </motion.div>
                 )}

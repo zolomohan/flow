@@ -50,6 +50,8 @@
 	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo of a receipt or bill for Claude to log.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Offer the people in your contacts, with their photos, when you name who you paid, split with or lent to.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

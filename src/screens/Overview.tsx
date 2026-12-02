@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { personNamed } from '../lib/contacts';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../components/Icon';
 import { MonthNav, periodLabel } from '../components/MonthNav';
@@ -72,7 +73,7 @@ export function Overview({
 }) {
   const {
     overview, accounts, holdings, debts, plans, month, setMonth, span, setSpan,
-    listTransactions, revision,
+    listTransactions, revision, people: faces,
   } = useStore();
   const [recent, setRecent] = useState<Transaction[]>([]);
   const [portfolioLine, setPortfolioLine] = useState<Paise[] | null>(null);
@@ -456,7 +457,11 @@ export function Overview({
                       <strong>{money(amount)}</strong>
                       <span className="debt-faces">
                         {people.slice(0, 4).map((name) => (
-                          <i key={name} title={name}>{initials(name)}</i>
+                          <i key={name} title={name} className={personNamed(faces, name)?.photo ? 'has-photo' : undefined}>
+                            {personNamed(faces, name)?.photo
+                              ? <img src={personNamed(faces, name)!.photo!} alt="" />
+                              : initials(name)}
+                          </i>
                         ))}
                         {people.length > 4 && <i className="is-more">+{people.length - 4}</i>}
                         {people.length === 0 && <em>No one</em>}

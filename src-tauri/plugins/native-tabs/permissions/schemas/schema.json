@@ -307,6 +307,18 @@
           "markdownDescription": "Denies the confirm command without any pre-configured scope."
         },
         {
+          "description": "Enables the contacts_access command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-contacts-access",
+          "markdownDescription": "Enables the contacts_access command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the contacts_access command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-contacts-access",
+          "markdownDescription": "Denies the contacts_access command without any pre-configured scope."
+        },
+        {
           "description": "Enables the focus_field command without any pre-configured scope.",
           "type": "string",
           "const": "allow-focus-field",
@@ -317,6 +329,18 @@
           "type": "string",
           "const": "deny-focus-field",
           "markdownDescription": "Denies the focus_field command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_contacts command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-contacts",
+          "markdownDescription": "Enables the get_contacts command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_contacts command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-contacts",
+          "markdownDescription": "Denies the get_contacts command without any pre-configured scope."
         },
         {
           "description": "Enables the haptic command without any pre-configured scope.",
@@ -341,6 +365,18 @@
           "type": "string",
           "const": "deny-pick-attachments",
           "markdownDescription": "Denies the pick_attachments command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the pick_contact command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pick-contact",
+          "markdownDescription": "Enables the pick_contact command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pick_contact command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pick-contact",
+          "markdownDescription": "Denies the pick_contact command without any pre-configured scope."
         },
         {
           "description": "Enables the pick_date command without any pre-configured scope.",
@@ -425,6 +461,18 @@
           "type": "string",
           "const": "deny-remove-listener",
           "markdownDescription": "Denies the remove_listener command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the search_contacts command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-search-contacts",
+          "markdownDescription": "Enables the search_contacts command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the search_contacts command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-search-contacts",
+          "markdownDescription": "Denies the search_contacts command without any pre-configured scope."
         },
         {
           "description": "Enables the set_badge command without any pre-configured scope.",
@@ -523,10 +571,10 @@
           "markdownDescription": "Denies the show command without any pre-configured scope."
         },
         {
-          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-pick-attachments`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-pick-attachments`\n- `allow-pick-contact`\n- `allow-contacts-access`\n- `allow-search-contacts`\n- `allow-get-contacts`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-pick-attachments`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-pick-attachments`\n- `allow-pick-contact`\n- `allow-contacts-access`\n- `allow-search-contacts`\n- `allow-get-contacts`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

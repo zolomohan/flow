@@ -1,4 +1,5 @@
 import { useOpensAtTop } from '../lib/detailScroll';
+import { PersonAvatar } from '../components/People';
 import { useMemo, useState } from 'react';
 import { DebtTimeline, debtEvents, useDebtEntries } from '../components/DebtTimeline';
 import { motion } from 'motion/react';
@@ -8,7 +9,7 @@ import { useStackPage } from '../lib/stack';
 import { BigMoney } from '../components/Money';
 import { AddMenu, Card, CardHead, Confirm, GlassMenu, type AddMenuItem } from '../components/ui';
 import { useStore } from '../lib/store';
-import { dayLabel, debtProgress, initials, isShareOfBill, money } from '../lib/format';
+import { dayLabel, debtProgress, isShareOfBill, money } from '../lib/format';
 import type { Debt, DebtAddition, DebtPayment, Transaction } from '../lib/types';
 
 /** Days between now and a date, said the way you would say it. */
@@ -144,7 +145,7 @@ export function DebtDetail({
       <header className="screen-head detail-head">
         <div className="detail-id">
           <GlassBack onBack={onBack} label="Back to Debts" />
-          <span className="debt-avatar">{initials(debt.counterparty)}</span>
+          <PersonAvatar name={debt.counterparty} />
           <div>
             <h1>{debt.counterparty}</h1>
             <p>

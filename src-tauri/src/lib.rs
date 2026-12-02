@@ -15,6 +15,7 @@ mod demo;
 mod folders;
 mod import;
 mod models;
+mod people;
 mod plans;
 mod prices;
 mod shared;
@@ -525,6 +526,26 @@ fn list_labels(db: State<Db>) -> R<Vec<Label>> {
 #[tauri::command]
 fn save_label(db: State<Db>, input: LabelInput) -> R<Label> {
     write(&db, "save_label", serde_json::json!({ "input": input }), |c| db::save_label(c, input))
+}
+
+#[tauri::command]
+fn list_people(db: State<Db>) -> R<Vec<people::Person>> {
+    with_db(&db, people::list_people)
+}
+
+#[tauri::command]
+fn save_person(db: State<Db>, input: people::PersonInput) -> R<people::Person> {
+    write(&db, "save_person", serde_json::json!({ "input": input }), |c| people::save_person(c, input))
+}
+
+#[tauri::command]
+fn save_people(db: State<Db>, inputs: Vec<people::PersonInput>) -> R<Vec<people::Person>> {
+    write(&db, "save_people", serde_json::json!({ "inputs": inputs }), |c| people::save_people(c, inputs))
+}
+
+#[tauri::command]
+fn delete_person(db: State<Db>, id: String) -> R<()> {
+    write(&db, "delete_person", serde_json::json!({ "id": id }), |c| people::delete_person(c, &id))
 }
 
 #[tauri::command]
@@ -1513,6 +1534,10 @@ pub fn run() {
             label_transactions,
             save_label,
             delete_label,
+            list_people,
+            save_person,
+            save_people,
+            delete_person,
             list_folders,
             save_folder,
             delete_folder,

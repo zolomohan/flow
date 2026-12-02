@@ -20,6 +20,10 @@ permissions = [
   "allow-remove-field",
   "allow-set-toasts",
   "allow-pick-attachments",
+  "allow-pick-contact",
+  "allow-contacts-access",
+  "allow-search-contacts",
+  "allow-get-contacts",
   "allow-register-listener",
   "allow-remove-listener",
 ]

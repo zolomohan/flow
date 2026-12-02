@@ -596,6 +596,7 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
         ",
     )
     .map_err(oops)?;
+    conn.execute_batch(crate::people::SCHEMA).map_err(oops)?;
     carry_limits_into_terms(conn)?;
     add_column_if_missing(conn, "captures", "raw", "raw TEXT NOT NULL DEFAULT ''")?;
     // What Claude read beyond one category: parts of the bill filed apart,
@@ -7086,7 +7087,7 @@ pub fn reset(conn: &Connection) -> Result<()> {
          DELETE FROM transaction_templates;
          DELETE FROM folder_transactions; DELETE FROM folders;
          DELETE FROM transaction_splits; DELETE FROM transactions;
-         DELETE FROM captures;
+         DELETE FROM captures; DELETE FROM people;
          DELETE FROM accounts; DELETE FROM categories; DELETE FROM settings;",
     )
     .map_err(oops)?;

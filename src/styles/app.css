@@ -10421,3 +10421,48 @@ html:not(#_) .hero-split { grid-template-columns: minmax(0, 1fr); }
 .add-item svg { color: var(--ink-3); }
 .add-item:hover { background: var(--surface-2); }
 .add-item + .add-item { margin-top: 2px; }
+
+/* ------------------------------------------------------------- people
+   A name field with the iPhone's Contacts beside it (components/People). The
+   picker button only exists on the phone; elsewhere the field is as it was. */
+.person-field { display: flex; align-items: center; gap: 6px; }
+.person-field > .input { flex: 1; min-width: 0; }
+.person-field > .contact-pick { flex-shrink: 0; color: var(--ink-3); }
+.person-add > .suggest { flex: 1; min-width: 0; }
+.person-add > .suggest > .input { width: 100%; }
+.person-add > .contact-pick { flex-shrink: 0; color: var(--ink-3); }
+
+.contact-option-face {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  flex-shrink: 0;
+  object-fit: cover;
+  background: var(--surface-inset);
+  color: var(--ink-3);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.contact-option-hint { font-size: 11px; font-weight: 500; color: var(--ink-4); }
+
+/* A face from Contacts where the initials were: the same box, filled. */
+.has-photo { overflow: hidden; padding: 0; }
+.has-photo > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Settings › Contacts: everyone the book knows a face for. */
+.people-list { display: flex; flex-direction: column; }
+.people-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 2px;
+  border-top: 1px solid var(--line);
+}
+.people-row:first-child { border-top: 0; }
+.people-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.people-row-text strong { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-row-text small { font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-row .tx-avatar { font-size: 12px; font-weight: 700; }
+.people-empty { margin: 0; font-size: 13px; color: var(--ink-3); }

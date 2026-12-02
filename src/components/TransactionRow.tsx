@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PersonAvatar } from './People';
 import { motion } from 'motion/react';
 import { Icon } from './Icon';
 import { AccountMark, MerchantLogo, accountTint } from './MerchantLogo';
@@ -6,7 +7,7 @@ import { useStore } from '../lib/store';
 import { Amount } from './Money';
 import { MoreMenu, type MenuItem } from './ui';
 import {
-  effectiveAmount, initials, isCashbackCredit as paysOut, money, shortDayLabel, timeLabel,
+  effectiveAmount, isCashbackCredit as paysOut, money, shortDayLabel, timeLabel,
 } from '../lib/format';
 import type { Transaction } from '../lib/types';
 
@@ -373,7 +374,7 @@ export function TransactionRow({
                   ))}
                   {tx.shares.map((share) => (
                     <div key={share.debtId} className="tx-part is-share">
-                      <span className="tx-part-mark">{initials(share.counterparty)}</span>
+                      <PersonAvatar name={share.counterparty} className="tx-part-mark" />
                       {/* The person and their share, and no more: whether
                           it has been paid back is the debt's to say, on its
                           own page, not the bill's. */}

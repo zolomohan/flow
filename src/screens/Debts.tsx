@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { PersonAvatar } from '../components/People';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../components/Icon';
@@ -10,7 +11,7 @@ import { StackOverlay } from '../components/StackOverlay';
 import {
   groupByPerson, personKey, personOf, personRepayments, type DebtPerson,
 } from '../lib/debts';
-import { dayLabel, debtProgress, initials, isShareOfBill, money } from '../lib/format';
+import { dayLabel, debtProgress, isShareOfBill, money } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Debt, DebtAddition, DebtDirection, DebtPayment, Transaction } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
@@ -454,7 +455,7 @@ function PersonCard({
       style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}
     >
       <button className="debt-head" onClick={onOpen}>
-        <span className="debt-avatar">{initials(person.counterparty)}</span>
+        <PersonAvatar name={person.counterparty} />
         <span className="debt-who">
           <strong>{person.counterparty}</strong>
           <span>
@@ -539,7 +540,7 @@ function DebtCard({
       {/* The card says where it stands; the page behind it says how it got
           there — the repayments, and everything in the ledger naming them. */}
       <button className="debt-head" onClick={onOpen}>
-        <span className="debt-avatar">{initials(debt.counterparty)}</span>
+        <PersonAvatar name={debt.counterparty} />
         <span className="debt-who">
           <strong>{debt.counterparty}</strong>
           <span>
@@ -771,7 +772,7 @@ function DebtRow({ person, onOpen }: { person: DebtPerson; onOpen: () => void })
       style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}
       onClick={onOpen}
     >
-      <span className="tx-avatar debt-row-avatar">{initials(person.counterparty)}</span>
+      <PersonAvatar name={person.counterparty} className="tx-avatar debt-row-avatar" />
       <span className="tx-main">
         <span className="tx-title">{person.counterparty}</span>
         <span className="tx-sub">

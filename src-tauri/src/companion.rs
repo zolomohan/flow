@@ -102,6 +102,7 @@ fn pinned<T>(ids: Vec<String>, at: Option<String>, f: impl FnOnce() -> T) -> (T,
 const TABLES: &[&str] = &[
     "transactions", "debts", "debt_payments", "debt_additions", "plans", "accounts", "categories",
     "card_terms", "labels", "folders", "transaction_templates", "holdings", "investment_lots", "captures",
+    "people",
 ];
 
 /// A row as it stands, reduced to a short fingerprint: FNV-1a over every
@@ -179,6 +180,9 @@ pub const COMMANDS: &[&str] = &[
     "commit_statement_import",
     "save_label",
     "delete_label",
+    "save_person",
+    "save_people",
+    "delete_person",
     "save_folder",
     "delete_folder",
     "add_to_folder",
@@ -257,6 +261,7 @@ fn targets(cmd: &str, args: &Value) -> Vec<(&'static str, String)> {
         "delete_category" => one("categories", id()),
         "delete_card_term" => one("card_terms", id()),
         "save_label" => one("labels", input_id(args)),
+        "delete_person" => one("people", id()),
         "delete_label" => one("labels", id()),
         "save_folder" => one("folders", input_id(args)),
         "delete_folder" => one("folders", id()),
@@ -357,6 +362,9 @@ fn run(conn: &Connection, cmd: &str, args: &Value) -> Result<Value> {
             arg(args, "rows")?,
         )?),
         "save_label" => json!(db::save_label(conn, arg(args, "input")?)?),
+        "save_person" => json!(crate::people::save_person(conn, arg(args, "input")?)?),
+        "save_people" => json!(crate::people::save_people(conn, arg(args, "inputs")?)?),
+        "delete_person" => json!(crate::people::delete_person(conn, &arg::<String>(args, "id")?)?),
         "delete_label" => json!(db::delete_label(conn, &arg::<String>(args, "id")?)?),
         "save_folder" => json!(crate::folders::save_folder(conn, arg(args, "input")?)?),
         "delete_folder" => json!(crate::folders::delete_folder(conn, &arg::<String>(args, "id")?)?),
@@ -1321,6 +1329,30 @@ mod tests {
         let (mac, _) = catch_up(mac, &mac_book).unwrap();
         assert_eq!(db::list_accounts(&mac).unwrap().len(), 1);
         (phone, mac, dir, mac_book, hdfc)
+    }
+
+    #[test]
+    fn people_from_the_phones_contacts_reach_the_mac_and_back() {
+        let (phone, mac, _dir, mac_book, _hdfc) = phone_holds_mac_copies("people");
+        // The phone links a name to a contact, face and all.
+        let asha = crate::people::save_person(&phone, serde_json::from_value(json!({
+            "name": "Asha", "contactId": "ABC:ABPerson", "phone": "+91 90000 00000",
+            "photo": "data:image/jpeg;base64,AAAA" })).unwrap()).unwrap();
+        publish(&phone, &companion_dir(&phone)).unwrap();
+        let (mac, caught) = catch_up(mac, &mac_book).unwrap();
+        assert!(caught.is_some());
+        let there = crate::people::list_people(&mac).unwrap();
+        assert_eq!(there.len(), 1);
+        assert_eq!(there[0].photo.as_deref(), Some("data:image/jpeg;base64,AAAA"));
+
+        // The Mac adds someone and lets Asha go; both reach the phone.
+        let (d, me) = queue(&mac).unwrap().unwrap();
+        record(&mac, &d, &me, "save_people", json!({ "inputs": [{ "name": "Ravi", "phone": "1" }] })).unwrap();
+        record(&mac, &d, &me, "delete_person", json!({ "id": asha.id })).unwrap();
+        let done = sync(&phone).unwrap().unwrap();
+        assert_eq!(done.held, 0, "{:?}", conflicts(&phone).unwrap());
+        let names: Vec<String> = crate::people::list_people(&phone).unwrap().into_iter().map(|p| p.name).collect();
+        assert_eq!(names, vec!["Ravi".to_string()]);
     }
 
     #[test]

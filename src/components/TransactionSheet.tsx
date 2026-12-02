@@ -22,6 +22,7 @@ import {
 import { itemVariants, listVariants, pageVariants, popover, press, spring } from '../lib/motion';
 import { PHONE } from '../lib/media';
 import { RecordPicker } from './RecordPicker';
+import { ContactOption, ContactPickButton, useContactMatches, useRememberContact } from './People';
 import { asksFor, describeTemplate, spoken } from '../lib/templates';
 import type {
   Account, CashbackQuote, Category, Paise, Plan, Transaction, TransactionInput, TxKind,
@@ -671,6 +672,12 @@ export function TransactionSheet({
       .filter((name) => name.toLowerCase().includes(term) && name.toLowerCase() !== term)
       .slice(0, 6);
   }, [debts, payer]);
+
+  // The iPhone's Contacts, under both names: whoever paid, and a payee who
+  // is a person rather than a shop.
+  const rememberContact = useRememberContact();
+  const payerContacts = useContactMatches(payer ?? '', suggestingPayer && payer !== null, payerSuggestions);
+  const payeeContacts = useContactMatches(merchant, suggesting && kind !== 'transfer', suggestions);
 
   // Reset the form each time the sheet opens, from the edited row or the draft.
   useEffect(() => {
@@ -1431,7 +1438,7 @@ export function TransactionSheet({
             question the rail asks is answered with who paid instead. */}
         {payer !== null && kind === 'expense' ? (
           <Field label="Paid by">
-            <div className="suggest">
+            <div className="suggest person-field">
               <TextInput
                 ref={payerRef}
                 value={payer}
@@ -1446,8 +1453,15 @@ export function TransactionSheet({
                 onBlur={() => setSuggestingPayer(false)}
                 onKeyDown={(e) => e.key === 'Escape' && setSuggestingPayer(false)}
               />
+              <ContactPickButton
+                onPick={(name) => {
+                  setPayer(name);
+                  setSuggestingPayer(false);
+                  setError(null);
+                }}
+              />
               <AnimatePresence>
-                {suggestingPayer && payerSuggestions.length > 0 && (
+                {suggestingPayer && payerSuggestions.length + payerContacts.length > 0 && (
                   <motion.div
                     className="select-menu suggest-menu"
                     variants={popover}
@@ -1472,6 +1486,18 @@ export function TransactionSheet({
                         <Icon name="users" size={14} />
                         <span className="select-option-label">{name}</span>
                       </button>
+                    ))}
+                    {payerContacts.map((contact) => (
+                      <ContactOption
+                        key={contact.id}
+                        contact={contact}
+                        onChoose={(c) => {
+                          rememberContact(c);
+                          setPayer(c.name);
+                          setSuggestingPayer(false);
+                          setError(null);
+                        }}
+                      />
                     ))}
                   </motion.div>
                 )}
@@ -1552,7 +1578,7 @@ export function TransactionSheet({
       <Field label={kind === 'transfer' ? 'Description' : 'Merchant or payee'}>
         {/* The same listbox the debt sheet hangs under its name field: the
             browser's datalist draws its own menu, in its own colours. */}
-        <div className="suggest">
+        <div className={`suggest ${kind === 'transfer' ? '' : 'person-field'}`}>
           <TextInput
             value={merchant}
             placeholder={kind === 'income' ? 'Monthly salary' : 'Swiggy'}
@@ -1565,8 +1591,16 @@ export function TransactionSheet({
             onBlur={() => setSuggesting(false)}
             onKeyDown={(e) => e.key === 'Escape' && setSuggesting(false)}
           />
+          {kind !== 'transfer' && (
+            <ContactPickButton
+              onPick={(name) => {
+                setMerchant(name);
+                setSuggesting(false);
+              }}
+            />
+          )}
           <AnimatePresence>
-            {suggesting && suggestions.length > 0 && (
+            {suggesting && suggestions.length + payeeContacts.length > 0 && (
               <motion.div
                 className="select-menu suggest-menu"
                 variants={popover}
@@ -1590,6 +1624,17 @@ export function TransactionSheet({
                     <Icon name="store" size={14} />
                     <span className="select-option-label">{name}</span>
                   </button>
+                ))}
+                {payeeContacts.map((contact) => (
+                  <ContactOption
+                    key={contact.id}
+                    contact={contact}
+                    onChoose={(c) => {
+                      rememberContact(c);
+                      setMerchant(c.name);
+                      setSuggesting(false);
+                    }}
+                  />
                 ))}
               </motion.div>
             )}

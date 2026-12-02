@@ -45,6 +45,8 @@ import type {
   FolderInput,
   Label,
   LabelInput,
+  Person,
+  PersonInput,
   Overview,
   Paise,
   PricePoint,
@@ -187,6 +189,15 @@ export const api = {
   saveLabel: (input: LabelInput) => call<Label>('save_label', { input }),
   /** The label goes and comes off every posting; the postings stay. */
   deleteLabel: (id: string) => call<void>('delete_label', { id }),
+
+  /** Everyone the phone's Contacts has told the book about. */
+  listPeople: () => call<Person[]>('list_people'),
+  /** Found by id, or by name, or made. */
+  savePerson: (input: PersonInput) => call<Person>('save_person', { input }),
+  /** Many at once, as one change: a refresh from Contacts. */
+  savePeople: (inputs: PersonInput[]) => call<Person[]>('save_people', { inputs }),
+  /** The link and the face go; debts and postings name them as before. */
+  deletePerson: (id: string) => call<void>('delete_person', { id }),
 
   /** Every folder, with what it holds already added up. */
   listFolders: () => call<Folder[]>('list_folders'),

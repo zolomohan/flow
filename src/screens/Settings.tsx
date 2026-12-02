@@ -28,6 +28,8 @@ import {
   type Width,
 } from '../lib/display';
 import { onIOS } from '../lib/nativeTabs';
+import { canRead, contactsAccess, contactsAvailable, type ContactsStatus } from '../lib/contacts';
+import { PersonAvatar } from '../components/People';
 import { spring } from '../lib/motion';
 import { PHONE, useMediaQuery } from '../lib/media';
 
@@ -46,7 +48,7 @@ import { PHONE, useMediaQuery } from '../lib/media';
 type Section =
   | 'profile'
   | 'appearance' | 'accessibility'
-  | 'transactions' | 'captures' | 'privacy'
+  | 'transactions' | 'captures' | 'contacts' | 'privacy'
   | 'claude' | 'sync' | 'backups' | 'data'
   | 'about';
 
@@ -72,6 +74,8 @@ const GROUPS: SectionInfo[][] = [
       blurb: 'What a new entry needs, what the Inbox logs, and how numbers and weeks read.' },
     { value: 'captures', label: 'Siri & Shortcuts', icon: 'sparkles', tint: '#bf5af2',
       blurb: 'What Siri, Shortcuts and the share sheet send in, and what it waits on you for.' },
+    { value: 'contacts', label: 'Contacts', icon: 'contact-round', tint: '#8e8e93',
+      blurb: 'The people you pay, split with and lend to, with their faces from your iPhone.' },
     { value: 'privacy', label: 'Privacy', icon: 'eye-off', tint: '#636366',
       blurb: 'What the screen shows to whoever else is looking at it.' },
   ],
@@ -238,6 +242,7 @@ function SectionBody({ section }: { section: Section }) {
     case 'transactions': return <TransactionsPanel />;
     case 'captures': return <Siri embedded />;
     case 'privacy': return <PrivacyPanel />;
+    case 'contacts': return <ContactsPanel />;
     case 'claude': return <ClaudePanel />;
     case 'sync': return <SyncCard />;
     case 'backups': return <BackupsCard />;
@@ -302,7 +307,7 @@ function SettingsList({ onOpen }: { onOpen: (s: Section) => void }) {
 /** What a section is set to now, said quietly at the end of its row — the
  *  way iOS says "Off" beside a setting without opening it. */
 function ListHint({ section }: { section: Section }) {
-  const { display, settings } = useStore();
+  const { display, settings, people } = useStore();
   let text = '';
   if (section === 'appearance') {
     text = display.mode === 'auto' ? 'Auto' : display.mode === 'dark'
@@ -310,6 +315,8 @@ function ListHint({ section }: { section: Section }) {
       : 'Light';
   } else if (section === 'privacy') {
     text = settings[HIDE_AMOUNTS] === '1' ? 'Hidden' : '';
+  } else if (section === 'contacts') {
+    text = people.length ? String(people.length) : '';
   } else if (section === 'accessibility') {
     text = display.scale === 100 ? '' : `${display.scale}%`;
   }
@@ -852,6 +859,108 @@ function PrivacyPanel() {
         </SwitchRow>
       </div>
     </Card>
+  );
+}
+
+/* ------------------------------------------------------------ contacts */
+
+function ContactsPanel() {
+  const { people, deletePerson, refreshContacts, toast } = useStore();
+  const [status, setStatus] = useState<ContactsStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    contactsAccess().then(setStatus);
+  }, []);
+  const readable = status !== null && canRead(status);
+
+  const allow = async () => {
+    const next = await contactsAccess(true);
+    setStatus(next);
+    if (canRead(next)) await matchNow();
+  };
+  const matchNow = async () => {
+    setBusy(true);
+    try {
+      const n = await refreshContacts();
+      toast(n ? `${n} ${n === 1 ? 'person' : 'people'} brought up to date from Contacts` : 'Everyone is up to date');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const linked = people.filter((p) => p.contactId);
+  return (
+    <>
+      <Card>
+        <CardHead
+          title="Your iPhone's Contacts"
+          hint={!contactsAvailable ? 'Read on your iPhone' : readable ? (status === 'limited' ? 'Some contacts' : 'On') : 'Off'}
+        />
+        <div className="data-actions">
+          <div className="data-row">
+            <div>
+              <strong>
+                <span className={`ai-dot ${readable ? 'is-on' : ''}`} />
+                {!contactsAvailable
+                  ? 'Contacts come from your iPhone'
+                  : readable
+                    ? 'flow can read your contacts'
+                    : status === 'notDetermined'
+                      ? 'flow hasn\'t asked yet'
+                      : 'Turned off for flow'}
+              </strong>
+              <p>
+                {!contactsAvailable
+                  ? 'Choose people from Contacts on your iPhone. Their names, numbers and photos come to this Mac with the rest of the book each time it syncs.'
+                  : readable
+                    ? 'As you type who you paid, split with or lent to, matching contacts are offered with their photos. Names already in your book that match exactly one contact are linked when flow opens, and their photos kept up to date.'
+                    : status === 'notDetermined'
+                      ? 'Allow access to have contacts offered as you type a name. The Contacts button beside a name works without it: it only shares the one person you pick.'
+                      : 'To have contacts offered as you type, turn on Contacts for flow in the iPhone\'s Settings app. The Contacts button beside a name still works.'}
+              </p>
+            </div>
+            {contactsAvailable && (
+              <div className="ai-settings-actions">
+                {status === 'notDetermined' ? (
+                  <Button icon="contact-round" onClick={allow}>Allow access</Button>
+                ) : readable ? (
+                  <Button icon="refresh-cw" tone="ghost" onClick={matchNow} disabled={busy}>
+                    {busy ? 'Matching…' : 'Match now'}
+                  </Button>
+                ) : null}
+              </div>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead
+          title="People"
+          hint={people.length ? `${linked.length} of ${people.length} linked to a contact` : undefined}
+        />
+        {people.length === 0 ? (
+          <p className="people-empty">
+            Nobody yet. Pick someone from Contacts on a debt, a split or a payee and they appear here.
+          </p>
+        ) : (
+          <div className="people-list">
+            {people.map((p) => (
+              <div key={p.id} className="people-row">
+                <PersonAvatar name={p.name} className="tx-avatar" />
+                <div className="people-row-text">
+                  <strong>{p.name}</strong>
+                  <small>{[p.phone, p.email].filter(Boolean).join(' · ') || (p.contactId ? 'Linked' : 'Not linked')}</small>
+                </div>
+                <Button size="sm" tone="ghost" onClick={() => deletePerson(p.id)}>Unlink</Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    </>
   );
 }
 

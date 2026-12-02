@@ -497,6 +497,33 @@ export interface TxTemplateInput {
   labelIds?: string[] | null;
 }
 
+/**
+ * Someone money moves between, as the phone's Contacts knows them. Debts,
+ * splits and payees still name people by plain text; this is what is known
+ * about the person with that name: a face for the avatar, a number, and the
+ * contact they are on the iPhone.
+ */
+export interface Person {
+  id: string;
+  name: string;
+  /** The contact's identifier on the iPhone that linked them. */
+  contactId: string | null;
+  phone: string | null;
+  email: string | null;
+  /** A small `data:image/jpeg;base64,…` thumbnail. */
+  photo: string | null;
+  updatedAt: string;
+}
+
+export interface PersonInput {
+  id?: string | null;
+  name: string;
+  contactId?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  photo?: string | null;
+}
+
 export interface LabelInput {
   id?: string | null;
   name: string;

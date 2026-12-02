@@ -22,6 +22,12 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo of a receipt or bill for Claude to log.</string>
 
+	<!-- Debts, splits and payees offer the people in Contacts as a name is
+	     typed (src/lib/contacts.ts). Picking one person with the Contacts
+	     button needs no access; searching as you type does. -->
+	<key>NSContactsUsageDescription</key>
+	<string>Offer the people in your contacts, with their photos, when you name who you paid, split with or lent to.</string>
+
 	<!-- iOS 27 stops any app that hasn't adopted the scene lifecycle on
 	     launch. With this key tao answers configurationForConnecting...
 	     with its own TaoSceneDelegate and puts the window in that scene. -->

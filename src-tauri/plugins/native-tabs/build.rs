@@ -16,6 +16,10 @@ const COMMANDS: &[&str] = &[
     "remove_field",
     "set_toasts",
     "pick_attachments",
+    "pick_contact",
+    "contacts_access",
+    "search_contacts",
+    "get_contacts",
     "register_listener",
     "remove_listener",
 ];

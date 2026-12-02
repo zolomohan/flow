@@ -2159,6 +2159,70 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     }
   }
 
+  private var pickingContact: ContactPicker?
+
+  /// One person from Contacts, through iOS's own picker. Needs no access:
+  /// the app sees only the contact chosen. Answers `{}` when cancelled.
+  @objc public func pickContact(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      guard let webview = self.webview, var top = self.manager.viewController else {
+        invoke.reject("There is nothing to present the picker from.")
+        return
+      }
+      while let shown = top.presentedViewController, !shown.isBeingDismissed { top = shown }
+      webview.endEditing(true)
+      for field in self.fields.values { field.endEditing(true) }
+      let picker = ContactPicker { [weak self] contact in
+        self?.pickingContact = nil
+        var answer: [String: Any] = [:]
+        if let contact = contact { answer["contact"] = contact }
+        invoke.resolve(answer)
+      }
+      self.pickingContact = picker
+      picker.present(from: top)
+    }
+  }
+
+  /// Whether Contacts can be read, asking the first time when `request`.
+  @objc public func contactsAccess(_ invoke: Invoke) {
+    let args = try? invoke.parseArgs(ContactsAccessArgs.self)
+    if args?.request == true {
+      ContactsBridge.request { status in invoke.resolve(["status": status]) }
+    } else {
+      invoke.resolve(["status": ContactsBridge.status()])
+    }
+  }
+
+  /// Contacts whose name holds what has been typed. Empty without access.
+  @objc public func searchContacts(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(SearchContactsArgs.self) else {
+      invoke.reject("searchContacts needs a query.")
+      return
+    }
+    guard ContactsBridge.canRead() else {
+      invoke.resolve(["contacts": [] as [Any], "status": ContactsBridge.status()])
+      return
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let found = ContactsBridge.search(args.query, limit: args.limit ?? 6)
+      invoke.resolve(["contacts": found, "status": ContactsBridge.status()])
+    }
+  }
+
+  /// The contacts with these ids as they are now, or with no ids, every
+  /// contact's id and name (for matching the names already in the book).
+  @objc public func getContacts(_ invoke: Invoke) {
+    let ids = (try? invoke.parseArgs(GetContactsArgs.self))?.ids
+    guard ContactsBridge.canRead() else {
+      invoke.resolve(["contacts": [] as [Any], "status": ContactsBridge.status()])
+      return
+    }
+    DispatchQueue.global(qos: .utility).async {
+      let found = ids.map { ContactsBridge.fetch($0) } ?? ContactsBridge.all()
+      invoke.resolve(["contacts": found, "status": ContactsBridge.status()])
+    }
+  }
+
   /// A light tap under the finger, for a long press that changed mode.
   @objc public func haptic(_ invoke: Invoke) {
     DispatchQueue.main.async {

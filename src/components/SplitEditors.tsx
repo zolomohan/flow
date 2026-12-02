@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from './Icon';
+import { ContactOption, ContactPickButton, useContactMatches, useRememberContact } from './People';
 import {
   Button, IconButton, Segmented, Select, TextInput,
   type SegmentOption, type SelectOption,
@@ -486,6 +487,10 @@ export function SplitPeopleEditor({
   onChange: (split: SplitPeople) => void;
 }) {
   const [name, setName] = useState('');
+  // Contacts whose name it could be, under the field while it has focus.
+  const [typing, setTyping] = useState(false);
+  const matches = useContactMatches(name, typing, split.people.map((p) => p.name));
+  const rememberContact = useRememberContact();
 
   const amounts = shareAmounts(split, amount);
   const owed = split.people.reduce((sum, p, i) => sum + (p.you ? 0 : amounts[i]), 0);
@@ -608,17 +613,46 @@ export function SplitPeopleEditor({
       </motion.div>
 
       <div className="person-add">
-        <TextInput
-          value={name}
-          placeholder="Add someone"
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            e.stopPropagation();
-            add(name);
-          }}
-        />
+        <div className="suggest">
+          <TextInput
+            value={name}
+            placeholder="Add someone"
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') return setTyping(false);
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              e.stopPropagation();
+              add(name);
+            }}
+          />
+          <AnimatePresence>
+            {typing && matches.length > 0 && (
+              <motion.div
+                className="select-menu suggest-menu"
+                variants={popover}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                {matches.map((contact) => (
+                  <ContactOption
+                    key={contact.id}
+                    contact={contact}
+                    onChoose={(c) => {
+                      rememberContact(c);
+                      add(c.name);
+                    }}
+                  />
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        <ContactPickButton size={34} onPick={add} />
         <Button size="sm" onClick={() => add(name)} disabled={!name.trim()}>
           Add
         </Button>

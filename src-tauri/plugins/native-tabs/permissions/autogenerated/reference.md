@@ -21,6 +21,10 @@ Everything the page needs to drive the native tab bar.
 - `allow-remove-field`
 - `allow-set-toasts`
 - `allow-pick-attachments`
+- `allow-pick-contact`
+- `allow-contacts-access`
+- `allow-search-contacts`
+- `allow-get-contacts`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -62,6 +66,32 @@ Denies the confirm command without any pre-configured scope.
 <tr>
 <td>
 
+`native-tabs:allow-contacts-access`
+
+</td>
+<td>
+
+Enables the contacts_access command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-contacts-access`
+
+</td>
+<td>
+
+Denies the contacts_access command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `native-tabs:allow-focus-field`
 
 </td>
@@ -81,6 +111,32 @@ Enables the focus_field command without any pre-configured scope.
 <td>
 
 Denies the focus_field command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-get-contacts`
+
+</td>
+<td>
+
+Enables the get_contacts command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-get-contacts`
+
+</td>
+<td>
+
+Denies the get_contacts command without any pre-configured scope.
 
 </td>
 </tr>
@@ -133,6 +189,32 @@ Enables the pick_attachments command without any pre-configured scope.
 <td>
 
 Denies the pick_attachments command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-pick-contact`
+
+</td>
+<td>
+
+Enables the pick_contact command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-pick-contact`
+
+</td>
+<td>
+
+Denies the pick_contact command without any pre-configured scope.
 
 </td>
 </tr>
@@ -315,6 +397,32 @@ Enables the remove_listener command without any pre-configured scope.
 <td>
 
 Denies the remove_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-search-contacts`
+
+</td>
+<td>
+
+Enables the search_contacts command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-search-contacts`
+
+</td>
+<td>
+
+Denies the search_contacts command without any pre-configured scope.
 
 </td>
 </tr>
