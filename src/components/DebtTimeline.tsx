@@ -315,7 +315,9 @@ function DebtEventRow({
   })();
 
   const label = {
-    opened: share ? 'Split bill' : lent ? 'Lent' : 'Borrowed',
+    // A split bill says so by unfolding who it was split between; a tag
+    // over it as well was the same thing said twice.
+    opened: share ? null : lent ? 'Lent' : 'Borrowed',
     handoff: lent ? 'Lent' : 'Borrowed',
     added: lent ? 'Lent more' : 'Borrowed more',
     repaid: lent ? 'Paid back' : 'You paid',
@@ -409,7 +411,7 @@ function DebtEventRow({
         <span className="tx-main">
           <span className="tx-title">{title}</span>
           <span className="tx-sub">
-            <span className={`debt-event-tag ${tone}`}>{label}</span>
+            {label && <span className={`debt-event-tag ${tone}`}>{label}</span>}
             {sub}
           </span>
           {standing && (

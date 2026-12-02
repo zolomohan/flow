@@ -634,7 +634,6 @@ function PhoneDebts({
 }) {
   const [showSettled, setShowSettled] = useState(false);
   const settledPeople = useMemo(() => groupByPerson(settled), [settled]);
-  const net = owedToYou - youOwe;
   const total = owedToYou + youOwe;
   const open = (person: DebtPerson) =>
     person.debts.length === 1 ? onOpenDebt(person.debts[0].id) : onOpenPerson(person.key);
@@ -686,13 +685,6 @@ function PhoneDebts({
             {youOwe > 0 && <i className="is-borrowed" style={{ flexGrow: youOwe }} />}
           </div>
         )}
-        <p className="debt-hero-net">
-          {net === 0
-            ? 'Even: nothing either way.'
-            : net > 0
-              ? <><b className="is-up">{money(net)}</b> more coming back to you than you owe</>
-              : <><b className="is-warn">{money(-net)}</b> more owed by you than to you</>}
-        </p>
       </Card>
 
       {(lentPeople.length > 0 || borrowedPeople.length > 0 || settledPeople.length > 0) && (
@@ -785,7 +777,7 @@ function DebtRow({ person, onOpen }: { person: DebtPerson; onOpen: () => void })
         <span className="tx-sub">
           {what} · <b className="debt-row-when">{when}</b>
         </span>
-        {!settled && bar.repaid > 0 && <DebtBar bar={bar} />}
+        <DebtBar bar={bar} />
       </span>
       <span className="tx-right">
         <span className="amount">{money(settled ? person.principal : person.outstanding)}</span>

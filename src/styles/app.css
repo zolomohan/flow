@@ -10386,3 +10386,38 @@ html:not(#_) .hero-split { grid-template-columns: minmax(0, 1fr); }
   box-shadow: 0 0 0 7px color-mix(in srgb, var(--tint) 8%, transparent);
   clip-path: inset(0 -7px round var(--r-sm));
 }
+
+/* A + that opens a short list (`AddMenu`): the list grows out of the + from
+   the corner it sits in, rounder as it starts, and settles into a glass
+   panel. On iOS UIKit opens its own menu from the glass + instead. */
+.add-menu { position: relative; display: inline-flex; }
+.add-pop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 6px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(22px) saturate(1.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+.add-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  transition: background var(--fast) var(--ease);
+}
+.add-item svg { color: var(--ink-3); }
+.add-item:hover { background: var(--surface-2); }
+.add-item + .add-item { margin-top: 2px; }

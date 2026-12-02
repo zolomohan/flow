@@ -30,6 +30,8 @@ const CLASS = 'has-native-glass';
 const COVERS = '.stack-overlay, .stack-card, .sheet, .sheet-backdrop, .modal, .nav-scrim, .confirm, .select-screen';
 
 interface Spot { el: HTMLElement; x: number; y: number; size: number }
+/** The +, and the menu it opens when it does more than one thing (`AddMenu`). */
+interface AddSpot extends Spot { host: HTMLElement | null; menu: GlassMenuItem[] }
 
 export const paneOf = (el: Element) => el.closest<HTMLElement>('.main-scroll, .stack-overlay-inner');
 
@@ -57,7 +59,7 @@ export function uncovered(el: HTMLElement, x: number, y: number) {
   return !hit.closest(COVERS);
 }
 
-function findAdd(): Spot | null {
+function findAdd(): AddSpot | null {
   const all = Array.from(document.querySelectorAll<HTMLElement>('.app.is-tabless .screen-head .btn'))
     // Not `offsetParent`: the + is `position: fixed`, and a fixed element has
     // none, so every one of them looked hidden.
@@ -66,7 +68,14 @@ function findAdd(): Spot | null {
     const r = el.getBoundingClientRect();
     if (r.width < 20 || r.bottom < 0 || r.top > innerHeight) continue;
     if (!uncovered(el, r.left + r.width / 2, r.top + r.height / 2)) continue;
-    return { el, x: r.left, y: r.top, size: r.width };
+    const host = el.closest<HTMLElement>('[data-add-menu]');
+    let menu: GlassMenuItem[] = [];
+    try {
+      menu = host ? JSON.parse(host.dataset.addMenu ?? '[]') : [];
+    } catch {
+      /* a plain +, then */
+    }
+    return { el, host, menu, x: r.left, y: r.top, size: r.width };
   }
   return null;
 }
@@ -213,7 +222,7 @@ export function useNativeGlass(on: boolean, routeKey: string) {
     document.documentElement.classList.add(CLASS);
     allowGlassButtons(['add', 'back', 'more', 'tools', 'switch', ...DOCK_GLASS]);
     const last: Record<string, string> = {};
-    let add: Spot | null = null;
+    let add: AddSpot | null = null;
     let back: Spot | null = null;
     let more: ReturnType<typeof findMore> = null;
     let tools: GroupSpot | null = null;
@@ -230,7 +239,7 @@ export function useNativeGlass(on: boolean, routeKey: string) {
     const tick = () => {
       add = findAdd();
       back = backProgress.get() > 0.001 ? null : findBack();
-      show('add', add, 'plus');
+      show('add', add, 'plus', add?.menu.length ? add.menu : undefined);
       show('back', back, 'chevron.left');
       more = backProgress.get() > 0.001 ? null : findMore();
       show('more', more, more?.symbol ?? 'ellipsis', more?.menu.length ? more.menu : undefined);
@@ -296,7 +305,11 @@ export function useNativeGlass(on: boolean, routeKey: string) {
       } else if (v <= 0.001) tick();
     });
     const off = onGlassButton((id, action) => {
-      if (id === 'add') (add ?? findAdd())?.el.click();
+      if (id === 'add') {
+        const a = add ?? findAdd();
+        if (action != null && a?.host) a.host.dispatchEvent(new CustomEvent(GLASS_PICK, { detail: action }));
+        else if (!a?.menu.length) a?.el.click();
+      }
       if (id === 'back') (back ?? findBack())?.el.click();
       if (id === 'switch' && action) {
         (views ?? findSwitch())?.el.querySelector<HTMLElement>(`.segment[data-value="${action}"]`)?.click();

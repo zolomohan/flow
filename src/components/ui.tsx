@@ -26,6 +26,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: string;
   trailingIcon?: string;
   block?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({
@@ -1098,7 +1099,7 @@ export interface MenuItem {
  *  and opens a native menu from it (lib/nativeGlass), which answers here. */
 const SF_SYMBOL: Record<string, string> = { pencil: 'pencil', 'trash-2': 'trash', 'refresh-cw': 'arrow.clockwise', tags: 'tag', copy: 'doc.on.doc',
   check: 'checkmark', link: 'link', 'corner-up-left': 'arrow.uturn.left', 'circle-dashed': 'circle.dashed',
-  'undo-2': 'arrow.uturn.backward', plus: 'plus', bookmark: 'bookmark', 'square-pen': 'square.and.pencil' };
+  'undo-2': 'arrow.uturn.backward', plus: 'plus', 'heart-handshake': 'heart', bookmark: 'bookmark', 'square-pen': 'square.and.pencil' };
 export function GlassMenu({ items, label = 'More' }: { items: (MenuItem & { danger?: boolean })[]; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const latest = useRef(items);
@@ -1203,6 +1204,98 @@ export function MoreMenu({ items, label = 'More' }: { items: MenuItem[]; label?:
                   {item.label}
                   {item.hint && <em>{item.hint}</em>}
                 </span>
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * A page's + when it does more than one thing: the + itself, and the short
+ * list it opens. On iOS UIKit draws the + (lib/nativeGlass) and opens this
+ * as its own menu, which grows out of the glass button; elsewhere the list
+ * grows out of the + the same way, from the corner it sits in.
+ */
+export interface AddMenuItem { label: string; icon: string; symbol: string; onClick: () => void }
+export function AddMenu({ items, label = 'Add' }: { items: AddMenuItem[]; label?: string }) {
+  const [at, setAt] = useState<CSSProperties | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const latest = useRef(items);
+  latest.current = items;
+
+  // A pick on the native menu arrives as an event on this element.
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const pick = (e: Event) => latest.current[Number((e as CustomEvent<string>).detail)]?.onClick();
+    el.addEventListener(GLASS_PICK, pick);
+    return () => el.removeEventListener(GLASS_PICK, pick);
+  }, []);
+
+  useEffect(() => {
+    if (!at) return;
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setAt(null);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setAt(null);
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [at]);
+
+  // Opens away from the edge the + sits against: up from the phone's corner,
+  // down from a desk page's head. Fixed, since the phone's + is.
+  const open = () => {
+    const r = trigger.current?.getBoundingClientRect();
+    if (!r) return;
+    const below = r.top < innerHeight / 2;
+    setAt({
+      right: Math.max(8, innerWidth - r.right),
+      ...(below ? { top: r.bottom + 8 } : { bottom: innerHeight - r.top + 10 }),
+      transformOrigin: below ? 'top right' : 'bottom right',
+    });
+  };
+
+  const menu = JSON.stringify(items.map((it, i) => ({ id: String(i), title: it.label, symbol: it.symbol })));
+  return (
+    <div ref={root} className="add-menu" data-add-menu={menu}>
+      <Button
+        ref={trigger}
+        tone="primary"
+        icon="plus"
+        aria-label={label}
+        aria-expanded={!!at}
+        onClick={() => (at ? setAt(null) : open())}
+      />
+      <AnimatePresence>
+        {at && (
+          <motion.div
+            className="add-pop"
+            style={at}
+            initial={{ opacity: 0, scale: 0.4, borderRadius: 28 }}
+            animate={{ opacity: 1, scale: 1, borderRadius: 18 }}
+            exit={{ opacity: 0, scale: 0.4, borderRadius: 28 }}
+            transition={{ type: 'spring', stiffness: 520, damping: 36, mass: 0.8 }}
+          >
+            {items.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                className="add-item"
+                onClick={() => {
+                  setAt(null);
+                  item.onClick();
+                }}
+              >
+                <Icon name={item.icon} size={17} strokeWidth={2.1} />
+                <span>{item.label}</span>
               </button>
             ))}
           </motion.div>

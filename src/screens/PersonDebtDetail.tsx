@@ -4,9 +4,8 @@ import { DebtTimeline, debtEvents, useDebtEntries } from '../components/DebtTime
 import { motion } from 'motion/react';
 import { GlassBack } from '../components/GlassBack';
 import { useStackPage } from '../lib/stack';
-import { PHONE, useMediaQuery } from '../lib/media';
 import { BigMoney } from '../components/Money';
-import { Button, Card, CardHead } from '../components/ui';
+import { AddMenu, Card, CardHead, type AddMenuItem } from '../components/ui';
 import type { DebtPerson } from '../lib/debts';
 import { dayLabel, debtProgress, initials, isShareOfBill, money } from '../lib/format';
 import { Figure } from './DebtDetail';
@@ -35,7 +34,6 @@ export function PersonDebtDetail({
   onOpenTransaction: (tx: Transaction) => void;
 }) {
   useStackPage(true, onBack);
-  const phone = useMediaQuery(PHONE);
   const topRef = useOpensAtTop<HTMLDivElement>(person.counterparty);
   const lent = person.direction === 'lent';
   const open = person.debts.filter((d) => !d.settled);
@@ -62,7 +60,10 @@ export function PersonDebtDetail({
   const addMore = lent ? 'Lend more' : 'Borrow more';
   const addIcon = lent ? 'arrow-up-right' : 'arrow-down-left';
 
-  const addButton = <Button icon={addIcon} onClick={onAddMore}>{addMore}</Button>;
+  const adds: AddMenuItem[] = [
+    { label: addMore, icon: addIcon, symbol: lent ? 'arrow.up.right' : 'arrow.down.left', onClick: onAddMore },
+    { label: 'Repayment', icon: 'undo-2', symbol: 'arrow.uturn.backward', onClick: onRecordPayment },
+  ];
 
   return (
     <div ref={topRef} className="screen" style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}>
@@ -81,16 +82,10 @@ export function PersonDebtDetail({
         </div>
         {live && (
           <div className="head-actions">
-            {!phone && addButton}
-            <Button tone="primary" icon="plus" onClick={onRecordPayment}>
-              Repayment
-            </Button>
+            <AddMenu label={`Add for ${person.counterparty}`} items={adds} />
           </div>
         )}
       </header>
-      {/* On the phone the + floats, as on every pushed page; lending more
-          sits just under the pinned head, where the glass bar can't blur it. */}
-      {phone && live && <div className="head-below">{addButton}</div>}
 
       <Card className="detail-summary">
         <div className="detail-top">

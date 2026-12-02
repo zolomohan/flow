@@ -5,9 +5,8 @@ import { motion } from 'motion/react';
 import { GlassBack } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
 import { useStackPage } from '../lib/stack';
-import { PHONE, useMediaQuery } from '../lib/media';
 import { BigMoney } from '../components/Money';
-import { Button, Card, CardHead, Confirm } from '../components/ui';
+import { AddMenu, Card, CardHead, Confirm, GlassMenu, type AddMenuItem } from '../components/ui';
 import { useStore } from '../lib/store';
 import { dayLabel, debtProgress, initials, isShareOfBill, money } from '../lib/format';
 import type { Debt, DebtAddition, DebtPayment, Transaction } from '../lib/types';
@@ -44,7 +43,6 @@ export function DebtDetail({
   onOpenTransaction: (tx: Transaction) => void;
 }) {
   useStackPage(true, onBack);
-  const phone = useMediaQuery(PHONE);
   const topRef = useOpensAtTop<HTMLDivElement>(debt.id);
   const { deleteDebt, saveDebt } = useStore();
   // Getting rid of the debt belongs where the debt is, beside the way in to
@@ -96,22 +94,21 @@ export function DebtDetail({
     });
   };
 
-  const actions = (
-    <>
-      <Button tone="ghost" icon="trash-2" onClick={() => setConfirming(true)}>
-        Delete
-      </Button>
-      <Button icon="pencil" onClick={onEdit}>Edit</Button>
-      {canForgive && (
-        <Button icon="heart-handshake" onClick={() => setForgiving(true)}>
-          {lent ? 'Forgive' : 'Write off'}
-        </Button>
-      )}
-      {!debt.settled && (
-        <Button icon={addIcon} onClick={onAddMore}>{addMore}</Button>
-      )}
-    </>
-  );
+  // Everything but the adds, behind the glass ⋯: changing the debt, letting
+  // it go, getting rid of it.
+  const menu = [
+    { icon: 'pencil', label: 'Edit', onClick: onEdit },
+    ...(canForgive
+      ? [{ icon: 'heart-handshake', label: lent ? 'Forgive' : 'Write off', onClick: () => setForgiving(true) }]
+      : []),
+    { icon: 'trash-2', label: 'Delete', danger: true, onClick: () => setConfirming(true) },
+  ];
+  // The + does the two things a debt still open takes: more money out, and
+  // money back.
+  const adds: AddMenuItem[] = [
+    { label: addMore, icon: addIcon, symbol: lent ? 'arrow.up.right' : 'arrow.down.left', onClick: onAddMore },
+    { label: 'Repayment', icon: 'undo-2', symbol: 'arrow.uturn.backward', onClick: onRecordPayment },
+  ];
 
   return (
     <div ref={topRef} className="screen" style={{ ['--tint' as any]: lent ? 'var(--green)' : 'var(--amber)' }}>
@@ -157,17 +154,10 @@ export function DebtDetail({
           </div>
         </div>
         <div className="head-actions">
-          {!phone && actions}
-          {!debt.settled && (
-            <Button tone="primary" icon="plus" onClick={onRecordPayment}>
-              Repayment
-            </Button>
-          )}
+          <GlassMenu label="Debt actions" items={menu} />
+          {!debt.settled && <AddMenu label="Add to this debt" items={adds} />}
         </div>
       </header>
-      {/* On the phone the + floats, as on every pushed page; the rest sit
-          just under the pinned head, where the glass bar can't blur them. */}
-      {phone && <div className="head-below">{actions}</div>}
 
       <Card className="detail-summary">
         <div className="detail-top">
@@ -264,14 +254,6 @@ export function DebtDetail({
               events === null
                 ? 'reading the ledger'
                 : `${events.length} ${events.length === 1 ? 'entry' : 'entries'} · ${money(debt.principal)} out, ${money(debt.paid)} back`
-            }
-            action={
-              debt.settled ? undefined : (
-                <div className="head-actions">
-                  <Button size="sm" icon={addIcon} onClick={onAddMore}>{addMore}</Button>
-                  <Button size="sm" icon="plus" onClick={onRecordPayment}>Repayment</Button>
-                </div>
-              )
             }
           />
         </div>
