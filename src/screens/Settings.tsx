@@ -1142,7 +1142,7 @@ function MacSync({ status, refresh }: { status: WifiStatus; refresh: () => void 
 
 /* ---- the iPhone: holds the book, pairs with any number of Macs */
 function PhoneSync({ status, refresh }: { status: WifiStatus; refresh: () => void }) {
-  const { toast } = useStore();
+  const { toast, dismissToast } = useStore();
   const { busy, run } = useRun(refresh);
   const [pairing, setPairing] = useState(status.peers.length === 0);
   const [scan, setScan] = useState(false);
@@ -1208,10 +1208,18 @@ function PhoneSync({ status, refresh }: { status: WifiStatus; refresh: () => voi
       setCode('');
       setTyped(false);
       setPairing(false);
-      toast(`Paired with ${name}. Combining…`, 'busy');
-      const now = await api.wifiStatus();
-      const peer = now.peers.find((p) => p.name === name) ?? now.peers[now.peers.length - 1];
-      say(await api.wifiSync(peer?.id));
+      // Said while the first round runs, and taken down when it ends, the
+      // outcome's own toast taking its place either way.
+      const combining = toast(`Paired with ${name}. Combining…`, 'busy');
+      try {
+        const now = await api.wifiStatus();
+        const peer = now.peers.find((p) => p.name === name) ?? now.peers[now.peers.length - 1];
+        const report = await api.wifiSync(peer?.id);
+        dismissToast(combining);
+        say(report);
+      } finally {
+        dismissToast(combining);
+      }
       loadHeld();
     });
 
