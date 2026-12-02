@@ -8,6 +8,7 @@ import {
   Button, Confirm, Field, OptionRail, Segmented, Sheet, Switch, TextInput,
   type SegmentOption, type SelectOption,
 } from './ui';
+import { usePhone } from '../lib/media';
 import { useStore } from '../lib/store';
 import { popover } from '../lib/motion';
 import {
@@ -475,6 +476,7 @@ export function DebtPaymentSheet({
   /** Opens the posting this entry names, when it names one. */
   onOpenTransaction?: (id: string) => void;
 }) {
+  const phone = usePhone();
   const {
     accounts, saveDebtPayment, deleteDebtPayment, saveDebtAddition, deleteDebtAddition,
     savePersonRepayment, deletePersonRepayment,
@@ -598,9 +600,10 @@ export function DebtPaymentSheet({
               : `Paying ${subject.counterparty} back · ${money(subject.outstanding)} outstanding`
       }
       width={470}
+      menu={editing ? [{ icon: 'trash-2', label: 'Delete', danger: true, onClick: () => setConfirming(true) }] : undefined}
       footer={
         <>
-          {editing ? (
+          {editing && !phone ? (
             <Button tone="danger" icon="trash-2" onClick={() => setConfirming(true)}>
               Delete
             </Button>

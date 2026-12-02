@@ -642,9 +642,12 @@ export const useSheetClose = () => useContext(SheetCtx);
 
 /** Centred modal with a blurred scrim; Escape and scrim clicks both dismiss. */
 export function Sheet({
-  open, onClose, title, subtitle, children, footer, onBack, aside, width = 520, full,
+  open, onClose, title, subtitle, children, footer, onBack, aside, width = 520, full, menu,
 }: {
   open: boolean;
+  /** What a record's sheet can do besides save it (archive, delete): on the
+   *  phone a glass ⋯ beside the tick, rather than buttons in the footer. */
+  menu?: MenuItem[];
   onClose: () => void;
   title: string;
   subtitle?: string;
@@ -801,6 +804,11 @@ export function Sheet({
           </motion.div>
         </AnimatePresence>
         {!(phone && footer) && aside}
+        {phone && menu && menu.length > 0 && (
+          <div className="sheet-head-more">
+            <GlassMenu items={menu} label="More" />
+          </div>
+        )}
         {/* With nothing to confirm, the right of the head is left empty so
             the close and the title sit where they do on every other sheet. */}
         {phone && footer ? (
@@ -1103,6 +1111,8 @@ export interface MenuItem {
   icon: string;
   label: string;
   hint?: string;
+  /** Red, and drawn as a destructive choice in UIKit's menu. */
+  danger?: boolean;
   onClick: () => void;
 }
 
@@ -1111,7 +1121,7 @@ export interface MenuItem {
 const SF_SYMBOL: Record<string, string> = { pencil: 'pencil', 'trash-2': 'trash', 'refresh-cw': 'arrow.clockwise', tags: 'tag', copy: 'doc.on.doc',
   check: 'checkmark', link: 'link', 'corner-up-left': 'arrow.uturn.left', 'circle-dashed': 'circle.dashed',
   'undo-2': 'arrow.uturn.backward', plus: 'plus', 'heart-handshake': 'heart', bookmark: 'bookmark', 'square-pen': 'square.and.pencil' };
-export function GlassMenu({ items, label = 'More' }: { items: (MenuItem & { danger?: boolean })[]; label?: string }) {
+export function GlassMenu({ items, label = 'More' }: { items: MenuItem[]; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const latest = useRef(items);
   latest.current = items;
@@ -1203,7 +1213,7 @@ export function MoreMenu({ items, label = 'More' }: { items: MenuItem[]; label?:
               <button
                 key={item.label}
                 type="button"
-                className="more-item"
+                className={`more-item ${item.danger ? 'is-danger' : ''}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   setOpen(false);

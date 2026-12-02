@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { PriceHistory } from '../components/PriceHistory';
-import { Button, Card, CardHead, Empty, GlassMenu, Segmented, Sheet, type SegmentOption } from '../components/ui';
+import { Button, Card, CardHead, Empty, GlassAction, Segmented, Sheet, type SegmentOption } from '../components/ui';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { dayLabel, money, percent, perUnit, quantity, shortDayLabel, unitPrice } from '../lib/format';
@@ -292,13 +292,12 @@ export function Investments({
               from the back button: a Liquid Glass circle UIKit draws, with a
               native menu behind it, as on a holding's own page. */}
           {phone && holdings.length > 0 && (
-            <GlassMenu
-              label="Price actions"
-              items={[{
-                icon: 'refresh-cw',
-                label: pricesRefreshing ? 'Fetching prices…' : 'Refresh prices',
-                onClick: () => { if (!pricesRefreshing) void refreshPrices(); },
-              }]}
+            <GlassAction
+              icon="refresh-cw"
+              symbol="arrow.clockwise"
+              label={pricesRefreshing ? 'Fetching prices…' : 'Refresh prices'}
+              disabled={pricesRefreshing}
+              onClick={() => void refreshPrices()}
             />
           )}
           <Button tone="primary" icon="plus" onClick={() => onNewHolding(newKind)}>

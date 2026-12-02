@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { useStackPage } from '../lib/stack';
 import { BigMoney } from '../components/Money';
 import { PriceHistory } from '../components/PriceHistory';
-import { Button, Card, CardHead, Empty, GlassMenu } from '../components/ui';
+import { Button, Card, CardHead, Empty, GlassAction } from '../components/ui';
 import { api } from '../lib/api';
 import {
   dayLabel, money, percent, perUnit, quantity, shortDayLabel, unitPrice,
@@ -326,10 +326,7 @@ export function HoldingDetail({
           {/* The ⋯ across from the back button, as on a folder; buying and
               selling is the floating +. */}
           <div className="head-actions">
-            <GlassMenu
-              label="Holding actions"
-              items={[{ icon: 'pencil', label: 'Edit holding', onClick: onEdit }]}
-            />
+            <GlassAction icon="pencil" symbol="pencil" label="Edit holding" onClick={onEdit} />
             {!isGold && (
               <Button tone="primary" icon="plus" onClick={onAddLot}>
                 {deposit ? 'Add payment' : 'Buy or sell'}

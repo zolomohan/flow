@@ -21,17 +21,19 @@
  * its glass down until it holds still again.
  */
 import { useEffect } from 'react';
-import { onGlassButton, placeSheetButton, removeGlassButton } from './nativeTabs';
+import { GLASS_PICK, onGlassButton, placeSheetButton, removeGlassButton, type GlassMenuItem } from './nativeTabs';
 
 const HEADS = '.sheet > .sheet-head, .select-screen-head, .add-chat-bar';
-const IDS = ['sheet-leading', 'sheet-trailing'] as const;
+const IDS = ['sheet-leading', 'sheet-trailing', 'sheet-menu'] as const;
 /** On the root while the glass is in charge, so the page's own head buttons
  *  step back (mobile.css). */
 const CLASS = 'has-sheet-glass';
 /** iOS's sheet curve, the one the slides use, for a slide that names none. */
 const SHEET_CURVE = [0.32, 0.72, 0, 1];
 
-interface Slot { el: HTMLElement; symbol: string; prominent?: boolean; disabled?: boolean }
+interface Slot { el: HTMLElement; symbol: string; prominent?: boolean; disabled?: boolean;
+  /** A ⋯'s menu, opened by UIKit from the glass; `host` hears the choice. */
+  menu?: GlassMenuItem[]; host?: HTMLElement }
 interface Slide { anims: Animation[]; dy: number; seconds: number; curve: number[] }
 
 /** The head on top: the last one whose middle is not under anything else. */
@@ -48,6 +50,16 @@ function topHead(): HTMLElement | null {
     if (r.top >= innerHeight - 1) return head; // still below the fold, on its way up
   }
   return null;
+}
+
+/** A record sheet's ⋯ beside its tick (`Sheet`'s `menu`). */
+function moreOf(head: HTMLElement): Slot | null {
+  const host = head.querySelector<HTMLElement>(':scope > .sheet-head-more .glass-menu');
+  const el = host?.querySelector<HTMLElement>('.more-trigger');
+  if (!host || !el) return null;
+  let menu: GlassMenuItem[] = [];
+  try { menu = JSON.parse(host.dataset.glassMenu ?? '[]'); } catch { /* the page's own menu, then */ }
+  return { el, host, menu, symbol: 'ellipsis' };
 }
 
 function slotsOf(head: HTMLElement): { leading: Slot | null; trailing: Slot | null } {
@@ -145,6 +157,7 @@ export function useSheetGlass(on: boolean) {
     document.documentElement.classList.add(CLASS);
     const last: Record<string, string> = {};
     const els: Record<string, HTMLElement | null> = {};
+    const hosts: { menu: HTMLElement | null } = { menu: null };
     /** The slides the glass is riding, so a ride is sent once per set. */
     let riding: Animation[] = [];
     const same = (a: Animation[], b: Animation[]) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -171,7 +184,7 @@ export function useSheetGlass(on: boolean) {
         last[id] = `ride:${Math.round(r.left)},${Math.round(r.top + slide.dy)}`;
         placeSheetButton({
           id, symbol: slot.symbol, x: r.left, y: r.top + slide.dy, size: r.width, visible: true,
-          prominent: slot.prominent, disabled: slot.disabled,
+          prominent: slot.prominent, disabled: slot.disabled, menu: slot.menu,
           // Joining a ride already under way, it goes on from where UIKit
           // has it rather than from this guess at where it should be.
           ...(joining ? {} : { fromX: r.left, fromY: r.top }),
@@ -181,7 +194,7 @@ export function useSheetGlass(on: boolean) {
       }
       if (!still) return hide(id, slot.symbol);
       els[id] = slot.el;
-      const key = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${slot.symbol},${slot.prominent},${slot.disabled}`;
+      const key = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${slot.symbol},${slot.prominent},${slot.disabled},${slot.menu ? JSON.stringify(slot.menu) : ''}`;
       // Where a ride already left it, nothing to send but a change of look.
       if (last[id] === `ride:${Math.round(r.left)},${Math.round(r.top)}`) {
         last[id] = key;
@@ -191,7 +204,7 @@ export function useSheetGlass(on: boolean) {
       last[id] = key;
       placeSheetButton({
         id, symbol: slot.symbol, x: r.left, y: r.top, size: r.width, visible: true,
-        prominent: slot.prominent, disabled: slot.disabled,
+        prominent: slot.prominent, disabled: slot.disabled, menu: slot.menu,
       });
     };
 
@@ -219,6 +232,9 @@ export function useSheetGlass(on: boolean) {
       const { leading, trailing } = slotsOf(head);
       put('sheet-leading', leading, still, slide, fresh, joining);
       put('sheet-trailing', trailing, still, slide, fresh, joining);
+      const more = head.matches('.sheet > .sheet-head') ? moreOf(head) : null;
+      hosts.menu = more?.host ?? null;
+      put('sheet-menu', more, still, slide, fresh, joining);
       return true;
     };
 
@@ -239,8 +255,10 @@ export function useSheetGlass(on: boolean) {
     watch.observe(document.body, { childList: true, subtree: true });
     wake();
 
-    const off = onGlassButton((id) => {
+    const off = onGlassButton((id, action) => {
       if (id === 'sheet-leading' || id === 'sheet-trailing') els[id]?.click();
+      // A choice from the ⋯'s native menu goes to its GlassMenu.
+      if (id === 'sheet-menu' && action != null) hosts.menu?.dispatchEvent(new CustomEvent(GLASS_PICK, { detail: action }));
     });
     return () => {
       watch.disconnect();

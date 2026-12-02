@@ -6120,3 +6120,52 @@ html:not(#_) .pf-sleeve.is-plain .hero-split-figs em.is-down { color: var(--red)
   .debt-event .tx-part + .tx-part.is-this { border-top-color: transparent; }
   .debt-timeline-empty { padding-inline: 16px; }
 }
+
+/* ==================================================================
+   Menus, one look. A page's ⋯ and a + that opens a list are the same
+   thing on the phone: the same translucent panel, the same 15pt rows with
+   their glyph in the quiet ink, and a destructive choice in red. UIKit
+   draws its own over these on the iPhone; this is what the web shows.
+   ================================================================== */
+@media (max-width: 760px) {
+  html:not(#_) .more-pop {
+    padding: 6px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(1.6);
+    backdrop-filter: blur(22px) saturate(1.6);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-lg);
+  }
+  html:not(#_) .more-item { gap: 12px; padding: 11px 12px; border-radius: 12px; color: var(--ink-3); }
+  html:not(#_) .more-item > span { font-size: 15px; font-weight: 600; }
+  html:not(#_) .more-item + .more-item { margin-top: 2px; }
+  html:not(#_) .add-pop { border-radius: 18px; }
+}
+.more-item.is-danger,
+.more-item.is-danger > span { color: var(--red); }
+
+/* A record's sheet with more to it than saving: the ⋯ sits beside the tick,
+   and the title stays in the middle between the two sides. */
+@media (max-width: 760px) {
+  .sheet-head:has(.sheet-head-more) {
+    grid-template-columns: 92px minmax(0, 1fr) 40px 40px;
+  }
+  .sheet-head-more { justify-self: end; }
+  .sheet-head-more .more-trigger {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 99px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
+    color: var(--ink);
+  }
+  .sheet-head-more .more-trigger svg { width: 20px; height: 20px; }
+  .sheet-head-more .more-pop { right: 0; left: auto; top: calc(100% + 8px); }
+}
+.has-sheet-glass .sheet-head-more .more-trigger { visibility: hidden; }

@@ -29,7 +29,7 @@ export const NATIVE_TAB_ROUTES = new Set<string>(TABS.map((t) => t.id));
  *  route change can take down whichever outlived it. */
 /** The glass buttons in the head of whichever sheet or panel is on top
  *  (lib/sheetGlass): they stand over everything and belong to no page. */
-const SHEET_GLASS = ['sheet-leading', 'sheet-trailing', 'chat-close', 'chat-manual'];
+const SHEET_GLASS = ['sheet-leading', 'sheet-trailing', 'sheet-menu', 'chat-close', 'chat-manual'];
 /** The ledger's selection toolbar (`lib/nativeDock`). */
 export const DOCK_GLASS = ['dock-done', 'dock-tools', 'dock-more'];
 const KNOWN_GLASS = ['back', 'add', 'more', 'tools', 'switch', 'ledger-select', 'ledger-find', ...DOCK_GLASS];
@@ -249,6 +249,8 @@ export interface GlassBarArgs {
 export function placeSheetButton(b: {
   id: string; symbol: string; x: number; y: number; size: number; visible: boolean;
   prominent?: boolean; disabled?: boolean;
+  /** Given, the button opens this as UIKit's menu (a record sheet's ⋯). */
+  menu?: GlassMenuItem[];
   /** Riding with a sheet: from here to `x`/`y`, over `duration` seconds on
    *  the cubic `curve`. */
   fromX?: number; fromY?: number; duration?: number; curve?: number[];

@@ -6,6 +6,7 @@ import {
   Button, Confirm, Field, Segmented, Select, Sheet, Switch, TextInput,
   type SegmentOption, type SelectOption,
 } from './ui';
+import { usePhone } from '../lib/media';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import {
@@ -65,6 +66,7 @@ export function HoldingSheet({
   editing?: Holding | null;
   seedKind?: HoldingKind;
 }) {
+  const phone = usePhone();
   const { accounts, saveHolding, deleteHolding } = useStore();
 
   const [kind, setKind] = useState<HoldingKind>('fund');
@@ -200,9 +202,10 @@ export function HoldingSheet({
               : 'A mutual fund, tracked by its units'
       }
       width={520}
+      menu={editing ? [{ icon: 'trash-2', label: 'Delete', danger: true, onClick: () => setConfirming(true) }] : undefined}
       footer={
         <>
-          {editing ? (
+          {editing && !phone ? (
             <Button tone="danger" icon="trash-2" onClick={() => setConfirming(true)}>
               Delete
             </Button>
@@ -520,6 +523,7 @@ export function LotSheet({
   holding: Holding | null;
   editing?: InvestmentLot | null;
 }) {
+  const phone = usePhone();
   const { accounts, saveLot, deleteLot } = useStore();
   // The form seeds itself from the account list, but must not re-seed every
   // time that list gets a new identity — the store hands back a fresh array
@@ -695,9 +699,10 @@ export function LotSheet({
           : `${holding.name} · ${quantity(holding.unitsE4, unit)} held`
       }
       width={520}
+      menu={editing ? [{ icon: 'trash-2', label: 'Delete', danger: true, onClick: () => setConfirming(true) }] : undefined}
       footer={
         <>
-          {editing ? (
+          {editing && !phone ? (
             <Button tone="danger" icon="trash-2" onClick={() => setConfirming(true)}>
               Delete
             </Button>

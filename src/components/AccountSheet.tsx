@@ -5,6 +5,7 @@ import { ACCOUNT_ICONS, Icon } from './Icon';
 import {
   Button, Confirm, Field, IconButton, Segmented, Sheet, TextInput, type SegmentOption,
 } from './ui';
+import { usePhone } from '../lib/media';
 import { useStore } from '../lib/store';
 import {
   amountChars, cashbackRate, dayLabel, money, paiseToRupeeString, rupeesToPaise, settleAmount,
@@ -96,6 +97,7 @@ function todayISO() {
 export function AccountSheet({
   open, onClose, editing,
 }: { open: boolean; onClose: () => void; editing?: Account | null }) {
+  const phone = usePhone();
   const {
     saveAccount, deleteAccount, setAccountArchived,
     cardTerms, saveCardTerm, deleteCardTerm,
@@ -333,9 +335,20 @@ export function AccountSheet({
           : 'Where the money sits: a bank, a card, a wallet, a fund'
       }
       width={kind === 'credit' ? 900 : 520}
+      menu={editing ? [
+        {
+          icon: editing.archived ? 'undo-2' : 'inbox',
+          label: editing.archived ? 'Restore' : 'Archive',
+          onClick: async () => {
+            await setAccountArchived(editing.id, !editing.archived);
+            onClose();
+          },
+        },
+        { icon: 'trash-2', label: 'Delete', danger: true, onClick: () => setConfirming(true) },
+      ] : undefined}
       footer={
         <>
-          {editing ? (
+          {editing && !phone ? (
             <div className="foot-actions">
               <Button
                 tone="ghost"

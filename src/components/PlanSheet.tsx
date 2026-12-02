@@ -4,6 +4,7 @@ import {
   Button, Confirm, Field, Segmented, Select, Sheet, TextArea, TextInput,
   type SelectOption,
 } from './ui';
+import { usePhone } from '../lib/media';
 import { useStore } from '../lib/store';
 import { CADENCES, cadenceSuffix } from '../lib/plans';
 import {
@@ -46,6 +47,7 @@ export function PlanSheet({
   editing: Plan | null;
   draft?: PlanDraft;
 }) {
+  const phone = usePhone();
   const { accounts, categories, savePlan, deletePlan, setPlanArchived } = useStore();
   const [kind, setKind] = useState<TxKind>('expense');
   const [name, setName] = useState('');
@@ -193,10 +195,21 @@ export function PlanSheet({
             ? `${money(editing.amount)} ${cadenceSuffix(editing.cadence, editing.every)}`
             : 'Something that comes round again: a rent, a subscription, a salary.'
         }
+        menu={editing ? [
+          {
+            icon: editing.archived ? 'undo-2' : 'circle-dashed',
+            label: editing.archived ? 'Bring back' : 'Put away',
+            onClick: async () => {
+              await setPlanArchived(editing.id, !editing.archived);
+              onClose();
+            },
+          },
+          { icon: 'trash-2', label: 'Delete', danger: true, onClick: () => setConfirming(true) },
+        ] : undefined}
         footer={
           <>
             <div className="foot-lead">
-              {editing && (
+              {editing && !phone && (
                 <>
                   <Button tone="danger" icon="trash-2" onClick={() => setConfirming(true)}>
                     Delete

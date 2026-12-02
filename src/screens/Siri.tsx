@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon, SiriMark } from '../components/Icon';
-import { Button, Card, Empty, GlassMenu, Sheet, Switch } from '../components/ui';
+import { Button, Card, Empty, GlassAction, Sheet, Switch } from '../components/ui';
 import { TransactionRow } from '../components/TransactionRow';
 import { TransactionSheet } from '../components/TransactionSheet';
 import { pendingTransaction } from '../lib/pending';
@@ -87,13 +87,12 @@ export function Siri({
         </div>
         {phone ? (
           <div className="head-actions">
-            <GlassMenu
-              label="Inbox actions"
-              items={[{
-                icon: 'refresh-cw',
-                label: checking ? 'Checking…' : 'Check again',
-                onClick: () => { if (!checking) void check(); },
-              }]}
+            <GlassAction
+              icon="refresh-cw"
+              symbol="arrow.clockwise"
+              label={checking ? 'Checking…' : 'Check again'}
+              disabled={checking}
+              onClick={() => void check()}
             />
           </div>
         ) : (
