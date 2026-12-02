@@ -127,7 +127,23 @@ export function setNativeGround(scheme: 'light' | 'dark' | 'system') {
   const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   if (!/^#[0-9a-f]{6}$/i.test(color)) return;
   const glass = document.documentElement.dataset.liquid === 'regular' ? 'regular' : 'clear';
-  invoke(`plugin:${PLUGIN}|set_ground`, { color, scheme, tint: glassTint(), glass }).catch(() => {});
+  invoke(`plugin:${PLUGIN}|set_ground`, {
+    color, scheme, tint: glassTint(), glass, splash: splashGround(),
+  }).catch(() => {});
+}
+
+/** The ground index.html's splash opens on, worked out as it does: in dark
+ *  the dark theme's own ground, in light the accent's light-side colour
+ *  (flow blue when no accent is chosen). UIKit keeps it for the next launch,
+ *  so the web view is that colour from its first frame rather than the
+ *  light navy `tauri.conf` gives it. */
+function splashGround(): string | undefined {
+  const root = document.documentElement;
+  const css = getComputedStyle(root);
+  const color = root.dataset.mode === 'dark'
+    ? css.getPropertyValue('--bg').trim()
+    : css.getPropertyValue('--accent-l').trim() || '#118ae4';
+  return /^#[0-9a-f]{6}$/i.test(color) ? color : undefined;
 }
 
 export function selectNativeTab(tab: NativeTab | 'none') {

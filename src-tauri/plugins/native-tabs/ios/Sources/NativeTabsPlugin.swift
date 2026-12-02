@@ -38,6 +38,9 @@ struct GroundArgs: Decodable {
   /// (Settings, Accessibility): the buttons, capsules and switches on a head.
   /// The bar behind the head is told with `set_bar`. Left out, unchanged.
   let glass: String?
+  /// The ground the splash in index.html opens on, as `#rrggbb`: kept for
+  /// the next launch (`launchGround`). Left out, unchanged.
+  let splash: String?
 }
 
 /// A glass button laid over the page at a place the page measured: its id,
@@ -600,6 +603,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
 
   override func load(webview: WKWebView) {
     self.webview = webview
+    paintLaunchGround(webview)
     hideFormAccessoryBar(webview)
     NativeTabsPlugin.letPageFocusFields()
     holdPageStill(webview)
@@ -727,6 +731,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       return
     }
     DispatchQueue.main.async {
+      if let splash = args.splash, UIColor(hex: splash) != nil {
+        UserDefaults.standard.set(splash, forKey: Self.groundKey)
+        UserDefaults.standard.set(args.scheme ?? "system", forKey: Self.schemeKey)
+      }
       if let scheme = args.scheme {
         self.appearance = scheme == "dark" ? .dark : scheme == "light" ? .light : .unspecified
         self.applyAppearance()
@@ -748,6 +756,40 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       }
       invoke.resolve()
     }
+  }
+
+  /// What the splash looked like last time the app ran: its ground and the
+  /// app's light or dark. Until the page paints, the web view shows its own
+  /// background (the light navy in `tauri.conf`) and, while it is still
+  /// being laid out narrower than the screen, the window behind it shows
+  /// down the side (white). On a phone in dark both were light: the
+  /// splash glitched in light for a moment before the dark one drew.
+  private static let groundKey = "flow.launch.ground"
+  private static let schemeKey = "flow.launch.scheme"
+
+  /// Puts last launch's splash ground on everything UIKit draws before the
+  /// page does: the web view, its scroll view, and once it is in one, the
+  /// window and the view it sits in. The window takes last launch's light or
+  /// dark too, so the page's `prefers-color-scheme` and the status bar agree
+  /// with the app from the first frame.
+  private func paintLaunchGround(_ webview: WKWebView) {
+    let defaults = UserDefaults.standard
+    guard let hex = defaults.string(forKey: Self.groundKey), let color = UIColor(hex: hex) else { return }
+    let scheme = defaults.string(forKey: Self.schemeKey)
+    appearance = scheme == "dark" ? .dark : scheme == "light" ? .light : .unspecified
+    let paint = { [weak self, weak webview] in
+      guard let webview = webview else { return }
+      webview.backgroundColor = color
+      webview.scrollView.backgroundColor = color
+      if #available(iOS 15.0, *) { webview.underPageBackgroundColor = color }
+      webview.superview?.backgroundColor = color
+      webview.window?.backgroundColor = color
+      self?.applyAppearance()
+    }
+    paint()
+    // The web view is usually put in its window, and given its colour by
+    // the config, just after this: paint again once that has happened.
+    DispatchQueue.main.async(execute: paint)
   }
 
   /// The app's light or dark (`set_ground`), put on the whole window: the
