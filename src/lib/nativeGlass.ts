@@ -52,6 +52,10 @@ const scrolledBy = (el: Element) =>
  *  out under it, unpainted, so its buttons are never anyone's. */
 export function uncovered(el: HTMLElement, x: number, y: number) {
   if (el.closest('.tab-pane:not(.is-active)')) return false;
+  // A page opened over the tabs (from the drawer, or pushed) hides the tab
+  // under it whatever a point test says: the Dashboard's switch was read as
+  // uncovered through the head of every drawer page.
+  if (el.closest('.tab-layer') && document.querySelector('.stack-card.is-top')) return false;
   const hit = document.elementFromPoint(x, y);
   if (!hit) return true;
   const pane = paneOf(el);
