@@ -57,7 +57,7 @@ import { UnderContext, popStackPage, useOverlayUp, useStacked } from './lib/stac
 import { PageBackContext } from './components/GlassBack';
 import { KEYBOARD_RIDE, rideKeyboard, screenVariants } from './lib/motion';
 import { useStillWhenShort } from './lib/stillWhenShort';
-import { useNativeGlass } from './lib/nativeGlass';
+import { useNativeGlass, PAGE_GLASS } from './lib/nativeGlass';
 import { usePinnedHeads } from './lib/pinnedHead';
 import { useGlassBar } from './lib/glassBar';
 import type {
@@ -498,7 +498,9 @@ function Shell() {
      anything another page left up comes down the moment the route moves. */
   useEffect(() => {
     if (nativeTabsH === null) return;
-    allowGlassButtons([]);
+    // Ours (`PAGE_GLASS`) stay allowed: lib/nativeGlass is set up once and
+    // moves them itself, so the back button holds still across pages.
+    allowGlassButtons(PAGE_GLASS);
   }, [nativeTabsH, route, stacked]);
   /* Except the floating + and the back button, which are UIKit's own
      Liquid Glass laid over the page's (lib/nativeGlass). After the effect

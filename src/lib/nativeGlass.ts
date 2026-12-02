@@ -27,6 +27,10 @@ import {
 } from './nativeTabs';
 
 const CLASS = 'has-native-glass';
+/** The glass this file keeps up across page changes. A route change clears
+ *  every other button a page left behind, but must leave these allowed, or
+ *  nothing here is ever drawn again after the first page change. */
+export const PAGE_GLASS = ['add', 'back', 'more', 'tools', 'switch', ...DOCK_GLASS];
 const COVERS = '.stack-overlay, .stack-card, .sheet, .sheet-backdrop, .modal, .nav-scrim, .confirm, .select-screen';
 
 interface Spot { el: HTMLElement; x: number; y: number; size: number }
@@ -225,7 +229,7 @@ export function useNativeGlass(on: boolean, routeKey: string) {
     let settling = false;
     let settleTimer = 0;
     document.documentElement.classList.add(CLASS);
-    allowGlassButtons(['add', 'back', 'more', 'tools', 'switch', ...DOCK_GLASS]);
+    allowGlassButtons(PAGE_GLASS);
     const last: Record<string, string> = {};
     let add: AddSpot | null = null;
     let back: Spot | null = null;
