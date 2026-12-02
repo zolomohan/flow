@@ -103,6 +103,7 @@ export function TemplateSheet({
     try {
       await saveTemplate(
         templateToInput(editing, {
+          id: editing.id || null,
           name: trimmed,
           amount: rupeesToPaise(amount),
           accountId,
@@ -124,7 +125,7 @@ export function TemplateSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={editing.name}
+      title={editing.id ? editing.name : 'New template'}
       subtitle="What it is called, and what it fills in"
       width={560}
       footer={
@@ -221,10 +222,12 @@ export function TemplateSheet({
 
         <p className="page-note">
           <Icon name="circle-help" size={13} />
-          A field left blank is a field this template asks for: set the account
-          to <strong>Ask each time</strong> and every transaction written from it
-          asks where the money went. To change the parts of a split, use the
-          template and save it back under this name.
+          <span>
+            A field left blank is a field this template asks for: set the account
+            to <strong>Ask each time</strong> and every transaction written from it
+            asks where the money went. To change the parts of a split, use the
+            template and save it back under this name.
+          </span>
         </p>
       </div>
     </Sheet>

@@ -552,6 +552,7 @@ function Shell() {
   const [lotTarget, setLotTarget] = useState<{
     holding: Holding;
     lot: InvestmentLot | null;
+    kind?: 'buy' | 'sell';
   } | null>(null);
   // A token rather than the ids alone, so clicking the same account twice
   // re-applies the filter even after it has been cleared by hand.
@@ -998,7 +999,7 @@ function Shell() {
         tab={INVESTMENT_TABS[route]}
         onNewHolding={newHolding}
         onEditHolding={editHolding}
-        onAddLot={(holding) => setLotTarget({ holding, lot: null })}
+        onAddLot={(holding, kind) => setLotTarget({ holding, lot: null, kind })}
         onEditLot={(holding, lot) => setLotTarget({ holding, lot })}
       />
     ) : route === 'investments' ? (
@@ -1019,10 +1020,7 @@ function Shell() {
         onRefundTransaction={refundTransaction}
       />
     ) : route === 'templates' ? (
-      <Templates
-        onUseTemplate={useTemplate}
-        onAddTransaction={() => newTransaction()}
-      />
+      <Templates onUseTemplate={useTemplate} />
     ) : (
       <Settings />
     );
@@ -1158,6 +1156,7 @@ function Shell() {
         onClose={() => setLotTarget(null)}
         holding={lotTarget?.holding ?? null}
         editing={lotTarget?.lot}
+        seedKind={lotTarget?.kind}
       />
       {phone && (
         <>

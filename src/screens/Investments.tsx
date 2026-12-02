@@ -60,7 +60,7 @@ export function Investments({
   tab: InvestmentTab;
   onNewHolding: (kind: HoldingKind) => void;
   onEditHolding: (holding: Holding) => void;
-  onAddLot: (holding: Holding) => void;
+  onAddLot: (holding: Holding, kind?: 'buy' | 'sell') => void;
   onEditLot: (holding: Holding, lot: InvestmentLot) => void;
 }) {
   const { holdings, refreshPrices, pricesRefreshing, revision } = useStore();
@@ -230,7 +230,7 @@ export function Investments({
         share={portfolio > 0 ? viewing.marketValue / portfolio : 0}
         onBack={() => setOpenId(null)}
         onEdit={() => onEditHolding(viewing)}
-        onAddLot={() => onAddLot(viewing)}
+        onAddLot={(kind) => onAddLot(viewing, kind)}
         onEditLot={(lot) => onEditLot(viewing, lot)}
       />
     ) : null;

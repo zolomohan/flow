@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { useStackPage } from '../lib/stack';
 import { BigMoney } from '../components/Money';
 import { PriceHistory } from '../components/PriceHistory';
-import { Button, Card, CardHead, Empty, GlassAction } from '../components/ui';
+import { Button, Card, CardHead, Empty, GlassAction, AddMenu } from '../components/ui';
 import { api } from '../lib/api';
 import {
   dayLabel, money, percent, perUnit, quantity, shortDayLabel, unitPrice,
@@ -92,7 +92,8 @@ export function HoldingDetail({
   share: number;
   onBack: () => void;
   onEdit: () => void;
-  onAddLot: () => void;
+  /** From the +'s menu, which way it went; left out, the sheet asks. */
+  onAddLot: (kind?: 'buy' | 'sell') => void;
   onEditLot: (lot: InvestmentLot) => void;
 }) {
   useStackPage(true, onBack);
@@ -178,7 +179,7 @@ export function HoldingDetail({
               title={phone ? 'Transactions' : 'History'}
               hint={`${holding.lots.length} ${holding.lots.length === 1 ? 'entry' : 'entries'}`}
               action={
-                phone ? undefined : <Button size="sm" icon="plus" onClick={onAddLot}>Add</Button>
+                phone ? undefined : <Button size="sm" icon="plus" onClick={() => onAddLot()}>Add</Button>
               }
             />
           </div>
@@ -327,11 +328,17 @@ export function HoldingDetail({
               selling is the floating +. */}
           <div className="head-actions">
             <GlassAction icon="pencil" symbol="pencil" label="Edit holding" onClick={onEdit} />
-            {!isGold && (
-              <Button tone="primary" icon="plus" onClick={onAddLot}>
-                {deposit ? 'Add payment' : 'Buy or sell'}
-              </Button>
-            )}
+            {!isGold && (deposit ? (
+              <Button tone="primary" icon="plus" onClick={() => onAddLot()}>Add payment</Button>
+            ) : (
+              <AddMenu
+                label="Buy or sell"
+                items={[
+                  { label: 'Bought units', icon: 'arrow-down-left', symbol: 'arrow.down.left', onClick: () => onAddLot('buy') },
+                  { label: 'Sold units', icon: 'arrow-up-right', symbol: 'arrow.up.right', onClick: () => onAddLot('sell') },
+                ]}
+              />
+            ))}
           </div>
         </header>
 
@@ -464,7 +471,7 @@ export function HoldingDetail({
           ) : (
             <>
               <Button icon="pencil" onClick={onEdit}>Edit</Button>
-              <Button tone="primary" icon="plus" onClick={onAddLot}>
+              <Button tone="primary" icon="plus" onClick={() => onAddLot()}>
                 {deposit
                   ? holding.kind === 'rd'
                     ? 'Add instalment'

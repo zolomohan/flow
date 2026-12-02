@@ -3,7 +3,7 @@ import { PersonAvatar } from '../components/People';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../components/Icon';
-import { Button, Empty, Segmented, type SegmentOption } from '../components/ui';
+import { Button, Empty, Segmented, type SegmentOption, AddMenu } from '../components/ui';
 import { useStore } from '../lib/store';
 import { DebtDetail } from './DebtDetail';
 import { PersonDebtDetail } from './PersonDebtDetail';
@@ -167,7 +167,15 @@ export function Debts({
             switch is on: the sheet then asks nothing about which way. */}
         {phone ? (
           /* Both sides are on the one list now, so the sheet asks which. */
-          <Button tone="primary" icon="plus" onClick={() => onNewDebt()} aria-label="New debt" />
+          <div className="head-actions">
+            <AddMenu
+              label="New debt"
+              items={[
+                { label: 'I lent money', icon: 'arrow-up-right', symbol: 'arrow.up.right', onClick: () => onNewDebt('lent') },
+                { label: 'I borrowed money', icon: 'arrow-down-left', symbol: 'arrow.down.left', onClick: () => onNewDebt('borrowed') },
+              ]}
+            />
+          </div>
         ) : (
           <div className="head-actions debt-adds">
             <Button icon="arrow-down-left" onClick={() => onNewDebt('borrowed')}>

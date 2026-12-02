@@ -516,12 +516,14 @@ function SchemePicker({
 
 /** Recording a purchase or a sale against a holding, or fixing an old one. */
 export function LotSheet({
-  open, onClose, holding, editing,
+  open, onClose, holding, editing, seedKind,
 }: {
   open: boolean;
   onClose: () => void;
   holding: Holding | null;
   editing?: InvestmentLot | null;
+  /** Chosen from the +'s menu (Buy or Sell): the sheet then doesn't ask. */
+  seedKind?: LotKind;
 }) {
   const phone = usePhone();
   const { accounts, saveLot, deleteLot } = useStore();
@@ -570,7 +572,7 @@ export function LotSheet({
       setTxId(editing.ownsTransaction ? null : editing.transactionId);
       setTxLabel(editing.ownsTransaction ? null : editing.transactionLabel);
     } else {
-      setKind('buy');
+      setKind(seedKind ?? 'buy');
       setQty('');
       // A new fund purchase starts unallotted: the money goes out today and
       // the units land when the AMC gets round to it. Everything else is
@@ -595,7 +597,7 @@ export function LotSheet({
     }
     setError(null);
     setConfirming(false);
-  }, [open, holding, editing]);
+  }, [open, holding, editing, seedKind]);
 
   /** Moving the payment date carries the allotment with it while the two are
    *  in step; once they differ, the units keep their own day. */
@@ -731,7 +733,7 @@ export function LotSheet({
           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit();
         }}
       >
-        {!intoDeposit && (
+        {!intoDeposit && (editing || !seedKind) && (
           <Segmented
             options={LOT_KINDS}
             value={kind}

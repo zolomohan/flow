@@ -117,3 +117,28 @@ export const templateToInput = (
   labelIds: template.labels.map((l) => l.id),
   ...over,
 });
+
+/** A template not yet saved, of one kind: what the + on Templates opens.
+ *  Its empty id is how the sheet knows it is new. */
+export const blankTemplate = (kind: TxTemplate['kind']): TxTemplate => ({
+  id: '',
+  name: '',
+  kind,
+  amount: 0,
+  accountId: null,
+  toAccountId: null,
+  categoryId: null,
+  merchant: '',
+  note: null,
+  usedCount: 0,
+  lastUsedAt: null,
+  createdAt: '',
+  accountName: null,
+  accountColor: null,
+  toAccountName: null,
+  categoryName: null,
+  categoryIcon: null,
+  categoryColor: null,
+  splits: [],
+  labels: [],
+});

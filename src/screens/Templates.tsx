@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../components/Icon';
 import { TemplateSheet } from '../components/TemplateSheet';
-import { Button, Card, Confirm, Empty } from '../components/ui';
+import { AddMenu, Button, Card, Confirm, Empty } from '../components/ui';
 import { useStore } from '../lib/store';
 import { dayLabel } from '../lib/format';
-import { describeTemplate } from '../lib/templates';
+import { blankTemplate, describeTemplate } from '../lib/templates';
 import { itemVariants, listVariants } from '../lib/motion';
 import type { TxTemplate } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
@@ -22,11 +22,9 @@ import { PageTitle } from '../components/GlassBack';
  */
 export function Templates({
   onUseTemplate,
-  onAddTransaction,
 }: {
   /** Opens a new transaction filled in from this template. */
   onUseTemplate: (template: TxTemplate) => void;
-  onAddTransaction: () => void;
 }) {
   const { templates, deleteTemplate } = useStore();
   const [editing, setEditing] = useState<TxTemplate | null>(null);
@@ -36,7 +34,7 @@ export function Templates({
 
   // The sheet edits the copy it was opened with, so it follows the book
   // rather than going stale behind a save.
-  const open = editing ? (templates.find((t) => t.id === editing.id) ?? null) : null;
+  const open = editing ? (editing.id ? (templates.find((t) => t.id === editing.id) ?? null) : editing) : null;
   const phone = usePhone();
 
   return (
@@ -51,11 +49,16 @@ export function Templates({
         </div>
         {/* A template is a transaction kept under a name, so a new one starts
             as a transaction: the floating + on the phone, as everywhere. */}
-        {phone && templates.length > 0 && (
-          <Button tone="primary" icon="plus" onClick={onAddTransaction}>
-            New transaction
-          </Button>
-        )}
+        <div className="head-actions">
+          <AddMenu
+            label="New template"
+            items={[
+              { label: 'Expense template', icon: 'arrow-up-right', symbol: 'arrow.up.right', onClick: () => setEditing(blankTemplate('expense')) },
+              { label: 'Income template', icon: 'arrow-down-left', symbol: 'arrow.down.left', onClick: () => setEditing(blankTemplate('income')) },
+              { label: 'Transfer template', icon: 'arrow-left-right', symbol: 'arrow.left.arrow.right', onClick: () => setEditing(blankTemplate('transfer')) },
+            ]}
+          />
+        </div>
       </header>
 
       {templates.length === 0 ? (
@@ -64,12 +67,7 @@ export function Templates({
           art="templates"
           tone="violet"
           title="No templates yet"
-          body="Save a transaction you write often, then reuse it in one click."
-          action={
-            <Button tone="primary" icon="plus" onClick={onAddTransaction}>
-              New transaction
-            </Button>
-          }
+          body="Keep a transaction you write often under a name, then reuse it whenever it comes round."
         />
       ) : (
         <Card padded={false}>
