@@ -8,6 +8,7 @@ import { TransactionRow } from '../components/TransactionRow';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { compactMoney, money, percent, percentDelta, shortDayLabel } from '../lib/format';
+import { BigMoney } from '../components/Money';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import {
   DEDUCTION_TAGS, GIFT_LIMIT, INCOME_TAGS, PRESUMPTIVE, tagOf,
@@ -654,7 +655,7 @@ function PhoneYear({
     <>
       <Card className="tax-hero">
         <span className="tax-hero-label">Earned · {data.label}</span>
-        <strong className="tax-hero-total">{money(data.income)}</strong>
+        <BigMoney value={data.income} className="tax-hero-total" />
         <p className="tax-hero-sub">
           {data.closed ? '1 April to 31 March' : 'Running total, the year is still open'}
           {delta !== null && (

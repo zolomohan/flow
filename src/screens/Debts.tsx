@@ -1,3 +1,4 @@
+import { BigMoney } from '../components/Money';
 import { useMemo, useState } from 'react';
 import { PersonAvatar } from '../components/People';
 import { PHONE, useMediaQuery } from '../lib/media';
@@ -676,18 +677,23 @@ function PhoneDebts({
   return (
     <>
       <Card className="debt-hero">
-        <div className="debt-hero-sides">
-          <span className="is-lent">
-            <em><Icon name="arrow-up-right" size={13} strokeWidth={2.4} />Owed to you</em>
-            <strong>{money(owedToYou)}</strong>
-            <small>{lentPeople.length} {lentPeople.length === 1 ? 'person' : 'people'}</small>
-          </span>
-          <span className="is-borrowed">
-            <em><Icon name="arrow-down-left" size={13} strokeWidth={2.4} />You owe</em>
-            <strong>{money(youOwe)}</strong>
-            <small>{borrowedPeople.length} {borrowedPeople.length === 1 ? 'person' : 'people'}</small>
-          </span>
-        </div>
+        {/* One figure, like every hero: the larger side as the headline,
+            the other named on the line under it. */}
+        {(() => {
+          const lentLeads = owedToYou >= youOwe;
+          const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+          return (
+            <div className="debt-hero-main">
+              <span className="debt-hero-label">{lentLeads ? 'Owed to you' : 'You owe'}</span>
+              <BigMoney value={lentLeads ? owedToYou : youOwe} className="hero-amount" />
+              <p className="debt-hero-sub">
+                {lentLeads
+                  ? `${people(lentPeople.length)} · you owe ${money(youOwe)}`
+                  : `${people(borrowedPeople.length)} · owed to you ${money(owedToYou)}`}
+              </p>
+            </div>
+          );
+        })()}
         {total > 0 && (
           <div className="debt-hero-bar" aria-hidden>
             {owedToYou > 0 && <i className="is-lent" style={{ flexGrow: owedToYou }} />}

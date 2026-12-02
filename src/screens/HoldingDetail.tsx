@@ -320,9 +320,10 @@ export function HoldingDetail({
         <header className="screen-head detail-head">
           <div className="detail-id">
             <GlassBack onBack={onBack} label="Back" />
-            {/* No title: a fund's name never fits one, so it is said in full
-                on the value card instead. Kept for screen readers. */}
-            <h1 className="sr-only">{shortTitle}</h1>
+            {/* The name in the head like every detail page, cut short when
+                a fund's name runs long; the card under it says what the
+                figure is. */}
+            <h1>{shortTitle}</h1>
           </div>
           {/* The ⋯ across from the back button, as on a folder; buying and
               selling is the floating +. */}
@@ -344,14 +345,14 @@ export function HoldingDetail({
 
         {(
           <ValueHero
-            label={title}
+            label={soldOut ? 'Realised' : 'Current value'}
             value={soldOut ? holding.realised : holding.marketValue}
             line={line}
             tint={tint}
             /* The window belongs to the line it draws, so it sits on it. */
             aside={!soldOut && <RangePick value={range} onChange={setRange} />}
             split={
-              isGold || base <= 0
+              isGold || (base <= 0 && !deposit)
                 ? undefined
                 : deposit
                   ? { invested: cost, gain, inLabel: 'Principal', gainLabel: 'Interest' }

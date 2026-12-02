@@ -207,19 +207,10 @@ export function FolderDetail({
           paid for other people, then everything in it. */}
       {phone && (
         <section className="fd-hero" style={{ ['--hero-tint' as any]: folder.color }}>
-          <div className="fd-hero-id">
-            <span className="fd-hero-glyph">
-              <Icon name={folder.icon} size={20} strokeWidth={2} />
-            </span>
-            <div>
-              <h2>{folder.name}</h2>
-              {folder.note && <p>{folder.note}</p>}
-            </div>
-          </div>
           {folder.count > 0 ? (
             <>
               <span className="fd-hero-label">{outward ? 'Spent' : 'Received'}</span>
-              <strong className="fd-hero-total">{money(total)}</strong>
+              <BigMoney value={total} className="fd-hero-total" />
               <span className="fd-hero-sub">
                 {[
                   `${folder.count} ${folder.count === 1 ? 'entry' : 'entries'}`,

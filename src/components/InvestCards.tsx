@@ -85,7 +85,7 @@ export function ValueHero({
           morph
         />
       </div>
-      {split && split.invested > 0 && <HeroSplit {...split} />}
+      {split && <HeroSplit {...split} />}
     </motion.section>
   );
 }
@@ -99,13 +99,16 @@ export function ValueHero({
 export function HeroSplit({
   invested, gain, inLabel = 'Invested', gainLabel = 'Return',
 }: { invested: Paise; gain: Paise; inLabel?: string; gainLabel?: string }) {
-  const up = gain >= 0;
-  const pct = invested > 0 ? (gain / invested) * 100 : null;
+  // Worth exactly nothing against money put in is a price not yet fetched,
+  // not a total loss: the return is left unsaid rather than shown as −100%.
+  const unpriced = invested > 0 && invested + gain === 0;
+  const up = gain >= 0 || unpriced;
+  const pct = invested > 0 && !unpriced ? (gain / invested) * 100 : null;
   return (
     <div className="hero-split">
       <div className="hero-split-bar" aria-hidden>
-        <i className="is-in" style={{ flexGrow: up ? invested : Math.max(0, invested + gain) }} />
-        {gain !== 0 && <i className={up ? 'is-up' : 'is-down'} style={{ flexGrow: Math.abs(gain) }} />}
+        <i className="is-in" style={{ flexGrow: up || unpriced ? invested : Math.max(0, invested + gain) }} />
+        {gain !== 0 && !unpriced && <i className={up ? 'is-up' : 'is-down'} style={{ flexGrow: Math.abs(gain) }} />}
       </div>
       <div className="hero-split-figs">
         <span>
@@ -115,7 +118,7 @@ export function HeroSplit({
         <span className="is-right">
           <small>{up ? gainLabel : 'Loss'}</small>
           <strong>
-            {up ? '+' : '−'}{compactMoney(Math.abs(gain))}
+            {unpriced ? '—' : `${up ? '+' : '−'}${compactMoney(Math.abs(gain))}`}
             {pct !== null && <em className={up ? 'is-up' : 'is-down'}>{percent(pct, { sign: true })}</em>}
           </strong>
         </span>
@@ -141,15 +144,16 @@ export function InvestedReturnCard({
   inLabel?: string;
   gainLabel?: string;
 }) {
-  const gainPct = invested > 0 ? (gain / invested) * 100 : null;
-  const up = gain >= 0;
+  const unpriced = invested > 0 && invested + gain === 0;
+  const gainPct = invested > 0 && !unpriced ? (gain / invested) * 100 : null;
+  const up = gain >= 0 || unpriced;
   return (
     <Card className="pf-gain" style={tint ? ({ '--pf-in': tint } as React.CSSProperties) : undefined}>
       <CardHead title={title} />
       {invested > 0 && (
         <div className="pf-gain-bar" aria-hidden>
-          <i className="is-in" style={{ flexGrow: up ? invested : Math.max(0, invested + gain) }} />
-          {gain !== 0 && <i className={up ? 'is-up' : 'is-down'} style={{ flexGrow: Math.abs(gain) }} />}
+          <i className="is-in" style={{ flexGrow: up || unpriced ? invested : Math.max(0, invested + gain) }} />
+          {gain !== 0 && !unpriced && <i className={up ? 'is-up' : 'is-down'} style={{ flexGrow: Math.abs(gain) }} />}
         </div>
       )}
       <div className="pf-gain-keys">
@@ -160,8 +164,8 @@ export function InvestedReturnCard({
         </span>
         <span className="is-right">
           <small><i className={`pf-dot ${up ? 'is-up' : 'is-down'}`} />{up ? gainLabel : 'Loss'}</small>
-          <strong className={up ? 'is-up' : 'is-down'}>
-            {up ? '+' : '−'}{compactMoney(Math.abs(gain))}
+          <strong className={unpriced ? undefined : up ? 'is-up' : 'is-down'}>
+            {unpriced ? '—' : `${up ? '+' : '−'}${compactMoney(Math.abs(gain))}`}
           </strong>
           {gainPct !== null && (
             <em className={up ? 'is-up' : 'is-down'}>{percent(gainPct, { sign: true })}</em>

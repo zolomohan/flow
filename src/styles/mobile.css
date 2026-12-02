@@ -2447,8 +2447,12 @@
 
   /* The redesign: the head keeps only the way back; the folder itself is
      the hero, in its own colour. */
-  .folder-screen > .detail-head .detail-id > :not(.glass-back),
+  /* The folder's glyph and name in the head, as a person's are; its
+     figures in the hero under it. */
+  .folder-screen > .detail-head .detail-id > div > p,
   .folder-screen > .detail-head .head-actions { display: none; }
+  .folder-screen > .detail-head .detail-id { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+  .folder-screen > .detail-head .detail-id > div { min-width: 0; }
   /* Back on the left, the ⋯ (Edit, Delete) on the right, one row. */
   .folder-screen > .detail-head {
     min-height: 0;
@@ -5729,10 +5733,10 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
 @media (max-width: 760px) {
   html:not(#_) .plan-hero.is-simple {
     display: grid;
-    justify-items: center;
-    gap: 6px;
-    padding: 22px 16px 16px;
-    text-align: center;
+    justify-items: start;
+    gap: 2px;
+    padding: 18px 18px 16px;
+    text-align: left;
   }
   html:not(#_) .plan-hero.is-simple .plan-hero-when { margin-top: 4px; }
   .plan-hero-line { margin: 4px 0 0; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -6169,3 +6173,60 @@ html:not(#_) .pf-sleeve.is-plain .hero-split-figs em.is-down { color: var(--red)
   .sheet-head-more .more-pop { right: 0; left: auto; top: calc(100% + 8px); }
 }
 .has-sheet-glass .sheet-head-more .more-trigger { visibility: hidden; }
+
+/* ==================================================================
+   One hero.
+
+   Every page that opens on a number draws the same card: an uppercase
+   eyebrow, the figure at the headline size with its small ₹ and paise,
+   an optional line under it, then an optional bar, chart or footer strip.
+   Always left-aligned, one corner. Two grounds only: a tinted gradient for
+   what you have (net worth, investments, sleeves, cards, folders) and
+   white for what is due (spending, plans, debts, taxes). The item's own
+   name belongs in the page head, not on the card.
+   ================================================================== */
+@media (max-width: 760px) {
+  :root { --hero-r: 26px; }
+  html:not(#_) :is(.hero, .fd-hero, .plan-hero, .debt-hero, .tax-hero, .pace, .detail-summary) {
+    border-radius: var(--hero-r);
+  }
+  html:not(#_) :is(.hero-label, .fd-hero-label, .plan-hero-label, .debt-hero-label, .tax-hero-label, .pace-label, .detail-summary .detail-label) {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: var(--wide);
+    text-transform: uppercase;
+  }
+  html:not(#_) :is(.debt-hero-label, .plan-hero-label, .tax-hero-label, .pace-label, .detail-summary .detail-label) { color: var(--ink-3); }
+  html:not(#_) :is(.tax-hero-total, .fd-hero-total, .debt-hero .hero-amount, .plan-hero .hero-amount) {
+    display: block;
+    margin: 2px 0 0;
+    font-size: var(--num-size-hero);
+    font-weight: var(--num-weight);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: inherit;
+  }
+  html:not(#_) :is(.tax-hero-total, .debt-hero .hero-amount, .plan-hero .hero-amount) { color: var(--ink); }
+
+  /* The folder: its colour as a gradient, like a sleeve's. */
+  html:not(#_) .fd-hero {
+    background:
+      radial-gradient(120% 120% at 90% -10%, rgba(255, 255, 255, 0.16) 0%, transparent 55%),
+      radial-gradient(100% 120% at 0% 110%, rgba(0, 0, 0, 0.28) 0%, transparent 60%),
+      linear-gradient(155deg,
+        color-mix(in srgb, var(--hero-tint) 78%, #000) 0%,
+        color-mix(in srgb, var(--hero-tint) 58%, #000) 100%);
+    box-shadow: var(--shadow-md);
+  }
+
+  /* The plan: left-aligned like the rest. */
+  html:not(#_) .plan-hero { text-align: left; padding: 18px 18px 16px; gap: 14px; }
+  html:not(#_) :is(.plan-hero-head, .plan-hero-figure) { justify-items: start; }
+  html:not(#_) .plan-hero-when { justify-content: flex-start; }
+
+  /* Debts: one figure, the other side on the line under it. */
+  html:not(#_) .card.debt-hero { padding: 18px 18px 16px; gap: 14px; }
+  .debt-hero-main { display: grid; }
+  .debt-hero-sub { margin: 4px 0 0; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+}
