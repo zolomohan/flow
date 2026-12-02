@@ -86,6 +86,12 @@ holds it. The phone settles it on its first round with a Mac:
     doesn't have, never the device's own.
   The phone then publishes the combined book numbered past the Mac's last
   snapshot, so the Mac takes it in as newer on the same round.
+  Everything on the phone that can fail (its folder, its backup) is checked
+  before the Mac is asked to hand over.
+- **The Mac already handed over, but the phone never combined it** (a first
+  round that stopped partway): the next first round with that Mac combines
+  the copy the Mac left in its folder. Combining twice is harmless: what is
+  already there is matched, not doubled.
 - **The Mac holds it** (paired before this change): the book moves to the
   phone, with the phone's queued changes laid on top.
 - **Neither holds it**: the phone takes the last copy it has.
@@ -108,6 +114,14 @@ combines that one in the same way.
   shows the last error.
 - The Mac never starts a round. Its own changes reach the phone the next
   time the phone syncs.
+
+## The folder
+
+Each device's copy of the folder defaults to `wifi-sync/` in the app's data
+folder. On iOS that folder's path changes when the app is updated or
+reinstalled, so a path saved by an older build can point outside the app's
+sandbox ("Operation not permitted"). Before every round the app checks the
+saved folder can be written and falls back to this build's own if not.
 
 ## Finding the Mac
 

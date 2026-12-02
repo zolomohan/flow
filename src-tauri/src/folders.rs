@@ -140,7 +140,7 @@ pub fn add_postings(conn: &Connection, folder_id: &str, ids: &[String]) -> Resul
     }
     // The folder has to exist before anything is put in it.
     get_folder(conn, folder_id)?;
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = crate::db::begin(conn).map_err(oops)?;
     let stamp = now();
     let mut added = 0;
     for id in ids {

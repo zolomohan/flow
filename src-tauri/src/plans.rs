@@ -584,7 +584,7 @@ pub fn pay_plan(conn: &Connection, id: &str, input: TransactionInput) -> Result<
     }
     // The plan has to exist before anything is written for it.
     get_row(conn, id)?;
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = crate::db::begin(conn).map_err(oops)?;
     let tx = db::save_transaction(conn, input)?;
     conn.execute(
         "INSERT INTO plan_entries (plan_id, transaction_id) VALUES (?1, ?2)",
@@ -679,7 +679,7 @@ pub fn link_postings(conn: &Connection, plan_id: &str, ids: &[String]) -> Result
     }
     // The plan has to exist before anything is hung off it.
     get_row(conn, plan_id)?;
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = crate::db::begin(conn).map_err(oops)?;
     let mut linked = 0;
     for id in ids {
         conn.execute("DELETE FROM plan_entries WHERE transaction_id = ?1", params![id])

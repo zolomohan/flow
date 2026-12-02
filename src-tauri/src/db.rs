@@ -168,6 +168,26 @@ pub fn open(path: &Path) -> Result<Connection> {
     Ok(conn)
 }
 
+/// A transaction over one act, or nothing when the caller already has one
+/// open (a sync applying a change inside its own savepoint, the importer
+/// saving many postings as one act): then the caller's decides the fate of
+/// this too. SQLite refuses a BEGIN inside an open transaction, so opening one
+/// regardless would fail every change made that way.
+pub(crate) struct Tx<'a>(Option<rusqlite::Transaction<'a>>);
+
+impl Tx<'_> {
+    pub(crate) fn commit(self) -> rusqlite::Result<()> {
+        match self.0 {
+            Some(t) => t.commit(),
+            None => Ok(()),
+        }
+    }
+}
+
+pub(crate) fn begin(conn: &Connection) -> rusqlite::Result<Tx<'_>> {
+    Ok(Tx(if conn.is_autocommit() { Some(conn.unchecked_transaction()?) } else { None }))
+}
+
 pub(crate) fn migrate(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "
@@ -2818,7 +2838,7 @@ pub fn update_transactions(
     let merchant = patch.merchant.map(|m| m.trim().to_string());
     let clear_note = patch.clear_note.unwrap_or(false);
 
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = begin(conn).map_err(oops)?;
     let mut changed = 0;
     let mut skipped = 0;
 
@@ -2898,7 +2918,7 @@ pub fn update_transactions(
 
 /// Deletes a run of postings, and whatever they alone were holding up.
 pub fn delete_transactions(conn: &Connection, ids: &[String]) -> Result<i64> {
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = begin(conn).map_err(oops)?;
     let mut gone = 0;
     for id in ids {
         gone += conn
@@ -3125,7 +3145,7 @@ pub fn save_template(conn: &Connection, input: TxTemplateInput) -> Result<TxTemp
         }
     };
 
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = begin(conn).map_err(oops)?;
     let id = match input.id.filter(|i| !i.is_empty()) {
         Some(id) => {
             let changed = conn
@@ -3635,7 +3655,7 @@ pub fn commit_import(
     account_id: &str,
     rows: Vec<ImportCommitRow>,
 ) -> Result<ImportResult> {
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = begin(conn).map_err(oops)?;
     let triage_id = ensure_label(conn, TRIAGE_LABEL, TRIAGE_COLOR)?;
     let mut inserted = 0i64;
     let mut triaged = 0i64;
@@ -3745,7 +3765,7 @@ pub fn label_transactions(
     if ids.is_empty() {
         return Ok(0);
     }
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = begin(conn).map_err(oops)?;
     let holes = vec!["?"; ids.len()].join(",");
     let mut args: Vec<&dyn rusqlite::ToSql> = vec![&label_id];
     for id in ids {
@@ -3781,7 +3801,7 @@ pub fn confirm_triage(conn: &Connection, ids: &[String]) -> Result<i64> {
     if ids.is_empty() {
         return Ok(0);
     }
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = begin(conn).map_err(oops)?;
     let triage_id = conn
         .query_row(
             "SELECT id FROM labels WHERE name = ?1",
@@ -4193,7 +4213,7 @@ fn save_debt_movement(conn: &Connection, movement: Movement, input: DebtPaymentI
         .into());
     }
     let table = movement.table();
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = begin(conn).map_err(oops)?;
 
     // A piece of a spread repayment is one part of a single repayment, and
     // changing it alone would leave the rest, and the posting, saying
@@ -4396,7 +4416,7 @@ pub fn save_person_repayment(conn: &Connection, input: PersonRepaymentInput) -> 
     if input.direction != "lent" && input.direction != "borrowed" {
         return Err("A debt is either lent or borrowed.".into());
     }
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = begin(conn).map_err(oops)?;
 
     // What the repayment wrote before, if it is being changed.
     let (had_tx, had_own): (Option<String>, bool) = match input.spread_id.as_deref() {
@@ -4527,7 +4547,7 @@ pub fn save_person_repayment(conn: &Connection, input: PersonRepaymentInput) -> 
 /// A spread repayment goes as a whole: every piece of it, and the posting it
 /// wrote. One you linked is your own record and stays.
 pub fn delete_person_repayment(conn: &Connection, spread_id: &str) -> Result<()> {
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = begin(conn).map_err(oops)?;
     let owned: Option<String> = conn
         .query_row(
             "SELECT transaction_id FROM debt_payments
@@ -4575,7 +4595,7 @@ fn delete_debt_movement(conn: &Connection, movement: Movement, id: &str) -> Resu
             return delete_person_repayment(conn, &spread);
         }
     }
-    let guard = conn.unchecked_transaction().map_err(oops)?;
+    let guard = begin(conn).map_err(oops)?;
     let owned: Option<String> = conn
         .query_row(
             &format!(
@@ -6991,7 +7011,7 @@ pub fn import_book(conn: &Connection, from: &Path, backup: &Path) -> Result<()> 
     let result = (|| -> Result<()> {
         conn.execute("ATTACH DATABASE ?1 AS incoming", params![from.to_string_lossy()])
             .map_err(oops)?;
-        let guard = conn.unchecked_transaction().map_err(oops)?;
+        let guard = begin(conn).map_err(oops)?;
         let theirs_tables = book_tables(conn, "incoming")?;
         for table in book_tables(conn, "main")? {
             conn.execute(&format!("DELETE FROM main.\"{table}\""), [])

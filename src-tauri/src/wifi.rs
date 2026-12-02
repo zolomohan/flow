@@ -1120,21 +1120,22 @@ fn sync_with(wifi: &Wifi, host: &dyn Host, peer: &Peer) -> Result<Report> {
         // Both have a book of their own, the first time they meet: the
         // Mac's is read into the phone's, and the two share the result.
         (Role::Owner, Some(Role::Owner)) => {
+            // Everything that can fail here fails before the Mac is asked to
+            // give anything up.
+            let incoming = ready_for_combine(&dir)?;
             host.backup()?;
             ch.ask(json!({ "op": "hand_over" }), &[])?;
-            let (head, book) = ch.ask(json!({ "op": "get_snapshot" }), &[])?;
-            let meta: companion::Snapshot = serde_json::from_slice(&unb64(&head["meta"])?).map_err(oops)?;
-            let incoming = dir.join(".combine.sqlite3");
-            for side in ["", "-wal", "-shm"] {
-                let _ = std::fs::remove_file(format!("{}{side}", incoming.display()));
-            }
-            std::fs::create_dir_all(&dir).map_err(oops)?;
-            std::fs::write(&incoming, &book).map_err(oops)?;
-            let out = host.combine(&incoming, meta.version);
-            for side in ["", "-wal", "-shm"] {
-                let _ = std::fs::remove_file(format!("{}{side}", incoming.display()));
-            }
-            report.combined = Some(out?);
+            report.combined = Some(combine_from(&mut ch, host, &incoming)?);
+            host.changed();
+        }
+        // The Mac has handed its book over but it was never combined here:
+        // a first round that stopped partway. Its last copy is still in its
+        // folder, so the combine is picked up where it stopped. Combining is
+        // safe to repeat: what is already here is matched, not doubled.
+        (Role::Owner, Some(Role::Companion)) if peer.last_sync.is_none() && remote.snapshot.is_some() => {
+            let incoming = ready_for_combine(&dir)?;
+            host.backup()?;
+            report.combined = Some(combine_from(&mut ch, host, &incoming)?);
             host.changed();
         }
         // The Mac holds it (paired before the phone held it): it moves here.
@@ -1194,6 +1195,38 @@ fn sync_with(wifi: &Wifi, host: &dyn Host, peer: &Peer) -> Result<Report> {
     }
     ch.ask(json!({ "op": "bye" }), &[])?;
     Ok(report)
+}
+
+/// Where the other device's book is put while it is read in, with the
+/// folder made and known to be writable.
+fn ready_for_combine(dir: &Path) -> Result<PathBuf> {
+    let cant = |e: std::io::Error| format!("The sync folder can't be written ({}): {e}", dir.display());
+    std::fs::create_dir_all(dir).map_err(cant)?;
+    let incoming = dir.join(".combine.sqlite3");
+    clear_incoming(&incoming);
+    std::fs::write(&incoming, b"").map_err(cant)?;
+    clear_incoming(&incoming);
+    Ok(incoming)
+}
+
+fn clear_incoming(incoming: &Path) {
+    for side in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{side}", incoming.display()));
+    }
+}
+
+/// Takes the other device's last published copy and reads it into this
+/// device's book.
+fn combine_from(ch: &mut Channel, host: &dyn Host, incoming: &Path) -> Result<crate::merge::Combined> {
+    let (head, book) = ch.ask(json!({ "op": "get_snapshot" }), &[])?;
+    let meta: companion::Snapshot = serde_json::from_slice(&unb64(&head["meta"])?).map_err(oops)?;
+    if !book.starts_with(b"SQLite format 3\0") {
+        return Err("The book that arrived isn't a book.".into());
+    }
+    std::fs::write(incoming, &book).map_err(oops)?;
+    let out = host.combine(incoming, meta.version);
+    clear_incoming(incoming);
+    out
 }
 
 fn report_add(report: &mut Report, r: &Round) {
@@ -1719,6 +1752,41 @@ mod tests {
         assert_eq!(phone.role().unwrap(), Role::Owner);
         assert_eq!(phone.with(merchants), vec!["Uber"]);
         assert_eq!(mac.with(merchants), vec!["Uber"]);
+    }
+
+    #[test]
+    fn a_first_round_that_stopped_after_the_mac_handed_over_is_finished_next_time() {
+        // The Mac handed its book over, and the phone never got to combine
+        // it (its folder couldn't be written): the Mac is a companion now,
+        // with its last copy in its folder.
+        let mac_wifi = wifi("mac");
+        let mac = Device::new("mac-half");
+        let hdfc = mac.with(account);
+        mac.with(|c| db::save_transaction(c, serde_json::from_value(spend(&hdfc, "Uber")["input"].clone()).unwrap()))
+            .unwrap();
+        mac.folder().unwrap();
+        mac.with(companion::hand_over).unwrap();
+        assert_eq!(mac.role().unwrap(), Role::Companion);
+        let addr = mac_listening(mac_wifi.clone(), mac.clone());
+
+        let phone_wifi = wifi("phone");
+        let phone = Device::new("phone-half");
+        let p_hdfc = phone.with(account);
+        phone
+            .with(|c| db::save_transaction(c, serde_json::from_value(spend(&p_hdfc, "Chai")["input"].clone()).unwrap()))
+            .unwrap();
+        let code = mac_wifi.start_pairing().unwrap().code;
+        pair(&phone_wifi, &addr, &code).unwrap();
+
+        let first = sync(&phone_wifi, phone.as_ref(), None).unwrap();
+        assert!(first.combined.is_some(), "the combine is picked up again");
+        assert_eq!(phone.role().unwrap(), Role::Owner);
+        assert_eq!(phone.with(merchants), vec!["Chai", "Uber"]);
+        assert_eq!(mac.with(merchants), vec!["Chai", "Uber"]);
+        // And only the once.
+        let again = sync(&phone_wifi, phone.as_ref(), None).unwrap();
+        assert!(again.combined.is_none());
+        assert_eq!(phone.with(merchants), vec!["Chai", "Uber"]);
     }
 
     #[test]

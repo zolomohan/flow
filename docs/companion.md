@@ -152,9 +152,16 @@ set on each:
 2. **On the other device, Take over.** The snapshot becomes its book of
    record and it applies whatever is still queued, its own included.
 
-From then on the companion's edits to transactions, debts and plans go
-through the queue; anything else it changes stays on its own copy until the
-next snapshot replaces it (more of the app moves onto the queue later). Each
+From then on every change the companion makes goes through the queue
+(Dec 2026): transactions, debts and plans as before, and now accounts,
+categories, card terms, tax tags, statement imports, labels, folders,
+templates, triage, the Inbox, investments, settings about the book, Ask's
+chats and the changes Ask applies (`chat_apply`, replayed through the same
+`apply_change` Ask uses). Settings about the device itself never cross.
+Reading a book in, restoring a backup and a clean start replace the whole
+shared book, so a companion refuses them and they are done on the owner.
+Once a snapshot holds a companion's changes, it trims its queue file down to
+the last line, so the file that crosses the network stays small. Each
 device keeps its own role, name and folder across snapshots. On the phone the
 book lives in the App Group container (`group.com.mohanraj.midas`) once that
 entitlement is signed in, so the share extension, widgets and the Log

@@ -99,7 +99,10 @@ fn pinned<T>(ids: Vec<String>, at: Option<String>, f: impl FnOnce() -> T) -> (T,
 
 /// The tables an op can name a row of. Ops arrive from a file, so the table
 /// name is checked against this before it goes anywhere near SQL.
-const TABLES: &[&str] = &["transactions", "debts", "debt_payments", "debt_additions", "plans"];
+const TABLES: &[&str] = &[
+    "transactions", "debts", "debt_payments", "debt_additions", "plans", "accounts", "categories",
+    "card_terms", "labels", "folders", "transaction_templates", "holdings", "investment_lots", "captures",
+];
 
 /// A row as it stands, reduced to a short fingerprint: FNV-1a over every
 /// column in order. `None` when there is no such row. Stable across
@@ -157,9 +160,50 @@ pub struct Op {
     pub base: Vec<Base>,
 }
 
-/// The commands the phone can send. Anything else is refused on the phone
-/// before it is queued, and held for a person if one turns up anyway.
+/// The commands a companion can send: every change the app can make to the
+/// book, so a Mac working on a copy can do everything the iPhone can.
+/// Anything else is refused before it is queued, and held for a person if
+/// one turns up anyway.
 pub const COMMANDS: &[&str] = &[
+    "save_account",
+    "set_account_archived",
+    "delete_account",
+    "reorder_accounts",
+    "save_category",
+    "reorder_categories",
+    "reassign_category",
+    "delete_category",
+    "save_card_term",
+    "delete_card_term",
+    "set_tax_tag",
+    "commit_statement_import",
+    "save_label",
+    "delete_label",
+    "save_folder",
+    "delete_folder",
+    "add_to_folder",
+    "remove_from_folder",
+    "save_template",
+    "delete_template",
+    "use_template",
+    "confirm_triage",
+    "post_capture",
+    "dismiss_capture",
+    "capture_reading",
+    "save_plan",
+    "delete_plan",
+    "set_plan_archived",
+    "link_plan_postings",
+    "unlink_plan_posting",
+    "save_holding",
+    "delete_holding",
+    "save_investment_lot",
+    "delete_investment_lot",
+    "set_setting",
+    "chat_save",
+    "chat_delete",
+    "chat_rename",
+    "chat_apply",
     "save_transaction",
     "delete_transaction",
     "delete_transactions",
@@ -207,6 +251,24 @@ fn targets(cmd: &str, args: &Value) -> Vec<(&'static str, String)> {
         "save_debt_addition" => one("debt_additions", input_id(args)),
         "delete_debt_addition" => one("debt_additions", id()),
         "pay_plan" | "skip_plan" => one("plans", id()),
+        "save_account" => one("accounts", input_id(args)),
+        "set_account_archived" | "delete_account" => one("accounts", id()),
+        "save_category" => one("categories", input_id(args)),
+        "delete_category" => one("categories", id()),
+        "delete_card_term" => one("card_terms", id()),
+        "save_label" => one("labels", input_id(args)),
+        "delete_label" => one("labels", id()),
+        "save_folder" => one("folders", input_id(args)),
+        "delete_folder" => one("folders", id()),
+        "save_template" => one("transaction_templates", input_id(args)),
+        "delete_template" => one("transaction_templates", id()),
+        "save_plan" => one("plans", input_id(args)),
+        "delete_plan" | "set_plan_archived" => one("plans", id()),
+        "save_holding" => one("holdings", input_id(args)),
+        "delete_holding" => one("holdings", id()),
+        "save_investment_lot" => one("investment_lots", input_id(args)),
+        "delete_investment_lot" => one("investment_lots", id()),
+        "post_capture" | "dismiss_capture" => one("captures", id()),
         _ => Vec::new(),
     }
 }
@@ -249,7 +311,136 @@ fn run(conn: &Connection, cmd: &str, args: &Value) -> Result<Value> {
             arg(args, "input")?,
         )?),
         "skip_plan" => json!(crate::plans::skip_plan(conn, &arg::<String>(args, "id")?)?),
-        _ => return Err(format!("The phone can't do {cmd} yet.")),
+
+        "save_account" => json!(db::save_account(conn, arg(args, "input")?)?),
+        "set_account_archived" => json!(db::set_account_archived(
+            conn,
+            &arg::<String>(args, "id")?,
+            arg::<bool>(args, "archived")?,
+        )?),
+        "delete_account" => json!(db::delete_account(conn, &arg::<String>(args, "id")?)?),
+        "reorder_accounts" => json!(db::reorder_accounts(conn, arg(args, "ids")?)?),
+        "save_category" => json!(db::save_category(conn, arg(args, "input")?)?),
+        "reorder_categories" => json!(db::reorder_categories(conn, arg(args, "ids")?)?),
+        "reassign_category" => json!(db::reassign_category(
+            conn,
+            &arg::<String>(args, "from")?,
+            &arg::<String>(args, "to")?,
+            arg::<bool>(args, "includeChildren")?,
+        )?),
+        "delete_category" => json!(db::delete_category(
+            conn,
+            &arg::<String>(args, "id")?,
+            arg(args, "reassignTo")?,
+            arg::<bool>(args, "deleteChildren")?,
+        )?),
+        "save_card_term" => json!(crate::cards::save_card_term(
+            conn,
+            &arg::<String>(args, "accountId")?,
+            &arg::<String>(args, "effectiveOn")?,
+            arg(args, "creditLimit")?,
+            arg(args, "statementDay")?,
+            arg(args, "dueDay")?,
+            arg(args, "cashbackRateE4")?,
+            arg(args, "cashbackCap")?,
+            arg::<Option<String>>(args, "note")?.as_deref(),
+        )?),
+        "delete_card_term" => json!(crate::cards::delete_card_term(conn, &arg::<String>(args, "id")?)?),
+        "set_tax_tag" => json!(crate::tax::set_tax_tag(
+            conn,
+            &arg::<String>(args, "categoryId")?,
+            arg(args, "tag")?,
+        )?),
+        "commit_statement_import" => json!(db::commit_import(
+            conn,
+            &arg::<String>(args, "accountId")?,
+            arg(args, "rows")?,
+        )?),
+        "save_label" => json!(db::save_label(conn, arg(args, "input")?)?),
+        "delete_label" => json!(db::delete_label(conn, &arg::<String>(args, "id")?)?),
+        "save_folder" => json!(crate::folders::save_folder(conn, arg(args, "input")?)?),
+        "delete_folder" => json!(crate::folders::delete_folder(conn, &arg::<String>(args, "id")?)?),
+        "add_to_folder" => json!(crate::folders::add_postings(
+            conn,
+            &arg::<String>(args, "folderId")?,
+            &arg::<Vec<String>>(args, "ids")?,
+        )?),
+        "remove_from_folder" => json!(crate::folders::remove_postings(
+            conn,
+            &arg::<String>(args, "folderId")?,
+            &arg::<Vec<String>>(args, "ids")?,
+        )?),
+        "save_template" => json!(db::save_template(conn, arg(args, "input")?)?),
+        "delete_template" => json!(db::delete_template(conn, &arg::<String>(args, "id")?)?),
+        "use_template" => json!(db::touch_template(conn, &arg::<String>(args, "id")?)?),
+        "confirm_triage" => json!(db::confirm_triage(conn, &arg::<Vec<String>>(args, "ids")?)?),
+        "post_capture" => json!(crate::capture::post(conn, &arg::<String>(args, "id")?, arg(args, "input")?)?),
+        "dismiss_capture" => json!(crate::capture::dismiss(conn, &arg::<String>(args, "id")?)?),
+        // Something logged on a companion: what was said, and what Claude
+        // made of it there. Filed here exactly as it would have been there.
+        "capture_reading" => {
+            let id = crate::capture::save_unread(
+                conn,
+                &arg::<String>(args, "said")?,
+                &arg::<String>(args, "source")?,
+            )?;
+            let reading = match arg::<Option<crate::capture_ai::Reading>>(args, "reading")? {
+                Some(r) => Ok(r),
+                None => Err(arg::<Option<String>>(args, "error")?.unwrap_or_else(|| "Claude couldn't read it.".into())),
+            };
+            json!(crate::capture::file_reading(conn, &id, reading)?)
+        }
+        "save_plan" => json!(crate::plans::save_plan(conn, arg(args, "input")?)?),
+        "delete_plan" => json!(crate::plans::delete_plan(conn, &arg::<String>(args, "id")?)?),
+        "set_plan_archived" => json!(crate::plans::set_plan_archived(
+            conn,
+            &arg::<String>(args, "id")?,
+            arg::<bool>(args, "archived")?,
+        )?),
+        "link_plan_postings" => json!(crate::plans::link_postings(
+            conn,
+            &arg::<String>(args, "planId")?,
+            &arg::<Vec<String>>(args, "ids")?,
+        )?),
+        "unlink_plan_posting" => json!(crate::plans::unlink_posting(
+            conn,
+            &arg::<String>(args, "planId")?,
+            &arg::<String>(args, "transactionId")?,
+        )?),
+        "save_holding" => json!(db::save_holding(conn, arg(args, "input")?)?),
+        "delete_holding" => json!(db::delete_holding(conn, &arg::<String>(args, "id")?)?),
+        "save_investment_lot" => json!(db::save_investment_lot(conn, arg(args, "input")?)?),
+        "delete_investment_lot" => json!(db::delete_investment_lot(conn, &arg::<String>(args, "id")?)?),
+        "set_setting" => {
+            let key = arg::<String>(args, "key")?;
+            // What is about the device itself never crosses: it would tell
+            // the other device it is this one.
+            if db::is_device_setting(&key) {
+                return Err(format!("{key} belongs to the device that set it."));
+            }
+            json!(db::set_setting(conn, &key, &arg::<String>(args, "value")?)?)
+        }
+        "chat_save" => json!(crate::chat::save_chat(
+            conn,
+            &arg::<String>(args, "id")?,
+            &arg::<String>(args, "title")?,
+            &arg::<Vec<Value>>(args, "messages")?,
+            &arg::<Vec<Value>>(args, "pending")?,
+        )?),
+        "chat_delete" => json!(crate::chat::delete_chat(conn, &arg::<String>(args, "id")?)?),
+        "chat_rename" => json!(crate::chat::rename_chat(
+            conn,
+            &arg::<String>(args, "id")?,
+            &arg::<String>(args, "title")?,
+        )?),
+        // A change Ask proposed and was told to make, made the way Ask makes
+        // it: on the book as it is when it lands.
+        "chat_apply" => crate::chat::apply_change(
+            conn,
+            &arg::<String>(args, "name")?,
+            args.get("input").unwrap_or(&Value::Null),
+        )?,
+        _ => return Err(format!("This device can't do {cmd} yet.")),
     };
     Ok(out)
 }
@@ -301,7 +492,7 @@ pub(crate) fn parse_ops(text: &str) -> Vec<Op> {
 /// for the owner. Returns what the command returned, as the screen expects.
 pub fn record(conn: &Connection, dir: &Path, device: &str, cmd: &str, args: Value) -> Result<Value> {
     if !COMMANDS.contains(&cmd) {
-        return Err(format!("The phone can't do {cmd} yet."));
+        return Err(format!("This device can't do {cmd} yet."));
     }
     let base = targets(cmd, &args)
         .into_iter()
@@ -318,6 +509,34 @@ pub fn record(conn: &Connection, dir: &Path, device: &str, cmd: &str, args: Valu
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&path).map_err(oops)?;
     writeln!(file, "{}", serde_json::to_string(&op).map_err(oops)?).map_err(oops)?;
     Ok(out)
+}
+
+/// One change to the book, wherever this device stands: on the device that
+/// holds the book, `direct` runs as it always has; on a companion the same
+/// change, named by `cmd` and `args` as `run` reads them, is made to the copy
+/// and queued for the holder.
+pub fn through<T: serde::de::DeserializeOwned>(
+    conn: &Connection,
+    cmd: &str,
+    args: Value,
+    direct: impl FnOnce(&Connection) -> Result<T>,
+) -> Result<T> {
+    match queue(conn)? {
+        Some((dir, device)) => serde_json::from_value(record(conn, &dir, &device, cmd, args)?).map_err(oops),
+        None => direct(conn),
+    }
+}
+
+/// On a companion, refuses what replaces the whole book: reading a book in,
+/// putting a backup back, a clean start. Those change the shared book, so
+/// they are done on the device that holds it.
+pub fn refuse_on_companion(conn: &Connection, what: &str) -> Result<()> {
+    if role(conn)? == Role::Companion && dir(conn)?.is_some() {
+        return Err(format!(
+            "{what} replaces the shared book, so it is done on your iPhone, which holds it. This Mac takes the result at the next sync."
+        ));
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- conflicts
@@ -729,6 +948,31 @@ fn swap_in(conn: Connection, book: &Path, dir: &Path, replay: bool) -> Result<(C
     Ok((conn, done))
 }
 
+/// Drops from this device's queue the changes the snapshot in the folder
+/// already holds. The last line always stays, so the next change is still
+/// numbered after it and a copy of the queue elsewhere is never taken to be
+/// further along. A queue of chats and imports would otherwise grow without
+/// end, and the whole of it crosses the network each time it moves.
+fn prune_ops(dir: &Path, device: &str) -> Result<()> {
+    let Some(meta) = read_meta(dir)? else { return Ok(()) };
+    let held = meta.applied.get(device).copied().unwrap_or(0);
+    let path = ops_file(dir, device);
+    let ops = read_ops(&path)?;
+    let Some(last) = ops.last().map(|op| op.seq) else { return Ok(()) };
+    let keep: Vec<&Op> = ops.iter().filter(|op| op.seq > held || op.seq == last).collect();
+    if keep.len() == ops.len() {
+        return Ok(());
+    }
+    let mut text = String::new();
+    for op in keep {
+        text.push_str(&serde_json::to_string(op).map_err(oops)?);
+        text.push('\n');
+    }
+    let tmp = path.with_extension("jsonl.tmp");
+    std::fs::write(&tmp, text).map_err(oops)?;
+    std::fs::rename(&tmp, &path).map_err(oops)
+}
+
 /// A companion's catch-up: the newer snapshot swapped in, its own pending
 /// changes laid back over it.
 pub fn catch_up(conn: Connection, book: &Path) -> Result<(Connection, Option<CaughtUp>)> {
@@ -737,6 +981,10 @@ pub fn catch_up(conn: Connection, book: &Path) -> Result<(Connection, Option<Cau
     }
     let dir = dir(&conn)?.ok_or("No shared folder is set.")?;
     let (conn, done) = swap_in(conn, book, &dir, true)?;
+    // What the holder already has needn't be sent again.
+    if let Err(e) = prune_ops(&dir, &device(&conn)?) {
+        eprintln!("the queue could not be trimmed: {e}");
+    }
     Ok((conn, Some(done)))
 }
 
@@ -1056,6 +1304,106 @@ mod tests {
         assert_eq!(sync(&phone).unwrap(), Some(Applied::default()));
         // And a companion never publishes or applies.
         assert_eq!(sync(&mac).unwrap(), None);
+    }
+
+    /// A Mac working on a copy of the phone's book.
+    fn phone_holds_mac_copies(name: &str) -> (Connection, Connection, PathBuf, PathBuf, String) {
+        let dir = folder(name);
+        let phone_book = folder(&format!("{name}-phone")).join("midas.sqlite3");
+        let phone = db::open(&phone_book).unwrap();
+        let hdfc = account(&phone);
+        set_dir(&phone, &dir);
+        publish(&phone, &dir).unwrap();
+        let mac_book = folder(&format!("{name}-mac")).join("midas.sqlite3");
+        let mac = db::open(&mac_book).unwrap();
+        set_dir(&mac, &dir);
+        become_companion(&mac).unwrap();
+        let (mac, _) = catch_up(mac, &mac_book).unwrap();
+        assert_eq!(db::list_accounts(&mac).unwrap().len(), 1);
+        (phone, mac, dir, mac_book, hdfc)
+    }
+
+    #[test]
+    fn every_kind_of_change_made_on_a_mac_reaches_the_phone() {
+        let (phone, mac, _dir, mac_book, hdfc) = phone_holds_mac_copies("every");
+        let (d, me) = queue(&mac).unwrap().unwrap();
+        let rec = |cmd: &str, args: Value| record(&mac, &d, &me, cmd, args).unwrap();
+
+        // Accounts and categories.
+        rec("save_account", json!({ "input": { "id": null, "name": "SBI", "kind": "bank", "institution": null,
+            "openingBalance": 500_00, "color": "#111111", "icon": "wallet" } }));
+        let hdfc_row = db::list_accounts(&mac).unwrap().into_iter().find(|a| a.id == hdfc).unwrap();
+        rec("save_account", json!({ "input": { "id": hdfc, "name": "HDFC Savings", "kind": "bank",
+            "institution": null, "openingBalance": hdfc_row.opening_balance, "color": "#000000", "icon": "wallet" } }));
+        let cat = rec("save_category", json!({ "input": { "id": null, "kind": "expense", "name": "Bakeries",
+            "icon": "croissant", "color": "#aa5500", "parentId": null } }))["id"].as_str().unwrap().to_string();
+        rec("set_tax_tag", json!({ "categoryId": cat, "tag": "business" }));
+        // Labels, folders, templates, plans, investments.
+        let label = rec("save_label", json!({ "input": { "id": null, "name": "Trip", "color": "#118AE4" } }))["id"]
+            .as_str().unwrap().to_string();
+        let folder_id = rec("save_folder", json!({ "input": { "id": null, "name": "Goa", "color": "#118AE4", "icon": "plane" } }))["id"]
+            .as_str().unwrap().to_string();
+        let tx = rec("save_transaction", spend(&hdfc, None, "Croissant", 180_00))["id"].as_str().unwrap().to_string();
+        rec("update_transactions", json!({ "ids": [tx], "patch": { "categoryId": cat } }));
+        rec("label_transactions", json!({ "ids": [tx], "labelId": label, "on": true }));
+        rec("add_to_folder", json!({ "folderId": folder_id, "ids": [tx] }));
+        rec("save_template", json!({ "input": { "id": null, "name": "Morning bake", "kind": "expense", "amount": 180_00,
+            "accountId": hdfc, "toAccountId": null, "categoryId": cat, "merchant": "Croissant", "note": null } }));
+        rec("save_plan", json!({ "input": { "id": null, "name": "Rent", "kind": "expense", "amount": 25_000_00,
+            "accountId": hdfc, "toAccountId": null, "categoryId": null, "merchant": "Landlord", "note": null,
+            "cadence": "monthly", "every": 1, "anchorOn": "2026-11-01", "endsOn": null, "archived": null } }));
+        rec("save_holding", json!({ "input": { "id": null, "kind": "gold", "name": "Coins", "accountId": null,
+            "schemeCode": null, "isin": null, "purityE4": 9999, "gramsE4": 100_000, "acquiredOn": "2026-01-01", "note": null } }));
+        // A setting, and a chat with a change Ask made in it.
+        rec("set_setting", json!({ "key": "owner_name", "value": "Raj" }));
+        rec("chat_save", json!({ "id": "chat-1", "title": "Budget", "messages": [{ "role": "user", "content": "hi" }], "pending": [] }));
+        rec("chat_apply", json!({ "name": "add_transaction", "input": { "kind": "expense", "amount": 90_00,
+            "account_id": hdfc, "merchant": "Chai", "occurred_at": "2026-11-21T09:00" } }));
+        // What can't cross is refused, not quietly kept on the Mac alone.
+        assert!(record(&mac, &d, &me, "set_setting", json!({ "key": "book_role", "value": "owner" })).is_err());
+
+        let done = sync(&phone).unwrap().unwrap();
+        assert_eq!(done.held, 0, "{:?}", conflicts(&phone).unwrap());
+
+        let names: Vec<String> = db::list_accounts(&phone).unwrap().into_iter().map(|a| a.name).collect();
+        assert!(names.contains(&"SBI".to_string()) && names.contains(&"HDFC Savings".to_string()), "{names:?}");
+        let count = |sql: &str| phone.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(count("SELECT COUNT(*) FROM categories WHERE name = 'Bakeries'"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM tax_map WHERE tag = 'business'"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM transaction_labels"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM folder_transactions"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM transaction_templates"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM plans"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM holdings"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM chats"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM transactions WHERE merchant = 'Chai'"), 1);
+        assert_eq!(db::setting(&phone, "owner_name").unwrap().as_deref(), Some("Raj"));
+        let filed: Option<String> = phone
+            .query_row("SELECT category_id FROM transactions WHERE id = ?1", params![tx], |r| r.get(0))
+            .unwrap();
+        assert_eq!(filed.as_deref(), Some(cat.as_str()), "the same ids on both devices");
+
+        // The phone publishes; the Mac takes it in and has nothing left pending.
+        publish(&phone, &companion_dir(&phone)).unwrap();
+        let (mac, caught) = catch_up(mac, &mac_book).unwrap();
+        assert!(caught.is_some());
+        assert_eq!(mac.query_row("SELECT COUNT(*) FROM plans", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        // Its queue is trimmed to the last line, which keeps the count going.
+        let left = read_ops(&ops_file(&d, &me)).unwrap();
+        assert_eq!(left.len(), 1);
+        assert!(left[0].seq > 1);
+        assert_eq!(sync(&phone).unwrap(), Some(Applied::default()), "nothing is applied twice");
+    }
+
+    #[test]
+    fn a_whole_book_is_replaced_only_where_it_is_held() {
+        let (phone, mac, _dir, _mac_book, _) = phone_holds_mac_copies("whole");
+        assert!(refuse_on_companion(&mac, "A clean start").is_err());
+        assert!(refuse_on_companion(&phone, "A clean start").is_ok());
+    }
+
+    fn companion_dir(conn: &Connection) -> PathBuf {
+        dir(conn).unwrap().unwrap()
     }
 
     #[test]

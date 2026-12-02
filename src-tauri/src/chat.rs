@@ -1161,7 +1161,7 @@ fn change_card(conn: &Connection, name: &str, input: &Value) -> Result<Card> {
 
 /// Makes one approved change on the app's own connection, and says what
 /// happened in words the history can show.
-fn apply_change(conn: &Connection, name: &str, input: &Value) -> Result<Value> {
+pub(crate) fn apply_change(conn: &Connection, name: &str, input: &Value) -> Result<Value> {
     let input = &chat_actions::normalize(input);
     let (title, _) = describe_change(conn, name, input)?;
     let result = match name {
@@ -1964,7 +1964,14 @@ async fn answer_calls(
                 if write {
                     let db = app.state::<Db>();
                     let conn = db.0.lock().map_err(|e| e.to_string())?;
-                    apply_change(&conn, &name, &input)
+                    // On a Mac working on a copy, the change is queued for
+                    // the iPhone as well, the way the app's own sheets are.
+                    crate::companion::through(
+                        &conn,
+                        "chat_apply",
+                        json!({ "name": name, "input": input }),
+                        |c| apply_change(c, &name, &input),
+                    )
                 } else {
                     run_tool(&book, &name, &input)
                 }

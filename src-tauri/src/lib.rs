@@ -66,11 +66,7 @@ fn write<T: serde::de::DeserializeOwned>(
     args: serde_json::Value,
     direct: impl FnOnce(&rusqlite::Connection) -> R<T>,
 ) -> R<T> {
-    with_db(db, |c| match companion::queue(c)? {
-        Some((dir, device)) => serde_json::from_value(companion::record(c, &dir, &device, cmd, args)?)
-            .map_err(|e| e.to_string()),
-        None => direct(c),
-    })
+    with_db(db, |c| companion::through(c, cmd, args, direct))
 }
 
 /// Swaps the open book for another, as taking in a snapshot does. The
@@ -110,7 +106,7 @@ fn list_accounts(db: State<Db>) -> R<Vec<Account>> {
 #[tauri::command]
 fn save_account(db: State<Db>, input: AccountInput) -> R<Account> {
     with_db(&db, |c| {
-        let account = db::save_account(c, input)?;
+        let account = companion::through(c, "save_account", serde_json::json!({ "input": input }), |c| db::save_account(c, input))?;
         // The phone names accounts by the words in its word list. Rewriting
         // it here is what makes an account openable and immediately sayable.
         let _ = capture::write_book(c);
@@ -121,7 +117,7 @@ fn save_account(db: State<Db>, input: AccountInput) -> R<Account> {
 #[tauri::command]
 fn set_account_archived(db: State<Db>, id: String, archived: bool) -> R<()> {
     with_db(&db, |c| {
-        db::set_account_archived(c, &id, archived)?;
+        companion::through(c, "set_account_archived", serde_json::json!({ "id": id, "archived": archived }), |c| db::set_account_archived(c, &id, archived))?;
         // An archived account can take nothing, so it leaves the word list.
         let _ = capture::write_book(c);
         Ok(())
@@ -131,7 +127,7 @@ fn set_account_archived(db: State<Db>, id: String, archived: bool) -> R<()> {
 #[tauri::command]
 fn delete_account(db: State<Db>, id: String) -> R<()> {
     with_db(&db, |c| {
-        db::delete_account(c, &id)?;
+        companion::through(c, "delete_account", serde_json::json!({ "id": id }), |c| db::delete_account(c, &id))?;
         let _ = capture::write_book(c);
         Ok(())
     })
@@ -140,7 +136,7 @@ fn delete_account(db: State<Db>, id: String) -> R<()> {
 #[tauri::command]
 fn reorder_accounts(db: State<Db>, ids: Vec<String>) -> R<()> {
     with_db(&db, |c| {
-        db::reorder_accounts(c, ids)?;
+        companion::through(c, "reorder_accounts", serde_json::json!({ "ids": ids }), |c| db::reorder_accounts(c, ids))?;
         let _ = capture::write_book(c);
         Ok(())
     })
@@ -154,7 +150,7 @@ fn list_categories(db: State<Db>) -> R<Vec<Category>> {
 #[tauri::command]
 fn save_category(db: State<Db>, input: CategoryInput) -> R<Category> {
     with_db(&db, |c| {
-        let category = db::save_category(c, input)?;
+        let category = companion::through(c, "save_category", serde_json::json!({ "input": input }), |c| db::save_category(c, input))?;
         let _ = capture::write_book(c);
         Ok(category)
     })
@@ -163,7 +159,7 @@ fn save_category(db: State<Db>, input: CategoryInput) -> R<Category> {
 #[tauri::command]
 fn reorder_categories(db: State<Db>, ids: Vec<String>) -> R<()> {
     with_db(&db, |c| {
-        db::reorder_categories(c, ids)?;
+        companion::through(c, "reorder_categories", serde_json::json!({ "ids": ids }), |c| db::reorder_categories(c, ids))?;
         // The word list is read in the order it is written, and the order is
         // yours: what you keep at the top is what the model sees first.
         let _ = capture::write_book(c);
@@ -183,7 +179,12 @@ fn reassign_category(
     to: String,
     include_children: bool,
 ) -> R<i64> {
-    with_db(&db, |c| db::reassign_category(c, &from, &to, include_children))
+    write(
+        &db,
+        "reassign_category",
+        serde_json::json!({ "from": from, "to": to, "includeChildren": include_children }),
+        |c| db::reassign_category(c, &from, &to, include_children),
+    )
 }
 
 #[tauri::command]
@@ -194,7 +195,12 @@ fn delete_category(
     delete_children: bool,
 ) -> R<()> {
     with_db(&db, |c| {
-        db::delete_category(c, &id, reassign_to, delete_children)?;
+        companion::through(
+            c,
+            "delete_category",
+            serde_json::json!({ "id": id, "reassignTo": reassign_to, "deleteChildren": delete_children }),
+            |c| db::delete_category(c, &id, reassign_to, delete_children),
+        )?;
         let _ = capture::write_book(c);
         Ok(())
     })
@@ -264,7 +270,12 @@ fn save_card_term(
     cashback_cap: Option<Paise>,
     note: Option<String>,
 ) -> R<CardTerm> {
-    with_db(&db, |c| {
+    let args = serde_json::json!({
+        "accountId": account_id, "effectiveOn": effective_on, "creditLimit": credit_limit,
+        "statementDay": statement_day, "dueDay": due_day, "cashbackRateE4": cashback_rate_e4,
+        "cashbackCap": cashback_cap, "note": note,
+    });
+    write(&db, "save_card_term", args, |c| {
         cards::save_card_term(
             c,
             &account_id,
@@ -294,7 +305,7 @@ fn cashback_quote(
 
 #[tauri::command]
 fn delete_card_term(db: State<Db>, id: String) -> R<()> {
-    with_db(&db, |c| cards::delete_card_term(c, &id))
+    write(&db, "delete_card_term", serde_json::json!({ "id": id }), |c| cards::delete_card_term(c, &id))
 }
 
 /// Every credit card at once: what is owed, what has been billed, and what
@@ -340,7 +351,7 @@ fn tax_map(db: State<Db>) -> R<std::collections::HashMap<String, String>> {
 /// pile, which is a real answer rather than an absence of one.
 #[tauri::command]
 fn set_tax_tag(db: State<Db>, category_id: String, tag: Option<String>) -> R<()> {
-    with_db(&db, |c| tax::set_tax_tag(c, &category_id, tag.clone()))
+    write(&db, "set_tax_tag", serde_json::json!({ "categoryId": category_id, "tag": tag }), |c| tax::set_tax_tag(c, &category_id, tag.clone()))
 }
 
 /// The year as CSV, one row per posting, for whoever actually files it.
@@ -374,7 +385,12 @@ fn commit_statement_import(
     account_id: String,
     rows: Vec<ImportCommitRow>,
 ) -> R<ImportResult> {
-    with_db(&db, |c| db::commit_import(c, &account_id, rows))
+    write(
+        &db,
+        "commit_statement_import",
+        serde_json::json!({ "accountId": account_id, "rows": rows }),
+        |c| db::commit_import(c, &account_id, rows),
+    )
 }
 
 /// Where Claude's credential would come from, and what else is set up.
@@ -475,19 +491,24 @@ fn chat_save(
     pending: Vec<serde_json::Value>,
 ) -> R<()> {
     let conn = db.0.lock().map_err(|e| e.to_string())?;
-    chat::save_chat(&conn, &id, &title, &messages, &pending)
+    companion::through(
+        &conn,
+        "chat_save",
+        serde_json::json!({ "id": id, "title": title, "messages": messages, "pending": pending }),
+        |c| chat::save_chat(c, &id, &title, &messages, &pending),
+    )
 }
 
 #[tauri::command]
 fn chat_delete(db: State<Db>, id: String) -> R<()> {
     let conn = db.0.lock().map_err(|e| e.to_string())?;
-    chat::delete_chat(&conn, &id)
+    companion::through(&conn, "chat_delete", serde_json::json!({ "id": id }), |c| chat::delete_chat(c, &id))
 }
 
 #[tauri::command]
 fn chat_rename(db: State<Db>, id: String, title: String) -> R<()> {
     let conn = db.0.lock().map_err(|e| e.to_string())?;
-    chat::rename_chat(&conn, &id, &title)
+    companion::through(&conn, "chat_rename", serde_json::json!({ "id": id, "title": title }), |c| chat::rename_chat(c, &id, &title))
 }
 
 /// Asks a chat run to stop where it is.
@@ -503,12 +524,12 @@ fn list_labels(db: State<Db>) -> R<Vec<Label>> {
 
 #[tauri::command]
 fn save_label(db: State<Db>, input: LabelInput) -> R<Label> {
-    with_db(&db, |c| db::save_label(c, input))
+    write(&db, "save_label", serde_json::json!({ "input": input }), |c| db::save_label(c, input))
 }
 
 #[tauri::command]
 fn delete_label(db: State<Db>, id: String) -> R<()> {
-    with_db(&db, |c| db::delete_label(c, &id))
+    write(&db, "delete_label", serde_json::json!({ "id": id }), |c| db::delete_label(c, &id))
 }
 
 /// Pins one label across a selection, or takes it off. Answers with how many
@@ -531,25 +552,25 @@ fn list_folders(db: State<Db>) -> R<Vec<Folder>> {
 
 #[tauri::command]
 fn save_folder(db: State<Db>, input: FolderInput) -> R<Folder> {
-    with_db(&db, |c| folders::save_folder(c, input))
+    write(&db, "save_folder", serde_json::json!({ "input": input }), |c| folders::save_folder(c, input))
 }
 
 /// The folder goes; every posting it held stays exactly where it was.
 #[tauri::command]
 fn delete_folder(db: State<Db>, id: String) -> R<()> {
-    with_db(&db, |c| folders::delete_folder(c, &id))
+    write(&db, "delete_folder", serde_json::json!({ "id": id }), |c| folders::delete_folder(c, &id))
 }
 
 /// Puts postings in a folder, answering with how many were not already in it.
 #[tauri::command]
 fn add_to_folder(db: State<Db>, folder_id: String, ids: Vec<String>) -> R<i64> {
-    with_db(&db, |c| folders::add_postings(c, &folder_id, &ids))
+    write(&db, "add_to_folder", serde_json::json!({ "folderId": folder_id, "ids": ids }), |c| folders::add_postings(c, &folder_id, &ids))
 }
 
 /// Takes postings back out of one. They are untouched otherwise.
 #[tauri::command]
 fn remove_from_folder(db: State<Db>, folder_id: String, ids: Vec<String>) -> R<()> {
-    with_db(&db, |c| folders::remove_postings(c, &folder_id, &ids))
+    write(&db, "remove_from_folder", serde_json::json!({ "folderId": folder_id, "ids": ids }), |c| folders::remove_postings(c, &folder_id, &ids))
 }
 
 /// Every saved template, what you reach for most at the top.
@@ -561,27 +582,27 @@ fn list_templates(db: State<Db>) -> R<Vec<TxTemplate>> {
 /// Writes a template whole — a name given to the shape of a posting.
 #[tauri::command]
 fn save_template(db: State<Db>, input: TxTemplateInput) -> R<TxTemplate> {
-    with_db(&db, |c| db::save_template(c, input))
+    write(&db, "save_template", serde_json::json!({ "input": input }), |c| db::save_template(c, input))
 }
 
 /// The template goes; every posting written from it stays.
 #[tauri::command]
 fn delete_template(db: State<Db>, id: String) -> R<()> {
-    with_db(&db, |c| db::delete_template(c, &id))
+    write(&db, "delete_template", serde_json::json!({ "id": id }), |c| db::delete_template(c, &id))
 }
 
 /// Counts one posting written from a template. Called after the posting is
 /// saved, so a template opened and thought better of was never used.
 #[tauri::command]
 fn use_template(db: State<Db>, id: String) -> R<()> {
-    with_db(&db, |c| db::touch_template(c, &id))
+    write(&db, "use_template", serde_json::json!({ "id": id }), |c| db::touch_template(c, &id))
 }
 
 /// "These are filed right": clears Triage and teaches the importer, so the
 /// next statement classifies these counterparties on its own.
 #[tauri::command]
 fn confirm_triage(db: State<Db>, ids: Vec<String>) -> R<i64> {
-    with_db(&db, |c| db::confirm_triage(c, &ids))
+    write(&db, "confirm_triage", serde_json::json!({ "ids": ids }), |c| db::confirm_triage(c, &ids))
 }
 
 /* --------------------------------------------------------------- captures */
@@ -642,12 +663,26 @@ async fn ingest(
     }
     let source = source.unwrap_or_else(|| if image.is_some() { "image" } else { "typed" }.into());
     let placeholder = text.clone().unwrap_or_else(|| "A picture".into());
-    let (id, ctx) = with_db(db, |c| {
-        if companion::role(c)? == companion::Role::Companion {
-            return Err("Log this on the device that holds the book.".into());
-        }
-        Ok((capture::save_unread(c, &placeholder, &source)?, capture_ai::context(c)?))
-    })?;
+    // On a Mac working on a copy, Claude reads it here and what it made of
+    // it goes to the iPhone with the words, to be filed there as it would
+    // have been here. Nothing is saved first: a reading that fails is filed
+    // as one, the same as on the iPhone.
+    let queued = with_db(db, |c| Ok(companion::queue(c)?.is_some()))?;
+    if queued {
+        let ctx = with_db(db, capture_ai::context)?;
+        let reading = capture_ai::read(&ctx, text.as_deref(), image.as_ref()).await;
+        let (reading, error) = match reading {
+            Ok(r) => (Some(r), None),
+            Err(e) => (None, Some(e)),
+        };
+        return write(
+            db,
+            "capture_reading",
+            serde_json::json!({ "said": placeholder, "source": source, "reading": reading, "error": error }),
+            |_| Err("This device stopped working on a copy partway through.".into()),
+        );
+    }
+    let (id, ctx) = with_db(db, |c| Ok((capture::save_unread(c, &placeholder, &source)?, capture_ai::context(c)?)))?;
     let reading = capture_ai::read(&ctx, text.as_deref(), image.as_ref()).await;
     with_db(db, |c| capture::file_reading(c, &id, reading))
 }
@@ -772,12 +807,28 @@ fn companion_resolve(db: State<Db>, id: String, accept: bool) -> R<()> {
 /// owner's snapshot published exactly as after any other change.
 struct AppHost(tauri::AppHandle);
 
+/// Whether a folder is there, or can be made, and takes a file.
+fn writable(dir: &std::path::Path) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(".flow-write-check");
+    let ok = std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    ok
+}
+
 impl wifi::Host for AppHost {
     fn folder(&self) -> R<std::path::PathBuf> {
         let db = self.0.state::<Db>();
         let fallback = self.0.path().app_data_dir().map_err(|e| e.to_string())?.join("wifi-sync");
         with_db(&db, |c| {
-            if companion::dir(c)?.is_none() {
+            // A folder set earlier may not be there to write to any more: on
+            // the iPhone an app's data folder moves when the app is updated,
+            // so a path written down by an older build points at nothing.
+            // One that can't be written is replaced by this build's own.
+            let usable = companion::dir(c)?.is_some_and(|d| writable(&d));
+            if !usable {
                 std::fs::create_dir_all(&fallback).map_err(|e| e.to_string())?;
                 db::set_setting(c, companion::DIR_SETTING, &fallback.to_string_lossy())?;
             }
@@ -896,12 +947,12 @@ fn known_merchants(db: State<Db>) -> R<Vec<String>> {
 /// filled in for what the resolver could not work out.
 #[tauri::command]
 fn post_capture(db: State<Db>, id: String, input: TransactionInput) -> R<Transaction> {
-    with_db(&db, |c| capture::post(c, &id, input))
+    write(&db, "post_capture", serde_json::json!({ "id": id, "input": input }), |c| capture::post(c, &id, input))
 }
 
 #[tauri::command]
 fn dismiss_capture(db: State<Db>, id: String) -> R<()> {
-    with_db(&db, |c| capture::dismiss(c, &id))
+    write(&db, "dismiss_capture", serde_json::json!({ "id": id }), |c| capture::dismiss(c, &id))
 }
 
 /// Where the drop file and the word list live, so Settings can say so.
@@ -926,17 +977,17 @@ fn list_plans(db: State<Db>) -> R<Vec<Plan>> {
 
 #[tauri::command]
 fn save_plan(db: State<Db>, input: PlanInput) -> R<Plan> {
-    with_db(&db, |c| plans::save_plan(c, input))
+    write(&db, "save_plan", serde_json::json!({ "input": input }), |c| plans::save_plan(c, input))
 }
 
 #[tauri::command]
 fn delete_plan(db: State<Db>, id: String) -> R<()> {
-    with_db(&db, |c| plans::delete_plan(c, &id))
+    write(&db, "delete_plan", serde_json::json!({ "id": id }), |c| plans::delete_plan(c, &id))
 }
 
 #[tauri::command]
 fn set_plan_archived(db: State<Db>, id: String, archived: bool) -> R<()> {
-    with_db(&db, |c| plans::set_plan_archived(c, &id, archived))
+    write(&db, "set_plan_archived", serde_json::json!({ "id": id, "archived": archived }), |c| plans::set_plan_archived(c, &id, archived))
 }
 
 /// Lets the cycle now due go by unpaid — a waived bill, a month off.
@@ -968,13 +1019,13 @@ fn plan_timeline(db: State<Db>, id: String) -> R<Vec<PlanOccurrence>> {
 /// it does — a plan never claims a payment on its own.
 #[tauri::command]
 fn link_plan_postings(db: State<Db>, plan_id: String, ids: Vec<String>) -> R<i64> {
-    with_db(&db, |c| plans::link_postings(c, &plan_id, &ids))
+    write(&db, "link_plan_postings", serde_json::json!({ "planId": plan_id, "ids": ids }), |c| plans::link_postings(c, &plan_id, &ids))
 }
 
 /// Takes a posting back off a plan. The posting itself is untouched.
 #[tauri::command]
 fn unlink_plan_posting(db: State<Db>, plan_id: String, transaction_id: String) -> R<()> {
-    with_db(&db, |c| plans::unlink_posting(c, &plan_id, &transaction_id))
+    write(&db, "unlink_plan_posting", serde_json::json!({ "planId": plan_id, "transactionId": transaction_id }), |c| plans::unlink_posting(c, &plan_id, &transaction_id))
 }
 
 /// Which plan each of these postings already backs, keyed by posting id.
@@ -1046,22 +1097,22 @@ fn list_holdings(db: State<Db>) -> R<Vec<Holding>> {
 
 #[tauri::command]
 fn save_holding(db: State<Db>, input: HoldingInput) -> R<()> {
-    with_db(&db, |c| db::save_holding(c, input))
+    write(&db, "save_holding", serde_json::json!({ "input": input }), |c| db::save_holding(c, input))
 }
 
 #[tauri::command]
 fn delete_holding(db: State<Db>, id: String) -> R<()> {
-    with_db(&db, |c| db::delete_holding(c, &id))
+    write(&db, "delete_holding", serde_json::json!({ "id": id }), |c| db::delete_holding(c, &id))
 }
 
 #[tauri::command]
 fn save_investment_lot(db: State<Db>, input: InvestmentLotInput) -> R<()> {
-    with_db(&db, |c| db::save_investment_lot(c, input))
+    write(&db, "save_investment_lot", serde_json::json!({ "input": input }), |c| db::save_investment_lot(c, input))
 }
 
 #[tauri::command]
 fn delete_investment_lot(db: State<Db>, id: String) -> R<()> {
-    with_db(&db, |c| db::delete_investment_lot(c, &id))
+    write(&db, "delete_investment_lot", serde_json::json!({ "id": id }), |c| db::delete_investment_lot(c, &id))
 }
 
 /// Fetches prices for whatever is held and caches them.
@@ -1178,7 +1229,12 @@ fn list_settings(db: State<Db>) -> R<std::collections::HashMap<String, String>> 
 
 #[tauri::command]
 fn set_setting(db: State<Db>, key: String, value: String) -> R<()> {
-    with_db(&db, |c| db::set_setting(c, &key, &value))
+    // What is about this device (its role, its folder) stays here; anything
+    // about the book goes to the device that holds it too.
+    if db::is_device_setting(&key) {
+        return with_db(&db, |c| db::set_setting(c, &key, &value));
+    }
+    write(&db, "set_setting", serde_json::json!({ "key": key, "value": value }), |c| db::set_setting(c, &key, &value))
 }
 
 /// Writes the whole book to a file of the user's choosing.
@@ -1225,6 +1281,7 @@ fn read_in(db: &State<Db>, source: std::path::PathBuf) -> R<String> {
         chrono::Local::now().format("%Y%m%d-%H%M%S")
     );
     let backup = with_db(db, |c| {
+        companion::refuse_on_companion(c, "Reading a book in")?;
         // The live connection knows where it was opened from; falling back on
         // the source's own directory keeps the old behaviour for the case
         // where it somehow does not.
@@ -1269,6 +1326,7 @@ fn restore_backup(db: State<Db>, dir: State<backup::BackupDir>, name: String) ->
 #[tauri::command]
 fn reset_all(db: State<Db>) -> R<()> {
     with_db(&db, |c| {
+        companion::refuse_on_companion(c, "A clean start")?;
         db::reset(c)?;
         // Conversations are about the book that was there; they go with it.
         chat::clear_chats(c)?;
