@@ -33,9 +33,9 @@ const PURITIES: SegmentOption<string>[] = [
 type Source = 'post' | 'link' | 'none';
 
 const SOURCES: SegmentOption<Source>[] = [
-  { value: 'post', label: 'Add record', icon: 'plus' },
-  { value: 'link', label: 'Link a record', icon: 'link' },
-  { value: 'none', label: 'Not recorded', icon: 'circle-dashed' },
+  { value: 'post', label: 'Add record' },
+  { value: 'link', label: 'Link a record' },
+  { value: 'none', label: 'Not recorded' },
 ];
 
 const LOT_KINDS: SegmentOption<LotKind>[] = [

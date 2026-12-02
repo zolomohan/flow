@@ -21,17 +21,17 @@ import type { Debt, DebtDirection, DebtPayment } from '../lib/types';
 type RecordWay = 'none' | 'link' | 'write';
 
 const RECORD_WAYS: SegmentOption<RecordWay>[] = [
-  { value: 'write', label: 'Add record', icon: 'plus' },
-  { value: 'link', label: 'Link a record', icon: 'link' },
-  { value: 'none', label: 'Not recorded', icon: 'circle-dashed' },
+  { value: 'write', label: 'Add record' },
+  { value: 'link', label: 'Link a record' },
+  { value: 'none', label: 'Not recorded' },
 ];
 
 /** A repayment asks the same question, in the order it is usually answered:
  *  the money is being posted now unless it is already in the book. */
 const PAYMENT_WAYS: SegmentOption<RecordWay>[] = [
-  { value: 'write', label: 'Add record', icon: 'plus' },
-  { value: 'link', label: 'Link a record', icon: 'link' },
-  { value: 'none', label: 'Not recorded', icon: 'circle-dashed' },
+  { value: 'write', label: 'Add record' },
+  { value: 'link', label: 'Link a record' },
+  { value: 'none', label: 'Not recorded' },
 ];
 
 const DIRECTIONS: SegmentOption<DebtDirection>[] = [

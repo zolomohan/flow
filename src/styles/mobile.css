@@ -423,7 +423,7 @@
      form, and which the taller field would otherwise burst. */
   /* Wide enough for the hour, the minutes, AM or PM and the clock glyph;
      at 104 the meridiem was cut to its first letter. */
-  .time-input { width: 128px; }
+  .time-input { width: 140px; }
   .person-weight .input { width: 62px; height: 38px; padding: 0 8px; }
   .person-amount .input,
   .split-line-note { height: 38px; }
