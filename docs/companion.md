@@ -4,6 +4,11 @@ How the phone and the Mac keep one book between them. This replaces the
 "companion or peer" question in `PLAN.md`. The answer is a companion, with
 writes going both ways.
 
+> **Update (Dec 2026): the iPhone always holds the book.** Wi-Fi sync
+> (`docs/wifi-sync.md`) settles it on the first round: the Mac's book is
+> combined into the phone's and every Mac is a companion. Settings no longer
+> offers Hand over or Take over; the commands are still there underneath.
+>
 > **Update (Nov 2026): the book moves to the phone.** Flow is going
 > phone-first. Which device holds the book is now a setting (`book_role`:
 > `owner` or `companion`), not a fixed fact. Everything below still holds

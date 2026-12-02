@@ -8,9 +8,9 @@
  * minutes while it stays open. Each round is cheap when nothing has
  * changed: a manifest each way and nothing else.
  *
- * Only once a round has worked by hand (Sync now in Settings): before then
- * the two devices may both hold a book, and that is a question for a person,
- * not for a timer. The Mac never runs this; it listens.
+ * With every paired Mac in turn, once its first round has run (pairing
+ * starts that one straight away, and it is the one that combines the two
+ * books). The Mac never runs this; it listens.
  */
 import { useEffect } from 'react';
 import { api, isDesktop } from './api';
@@ -33,22 +33,34 @@ export function onWifiRound(f: () => void) {
   };
 }
 
-function ready(status: WifiStatus) {
-  return status.auto && status.listening === null && status.peers.some((p) => p.lastSync !== null);
+/** The Macs to sync with on their own: every one that has synced once.
+ *  None on the Mac, which only answers. */
+function due(status: WifiStatus) {
+  if (!status.auto || status.listening !== null) return [];
+  return status.peers.filter((p) => p.lastSync !== null);
 }
 
-/** One round if this device syncs on its own; quiet when it can't. */
+/** A round with every paired Mac, one after another; quiet when one can't
+ *  be reached. The report is the last one that worked. */
 export async function autoSync(): Promise<WifiReport | null> {
   if (!isDesktop || running) return running ?? null;
   running = (async () => {
     try {
       const status = await api.wifiStatus();
-      if (!ready(status)) return null;
+      const macs = due(status);
+      if (macs.length === 0) return null;
       listeners.forEach((f) => f());
-      return await api.wifiSync();
+      let last: WifiReport | null = null;
+      for (const mac of macs) {
+        try {
+          last = await api.wifiSync(mac.id);
+        } catch {
+          // Off the network, or that Mac is asleep: the next round tries
+          // again, and Settings shows what went wrong.
+        }
+      }
+      return last;
     } catch {
-      // Off the network, or the Mac is asleep: the next round tries again,
-      // and Settings shows what went wrong.
       return null;
     } finally {
       running = null;

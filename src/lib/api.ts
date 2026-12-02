@@ -20,7 +20,6 @@ import type {
   CompanionSnapshot,
   CompanionStatus,
   WifiFound,
-  WifiKeep,
   WifiReport,
   WifiStatus,
   CardsOverview,
@@ -258,7 +257,7 @@ export const api = {
   /** On the phone: pairs with the Mac at `target` using its code. */
   wifiPair: (target: string, code: string) => call<string>('wifi_pair', { target, code }),
   /** One round with the paired Mac. */
-  wifiSync: (keep?: WifiKeep) => call<WifiReport>('wifi_sync', { keep: keep ?? null }),
+  wifiSync: (peer?: string) => call<WifiReport>('wifi_sync', { peer: peer ?? null }),
   wifiForget: (id: string) => call<void>('wifi_forget', { id }),
   wifiSetAuto: (on: boolean) => call<void>('wifi_set_auto', { on }),
   /** The captures still waiting for a person, newest first. */

@@ -7,6 +7,7 @@ mod chat_actions;
 mod chat_files;
 mod cards;
 mod companion;
+mod merge;
 mod wifi;
 mod cashback;
 mod db;
@@ -801,8 +802,12 @@ impl wifi::Host for AppHost {
         let book = self.0.state::<chat::BookPath>();
         swap_book(&db, &book, companion::take_over).map(|_| ())
     }
-    fn become_companion(&self) -> R<()> {
-        with_db(&self.0.state::<Db>(), companion::become_companion)
+    fn backup(&self) -> R<()> {
+        let dir = self.0.state::<backup::BackupDir>().0.clone();
+        with_db(&self.0.state::<Db>(), |c| backup::take(c, &dir).map(|_| ()))
+    }
+    fn combine(&self, from: &std::path::Path, their_version: u64) -> R<merge::Combined> {
+        with_db(&self.0.state::<Db>(), |c| companion::combine(c, from, their_version))
     }
     fn changed(&self) {
         use tauri::Emitter;
@@ -844,16 +849,17 @@ async fn wifi_pair(wifi: State<'_, std::sync::Arc<wifi::Wifi>>, target: String, 
         .map_err(|e| e.to_string())?
 }
 
-/// One round with the paired device. `keep` answers the question the first
-/// round asks when both devices hold a book of their own.
+/// One round with a paired device (the first, when `peer` is left out).
+/// The first round with a Mac, when both devices
+/// have a book of their own, combines them into one.
 #[tauri::command]
 async fn wifi_sync(
     app: tauri::AppHandle,
     wifi: State<'_, std::sync::Arc<wifi::Wifi>>,
-    keep: Option<wifi::Keep>,
+    peer: Option<String>,
 ) -> R<wifi::Report> {
     let wifi = wifi.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || wifi::sync(&wifi, &AppHost(app), None, keep))
+    tauri::async_runtime::spawn_blocking(move || wifi::sync(&wifi, &AppHost(app), peer.as_deref()))
         .await
         .map_err(|e| e.to_string())?
 }

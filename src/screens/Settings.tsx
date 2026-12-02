@@ -11,8 +11,12 @@ import {
 } from '../components/ui';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { api, isDesktop } from '../lib/api';
-import type { AiStatus, BackupStatus, CompanionStatus, WifiFound, WifiKeep, WifiStatus } from '../lib/types';
-import { WIFI_BOTH_OWNERS } from '../lib/types';
+import type {
+  AiStatus, BackupStatus, CompanionConflict, WifiFound, WifiPeer, WifiReport, WifiStatus,
+} from '../lib/types';
+import QRCode from 'qrcode';
+import { QrScanner } from '../components/QrScanner';
+import { pairLink, readPairLink, targets } from '../lib/pairLink';
 import { onWifiRound } from '../lib/wifiSync';
 import {
   CAPTURE_AUTO, HIDE_AMOUNTS, HIDE_ON_OPEN, NUMBER_FORMAT, OWNER_FALLBACK, OWNER_NAME,
@@ -74,8 +78,8 @@ const GROUPS: SectionInfo[][] = [
   [
     { value: 'claude', label: 'Claude', icon: 'sparkles', tint: '#d97757',
       blurb: 'How flow reaches Claude to read your statements and answer questions on Ask.' },
-    { value: 'sync', label: 'Shared book', icon: 'monitor-smartphone', tint: '#34c759',
-      blurb: 'One book across your iPhone and your Mac, and which of them holds it.' },
+    { value: 'sync', label: 'Sync', icon: 'monitor-smartphone', tint: '#34c759',
+      blurb: 'One book on your iPhone, kept in step with your Macs over Wi-Fi.' },
     { value: 'backups', label: 'Backups', icon: 'database-backup', tint: '#ff9f0a',
       blurb: 'A copy of the book every day, kept on this device, and a way back to any of them.' },
     { value: 'data', label: 'Your data', icon: 'hard-drive', tint: '#0a84ff',
@@ -235,7 +239,7 @@ function SectionBody({ section }: { section: Section }) {
     case 'captures': return <Siri embedded />;
     case 'privacy': return <PrivacyPanel />;
     case 'claude': return <ClaudePanel />;
-    case 'sync': return <><WifiCard /><ShareCard /></>;
+    case 'sync': return <SyncCard />;
     case 'backups': return <BackupsCard />;
     case 'data': return <DataPanel />;
     case 'about': return <AboutPanel />;
@@ -924,23 +928,49 @@ function ago(iso: string | null) {
   return whenTaken(at);
 }
 
-/**
- * Wi-Fi sync: the phone and the Mac bring the shared book level with each
- * other directly whenever they are on the same network. The Mac listens and
- * shows a pairing code; the phone pairs, then syncs on Sync now and on its
- * own. See docs/wifi-sync.md.
- */
-function WifiCard() {
-  const { toast } = useStore();
-  const [status, setStatus] = useState<WifiStatus | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [found, setFound] = useState<WifiFound[] | null>(null);
-  const [target, setTarget] = useState('');
-  const [code, setCode] = useState('');
-  const [ask, setAsk] = useState(false);
-  const [confirm, setConfirm] = useState<WifiKeep | null>(null);
-  const [forget, setForget] = useState<string | null>(null);
+/** What a held change was, in words. */
+const HELD_WHAT: Record<string, string> = {
+  save_transaction: 'An edit to a transaction',
+  delete_transaction: 'A deleted transaction',
+  delete_transactions: 'Deleted transactions',
+  update_transactions: 'A change to several transactions',
+  label_transactions: 'Labels on transactions',
+  save_debt: 'An edit to a debt',
+  delete_debt: 'A deleted debt',
+  save_debt_payment: 'A repayment',
+  delete_debt_payment: 'A deleted repayment',
+  save_debt_addition: 'An addition to a debt',
+  delete_debt_addition: 'A deleted debt addition',
+  save_person_repayment: 'A repayment',
+  delete_person_repayment: 'A deleted repayment',
+  pay_plan: 'A plan marked paid',
+  skip_plan: 'A plan skipped',
+};
 
+/** Said wherever a pairing starts, on both devices. */
+function CombineNote({ on }: { on: 'phone' | 'mac' }) {
+  return (
+    <div className="sync-combine">
+      <Icon name="merge" size={18} />
+      <p>
+        <strong>Pairing combines the data on {on === 'phone' ? 'this iPhone and the Mac' : 'this Mac and the iPhone'} into one book.</strong>{' '}
+        Nothing is deleted. Accounts, categories and labels with the same name
+        become one, and a transaction entered on both is kept once. A backup of
+        each is taken first. If you want only one device's data, erase the
+        other's (Settings › Your data) before you pair.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Sync: the iPhone holds the book and any Mac paired with it works on a copy,
+ * kept level over Wi-Fi whenever both are on the same network. The Mac
+ * listens and shows a QR code; the iPhone scans it (or takes the six digits)
+ * and the first round combines whatever each had. See docs/wifi-sync.md.
+ */
+function SyncCard() {
+  const [status, setStatus] = useState<WifiStatus | null | undefined>(undefined);
   const refresh = () => api.wifiStatus().then(setStatus).catch(() => setStatus(null));
   useEffect(() => {
     refresh();
@@ -955,6 +985,23 @@ function WifiCard() {
     return () => window.clearInterval(t);
   }, [live]);
 
+  if (status === undefined) return null;
+  if (status === null) {
+    return (
+      <Card>
+        <CardHead title="Sync" hint="Not on this device" />
+        <p className="settings-foot">Sync runs in the flow app on your iPhone and your Mac.</p>
+      </Card>
+    );
+  }
+  return status.listening !== null
+    ? <MacSync status={status} refresh={refresh} />
+    : <PhoneSync status={status} refresh={refresh} />;
+}
+
+function useRun(refresh: () => void) {
+  const { toast } = useStore();
+  const [busy, setBusy] = useState<string | null>(null);
   const run = async (key: string, f: () => Promise<void>) => {
     setBusy(key);
     try {
@@ -966,260 +1013,360 @@ function WifiCard() {
       refresh();
     }
   };
+  return { busy, run };
+}
 
-  const syncNow = (keep?: WifiKeep) =>
-    run('sync', async () => {
-      try {
-        const r = await api.wifiSync(keep);
-        setAsk(false);
-        const bits = [
-          r.applied > 0 && `${r.applied} ${r.applied === 1 ? 'change' : 'changes'} applied`,
-          r.held > 0 && `${r.held} held for you to look at`,
-          r.caughtUp && 'this device is up to date',
-        ].filter(Boolean);
-        toast(bits.length ? `Synced with ${r.peer}: ${bits.join(', ')}` : `Synced with ${r.peer}. Nothing new.`);
-      } catch (err) {
-        if (String(err).includes(WIFI_BOTH_OWNERS)) {
-          setAsk(true);
-          return;
-        }
-        throw err;
-      }
+/** How a paired device stands, in a line. */
+function peerState(p: WifiPeer, syncing: boolean, mac: boolean) {
+  if (syncing) return 'Syncing…';
+  if (p.lastError) return mac ? `Last try failed: ${p.lastError}` : `Couldn't reach it last time. Trying again on its own. (${p.lastError})`;
+  if (p.lastSync) return `Up to date · ${ago(p.lastSync)}`;
+  return mac ? 'Paired. Waiting for its first sync.' : 'Paired. Not synced yet.';
+}
+
+/* ---- the Mac: listens, shows a QR code, lists the iPhone */
+function MacSync({ status, refresh }: { status: WifiStatus; refresh: () => void }) {
+  const { busy, run } = useRun(refresh);
+  const [forget, setForget] = useState<string | null>(null);
+  const [qr, setQr] = useState('');
+  const listening = status.listening!;
+  const pairing = status.pairing;
+
+  useEffect(() => {
+    if (!pairing) {
+      setQr('');
+      return;
+    }
+    const link = pairLink({
+      code: pairing.code,
+      host: listening.host,
+      addr: listening.addr,
+      port: listening.port,
+      name: status.name,
     });
+    let gone = false;
+    QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } })
+      .then((svg) => !gone && setQr(svg))
+      .catch(() => !gone && setQr(''));
+    return () => {
+      gone = true;
+    };
+  }, [pairing?.code, listening.host, listening.addr, listening.port, status.name]);
 
-  if (!status) {
-    return (
-      <Card>
-        <CardHead title="Wi-Fi sync" hint="Not on this device" />
-        <p className="settings-foot">Wi-Fi sync runs in the app on your iPhone and your Mac.</p>
-      </Card>
-    );
-  }
-
-  const mac = status.listening !== null;
-  const where = status.listening
-    ? [status.listening.host, status.listening.addr].filter(Boolean).join(' · ')
-    : '';
-
-  /* ---- the Mac: listens, shows a code, lists who is paired */
-  if (mac) {
-    return (
-      <Card>
-        <CardHead title="Wi-Fi sync" hint={where ? `Listening on ${where}` : 'Listening'} />
-        <div className="data-actions">
-          {status.pairing ? (
-            <div className="data-row wifi-pairing">
-              <div>
-                <strong>Enter this code on your iPhone</strong>
-                <p className="wifi-code" aria-label={`Code ${status.pairing.code.split('').join(' ')}`}>
-                  {status.pairing.code.slice(0, 3)} {status.pairing.code.slice(3)}
-                </p>
-                <p>
-                  On the iPhone: Settings › Shared book › Pair with your Mac. If it
-                  doesn't find this Mac, type {status.listening?.host ?? status.listening?.addr}
-                  {status.listening && status.listening.port !== 47821 ? `:${status.listening.port}` : ''}.
-                  Good for {Math.ceil(status.pairing.secondsLeft / 60)} more{' '}
-                  {Math.ceil(status.pairing.secondsLeft / 60) === 1 ? 'minute' : 'minutes'}.
-                </p>
-              </div>
-              <Button icon="x" onClick={() => run('stop', () => api.wifiStopPairing())}>Cancel</Button>
-            </div>
-          ) : (
-            <div className="data-row">
-              <div>
-                <strong>Pair a phone</strong>
-                <p>Shows a six-digit code to enter on your iPhone. Once only.</p>
-              </div>
-              <Button
-                icon="smartphone"
-                onClick={() => run('pair', async () => void (await api.wifiStartPairing()))}
-                disabled={busy !== null}
-              >
-                Pair a phone
-              </Button>
-            </div>
-          )}
-          {status.peers.map((p) => (
-            <div className="data-row" key={p.id}>
-              <div>
-                <strong>{p.name}</strong>
-                <p>
-                  {p.lastError
-                    ? `Last try failed: ${p.lastError}`
-                    : p.lastSync
-                      ? `Last synced ${ago(p.lastSync)}`
-                      : 'Paired. Waiting for its first sync.'}
-                </p>
-              </div>
-              <Button icon="x" onClick={() => setForget(p.id)} disabled={busy !== null}>Forget</Button>
-            </div>
-          ))}
-        </div>
-        <p className="settings-foot">
-          Your iPhone syncs with this Mac whenever both are on the same Wi-Fi and
-          flow is open here. Everything sent between them is encrypted with a key
-          only these two devices have.
-        </p>
-        <ForgetConfirm id={forget} onDone={() => { setForget(null); refresh(); }} />
-      </Card>
-    );
-  }
-
-  /* ---- the phone: pairs, then syncs */
-  const peer = status.peers[0];
-  if (!peer) {
-    const find = () =>
-      run('find', async () => {
-        const list = await api.wifiBrowse();
-        setFound(list);
-        if (list.length >= 1 && !target) setTarget(`${list[0].host}:${list[0].port}`);
-      });
-    return (
-      <Card>
-        <CardHead title="Wi-Fi sync" hint="Not paired" />
-        <div className="data-actions">
-          <div className="data-row">
-            <div>
-              <strong>Pair with your Mac</strong>
-              <p>On the Mac, open Settings › Shared book and choose Pair a phone. Both need to be on the same Wi-Fi.</p>
-            </div>
-            <Button icon="search" onClick={find} disabled={busy !== null}>
-              {busy === 'find' ? 'Looking…' : 'Find Mac'}
-            </Button>
-          </div>
-          {found && found.length === 0 && (
-            <p className="settings-foot">
-              No Mac found. Check flow is open on it, or type the address the Mac shows under its code.
-            </p>
-          )}
-          {found && found.length > 1 && (
-            <div className="wifi-found">
-              {found.map((f) => {
-                const t = `${f.host}:${f.port}`;
-                return (
-                  <Button key={t} icon={target === t ? 'check' : 'laptop'} onClick={() => setTarget(t)}>
-                    {f.name}
-                  </Button>
-                );
-              })}
-            </div>
-          )}
-          <div className="wifi-form">
-            <TextInput
-              placeholder="Mac's address, e.g. Rajs-MacBook.local"
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-            />
-            <TextInput
-              placeholder="Six-digit code"
-              inputMode="numeric"
-              maxLength={7}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-            <Button
-              tone="primary"
-              icon="wifi"
-              disabled={busy !== null || !target.trim() || code.replace(/\D/g, '').length !== 6}
-              onClick={() =>
-                run('pairing', async () => {
-                  const name = await api.wifiPair(target, code);
-                  setCode('');
-                  toast(`Paired with ${name}`);
-                  await refresh();
-                  // The first round: it asks which book to keep if both hold one.
-                  void syncNow();
-                })
-              }
-            >
-              {busy === 'pairing' ? 'Pairing…' : 'Pair'}
-            </Button>
-          </div>
-        </div>
-      </Card>
-    );
-  }
-
-  const state = status.syncing || busy === 'sync'
-    ? 'Syncing…'
-    : peer.lastError
-      ? `Last try failed: ${peer.lastError}`
-      : peer.lastSync
-        ? `Last synced ${ago(peer.lastSync)}`
-        : 'Paired. Not synced yet.';
+  const minutes = pairing ? Math.ceil(pairing.secondsLeft / 60) : 0;
+  const where = listening.host ?? listening.addr;
   return (
     <Card>
-      <CardHead title="Wi-Fi sync" hint={`Paired with ${peer.name}`} />
+      <CardHead
+        title="Sync with iPhone"
+        hint={status.peers.length ? 'Your iPhone holds the book; this Mac works on a copy' : 'Not paired yet'}
+      />
       <div className="data-actions">
-        <div className="data-row">
-          <div>
-            <strong>{peer.name}</strong>
-            <p>{state}</p>
-          </div>
-          <Button icon="refresh-cw" onClick={() => syncNow()} disabled={busy !== null || status.syncing}>
-            {busy === 'sync' ? 'Syncing…' : 'Sync now'}
-          </Button>
-        </div>
-        {ask && (
-          <div className="data-row wifi-ask">
-            <div>
-              <strong>Both devices have a book of their own</strong>
+        {pairing ? (
+          <div className="sync-pairing">
+            <div className="sync-qr" aria-label="Pairing QR code" dangerouslySetInnerHTML={{ __html: qr }} />
+            <div className="sync-pairing-text">
+              <strong>Scan this with your iPhone</strong>
               <p>
-                Choose which one to keep the Mac's book on. Whatever is on this
-                iPhone now is replaced by the Mac's book either way.
+                In flow on the iPhone: Settings › Sync › Pair a Mac › Scan QR code.
               </p>
-              <div className="wifi-choices">
-                <Button icon="laptop" onClick={() => setConfirm('there')} disabled={busy !== null}>
-                  Keep it on the Mac
-                </Button>
-                <Button icon="smartphone" onClick={() => setConfirm('move')} disabled={busy !== null}>
-                  Move it to this iPhone
-                </Button>
-              </div>
+              <p className="sync-or">Or type the code</p>
+              <p className="wifi-code" aria-label={`Code ${pairing.code.split('').join(' ')}`}>
+                {pairing.code.slice(0, 3)} {pairing.code.slice(3)}
+              </p>
+              <p>
+                {where ? <>If the iPhone doesn't find this Mac, its address is {where}{listening.port !== 47821 ? `:${listening.port}` : ''}. </> : null}
+                Good for {minutes} more {minutes === 1 ? 'minute' : 'minutes'}.
+              </p>
+              <Button icon="x" onClick={() => run('stop', () => api.wifiStopPairing())}>Cancel</Button>
             </div>
           </div>
+        ) : (
+          <div className="data-row">
+            <div>
+              <strong>{status.peers.length ? 'Pair another iPhone' : 'Pair your iPhone'}</strong>
+              <p>Shows a QR code for your iPhone to scan. Once only.</p>
+            </div>
+            <Button
+              tone={status.peers.length ? undefined : 'primary'}
+              icon="qr-code"
+              onClick={() => run('pair', async () => void (await api.wifiStartPairing()))}
+              disabled={busy !== null}
+            >
+              Show QR code
+            </Button>
+          </div>
         )}
-        <div className="data-row">
-          <div>
-            <strong>Sync automatically</strong>
-            <p>
-              When the app opens, a few seconds after a change, and every few
-              minutes while it is open, whenever the Mac is on the same Wi-Fi.
-              {!peer.lastSync && ' Starts after the first Sync now.'}
-            </p>
+        {pairing && <CombineNote on="mac" />}
+        {status.peers.map((p) => (
+          <div className="data-row" key={p.id}>
+            <div>
+              <strong>{p.name}</strong>
+              <p>{peerState(p, false, true)}</p>
+            </div>
+            <Button icon="x" onClick={() => setForget(p.id)} disabled={busy !== null}>Forget</Button>
           </div>
-          <Switch
-            on={status.auto}
-            ariaLabel="Sync automatically"
-            onChange={(on) => run('auto', () => api.wifiSetAuto(on))}
-          />
-        </div>
-        <div className="data-row">
-          <div>
-            <strong>Forget {peer.name}</strong>
-            <p>Stops syncing. Pair again from the Mac to start over.</p>
-          </div>
-          <Button icon="x" onClick={() => setForget(peer.id)} disabled={busy !== null}>Forget</Button>
-        </div>
+        ))}
       </div>
-      <Confirm
-        open={confirm !== null}
-        title={confirm === 'move' ? 'Move the book to this iPhone?' : 'Keep the book on the Mac?'}
-        confirmLabel={confirm === 'move' ? 'Move it here' : 'Keep it on the Mac'}
-        onConfirm={() => {
-          const keep = confirm;
-          setConfirm(null);
-          if (keep) syncNow(keep);
+      <p className="settings-foot">
+        The iPhone is the main copy of your book. It syncs with this Mac whenever
+        both are on the same Wi-Fi and flow is open here. Everything sent between
+        them is encrypted with a key only these two devices have.
+      </p>
+      <ForgetConfirm id={forget} onDone={() => { setForget(null); refresh(); }} />
+    </Card>
+  );
+}
+
+/* ---- the iPhone: holds the book, pairs with any number of Macs */
+function PhoneSync({ status, refresh }: { status: WifiStatus; refresh: () => void }) {
+  const { toast } = useStore();
+  const { busy, run } = useRun(refresh);
+  const [pairing, setPairing] = useState(status.peers.length === 0);
+  const [scan, setScan] = useState(false);
+  const [typed, setTyped] = useState(false);
+  const [found, setFound] = useState<WifiFound[] | null>(null);
+  const [target, setTarget] = useState('');
+  const [code, setCode] = useState('');
+  const [forget, setForget] = useState<string | null>(null);
+  const [held, setHeld] = useState<CompanionConflict[]>([]);
+  const loadHeld = () => api.companionConflicts().then(setHeld).catch(() => setHeld([]));
+  useEffect(() => {
+    loadHeld();
+  }, [status.peers.map((p) => p.lastSync).join()]);
+  useEffect(() => {
+    if (status.peers.length === 0) setPairing(true);
+  }, [status.peers.length]);
+
+  const say = (r: WifiReport) => {
+    if (r.combined) {
+      const n = r.combined.transactions;
+      toast(
+        n > 0
+          ? `Combined with ${r.peer}: ${n} ${n === 1 ? 'transaction' : 'transactions'} added from the Mac`
+          : `Combined with ${r.peer}. Everything on it was already here.`,
+      );
+      return;
+    }
+    const bits = [
+      r.applied > 0 && `${r.applied} ${r.applied === 1 ? 'change' : 'changes'} from the Mac`,
+      r.held > 0 && `${r.held} ${r.held === 1 ? 'needs' : 'need'} a look`,
+    ].filter(Boolean);
+    toast(bits.length ? `Synced with ${r.peer}: ${bits.join(', ')}` : `Synced with ${r.peer}. Up to date.`);
+  };
+
+  const syncAll = () =>
+    run('sync', async () => {
+      const errors: string[] = [];
+      for (const p of status.peers) {
+        try {
+          say(await api.wifiSync(p.id));
+        } catch (err) {
+          errors.push(`${p.name}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      loadHeld();
+      if (errors.length) throw new Error(errors.join(' · '));
+    });
+
+  /** Pairs, then the first round straight away: that one combines. */
+  const pairWith = (targets: string[], digits: string) =>
+    run('pairing', async () => {
+      let name: string | null = null;
+      let last: unknown = null;
+      for (const t of targets) {
+        try {
+          name = await api.wifiPair(t, digits);
+          break;
+        } catch (err) {
+          last = err;
+        }
+      }
+      if (name === null) throw last ?? new Error("Couldn't reach the Mac.");
+      setCode('');
+      setTyped(false);
+      setPairing(false);
+      toast(`Paired with ${name}. Combining…`, 'busy');
+      const now = await api.wifiStatus();
+      const peer = now.peers.find((p) => p.name === name) ?? now.peers[now.peers.length - 1];
+      say(await api.wifiSync(peer?.id));
+      loadHeld();
+    });
+
+  const find = () =>
+    run('find', async () => {
+      const list = await api.wifiBrowse();
+      setFound(list);
+      if (list.length >= 1 && !target) setTarget(`${list[0].host}:${list[0].port}`);
+    });
+
+  return (
+    <Card>
+      <CardHead
+        title="Sync with Mac"
+        hint={status.peers.length ? 'This iPhone holds the book' : 'Not paired'}
+      />
+      <div className="data-actions">
+        {status.peers.map((p) => (
+          <div className="data-row" key={p.id}>
+            <div>
+              <strong>{p.name}</strong>
+              <p>{peerState(p, status.syncing || busy === 'sync', false)}</p>
+            </div>
+            <Button icon="x" onClick={() => setForget(p.id)} disabled={busy !== null}>Forget</Button>
+          </div>
+        ))}
+
+        {held.length > 0 && (
+          <div className="sync-held">
+            <strong>Needs a look</strong>
+            <p>Changes made on a Mac to something that was also changed here. Keep applies the Mac's change; Discard leaves things as they are.</p>
+            {held.map((h) => (
+              <div className="data-row" key={h.id}>
+                <div>
+                  <strong>{HELD_WHAT[h.cmd] ?? 'A change from a Mac'}</strong>
+                  <p>{h.reason}</p>
+                </div>
+                <div className="sync-held-actions">
+                  <Button
+                    size="sm"
+                    onClick={() => run(`held-${h.id}`, async () => { await api.companionResolve(h.id, false); await loadHeld(); })}
+                    disabled={busy !== null}
+                  >
+                    Discard
+                  </Button>
+                  <Button
+                    size="sm"
+                    tone="primary"
+                    onClick={() => run(`held-${h.id}`, async () => { await api.companionResolve(h.id, true); await loadHeld(); })}
+                    disabled={busy !== null}
+                  >
+                    Keep
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {status.peers.length > 0 && (
+          <>
+            <div className="data-row">
+              <div>
+                <strong>Sync now</strong>
+                <p>Also happens on its own: when flow opens, a few seconds after a change, and every few minutes while it's open.</p>
+              </div>
+              <Button icon="refresh-cw" onClick={syncAll} disabled={busy !== null || status.syncing}>
+                {busy === 'sync' ? 'Syncing…' : 'Sync now'}
+              </Button>
+            </div>
+            <div className="data-row">
+              <div>
+                <strong>Sync automatically</strong>
+                <p>Whenever a paired Mac is on the same Wi-Fi with flow open.</p>
+              </div>
+              <Switch
+                on={status.auto}
+                ariaLabel="Sync automatically"
+                onChange={(on) => run('auto', () => api.wifiSetAuto(on))}
+              />
+            </div>
+          </>
+        )}
+
+        {!pairing ? (
+          <div className="data-row">
+            <div>
+              <strong>Pair another Mac</strong>
+              <p>Each Mac works on a copy of this iPhone's book.</p>
+            </div>
+            <Button icon="laptop" onClick={() => setPairing(true)} disabled={busy !== null}>Pair a Mac</Button>
+          </div>
+        ) : (
+          <div className="sync-pair">
+            <strong>{status.peers.length ? 'Pair another Mac' : 'Pair a Mac'}</strong>
+            <p>On the Mac, open flow › Settings › Sync and choose Show QR code. Both need to be on the same Wi-Fi.</p>
+            <CombineNote on="phone" />
+            <div className="sync-pair-actions">
+              <Button tone="primary" icon="scan-line" onClick={() => setScan(true)} disabled={busy !== null}>
+                {busy === 'pairing' ? 'Pairing…' : 'Scan QR code'}
+              </Button>
+              <Button onClick={() => setTyped((t) => !t)} disabled={busy !== null}>
+                {typed ? 'Hide' : 'Type the code instead'}
+              </Button>
+              {status.peers.length > 0 && (
+                <Button icon="x" onClick={() => { setPairing(false); setTyped(false); }} disabled={busy !== null}>
+                  Cancel
+                </Button>
+              )}
+            </div>
+            {typed && (
+              <div className="wifi-form">
+                <div className="sync-find">
+                  <Button icon="search" onClick={find} disabled={busy !== null}>
+                    {busy === 'find' ? 'Looking…' : 'Find Mac'}
+                  </Button>
+                  {found && found.length === 0 && (
+                    <p>No Mac found. Check flow is open on it, or type the address it shows under its code.</p>
+                  )}
+                </div>
+                {found && found.length > 1 && (
+                  <div className="wifi-found">
+                    {found.map((f) => {
+                      const t = `${f.host}:${f.port}`;
+                      return (
+                        <Button key={t} icon={target === t ? 'check' : 'laptop'} onClick={() => setTarget(t)}>
+                          {f.name}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                )}
+                <TextInput
+                  placeholder="Mac's address, e.g. Rajs-MacBook.local"
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                <TextInput
+                  placeholder="Six-digit code"
+                  inputMode="numeric"
+                  maxLength={7}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+                <Button
+                  tone="primary"
+                  icon="merge"
+                  disabled={busy !== null || !target.trim() || code.replace(/\D/g, '').length !== 6}
+                  onClick={() => pairWith([target.trim()], code)}
+                >
+                  {busy === 'pairing' ? 'Pairing…' : 'Pair and combine'}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      <p className="settings-foot">
+        This iPhone is the main copy of your book. Each paired Mac works on a copy
+        and sends its changes here whenever both are on the same Wi-Fi with flow
+        open on the Mac.
+      </p>
+      <QrScanner
+        open={scan}
+        onClose={() => setScan(false)}
+        title="Scan the Mac's code"
+        hint="Point the camera at the QR code in flow on your Mac."
+        accept={(text) => readPairLink(text) !== null}
+        onRead={(text) => {
+          setScan(false);
+          const link = readPairLink(text);
+          if (link) pairWith(targets(link), link.code);
         }}
-        onCancel={() => setConfirm(null)}
-      >
-        {confirm === 'move'
-          ? `${peer.name} hands its book over and this iPhone holds it from now on. The Mac keeps working on a copy and sends its changes here. What is on this iPhone now is replaced.`
-          : `${peer.name} keeps holding the book. This iPhone works on a copy and sends its changes to the Mac. What is on this iPhone now is replaced.`}
-      </Confirm>
+      />
       <ForgetConfirm id={forget} onDone={() => { setForget(null); refresh(); }} />
     </Card>
   );
@@ -1242,129 +1389,8 @@ function ForgetConfirm({ id, onDone }: { id: string | null; onDone: () => void }
       }}
       onCancel={onDone}
     >
-      The two stop syncing over Wi-Fi. Both books stay as they are.
+      The two stop syncing. Each keeps the data it has now.
     </Confirm>
-  );
-}
-
-/** Where the companion folder is kept. */
-const COMPANION_DIR = 'companion_dir';
-
-/**
- * The book shared between the iPhone and the Mac: which one holds it, the
- * folder they share, and moving it from one to the other. See
- * docs/companion.md.
- */
-function ShareCard() {
-  const { toast, saveSetting } = useStore();
-  const [status, setStatus] = useState<CompanionStatus | null>(null);
-  const [busy, setBusy] = useState<'hand' | 'take' | null>(null);
-  const [confirm, setConfirm] = useState<'hand' | 'take' | null>(null);
-
-  const refresh = () => api.companionStatus().then(setStatus).catch(() => setStatus(null));
-  useEffect(() => {
-    refresh();
-  }, []);
-
-  const pickFolder = async () => {
-    const picked = await open({ directory: true, multiple: false });
-    if (typeof picked !== 'string') return;
-    await saveSetting(COMPANION_DIR, picked);
-    refresh();
-  };
-
-  const run = async (which: 'hand' | 'take') => {
-    setBusy(which);
-    try {
-      if (which === 'hand') {
-        await api.companionHandOver();
-        toast('Book handed over. This device now reads the other one\'s copy.');
-      } else {
-        await api.companionTakeOver();
-      }
-      // Everything on screen may be from the book that was just replaced.
-      window.location.reload();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : String(err), 'error');
-      setBusy(null);
-    }
-  };
-
-  if (!status) {
-    return (
-      <Card>
-        <CardHead title="Shared book" hint="Not on this device" />
-        <p className="settings-foot">
-          Sharing one book between your iPhone and your Mac is set up from the
-          app on either of them, not from a browser.
-        </p>
-      </Card>
-    );
-  }
-  const owner = status.role === 'owner';
-  return (
-    <Card>
-      <CardHead
-        title="Shared book"
-        hint={owner ? 'This device holds the book' : 'This device works on a copy'}
-      />
-      <div className="data-actions">
-        <div className="data-row">
-          <div>
-            <strong>Shared folder</strong>
-            <p>{status.dir ?? 'Not set. The book stays on this device only.'}</p>
-          </div>
-          <Button icon="folder" onClick={pickFolder} disabled={busy !== null}>
-            {status.dir ? 'Change' : 'Choose folder'}
-          </Button>
-        </div>
-        {status.dir && owner && (
-          <div className="data-row">
-            <div>
-              <strong>Hand the book over</strong>
-              <p>
-                Publishes a last copy for your other device to take. After that,
-                this one keeps working on a copy and sends its changes across.
-              </p>
-            </div>
-            <Button icon="smartphone" onClick={() => setConfirm('hand')} disabled={busy !== null}>
-              {busy === 'hand' ? 'Handing over…' : 'Hand over'}
-            </Button>
-          </div>
-        )}
-        {status.dir && (
-          <div className="data-row">
-            <div>
-              <strong>Hold the book here</strong>
-              <p>
-                {owner
-                  ? 'Replaces what is on this device with the copy in the shared folder.'
-                  : 'Takes the copy in the shared folder as this device\'s book, once the other device has handed it over.'}
-              </p>
-            </div>
-            <Button icon="download" onClick={() => setConfirm('take')} disabled={busy !== null}>
-              {busy === 'take' ? 'Taking over…' : 'Take over'}
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <Confirm
-        open={confirm !== null}
-        title={confirm === 'hand' ? 'Hand the book to your other device?' : 'Hold the book on this device?'}
-        confirmLabel={confirm === 'hand' ? 'Hand over' : 'Take over'}
-        onConfirm={() => {
-          const which = confirm;
-          setConfirm(null);
-          if (which) run(which);
-        }}
-        onCancel={() => setConfirm(null)}
-      >
-        {confirm === 'hand'
-          ? 'Do this on the device that holds the book now, then take over on the other one. Your changes here keep working and are sent across.'
-          : 'The copy in the shared folder becomes the book of record here. What is on this device now is replaced.'}
-      </Confirm>
-    </Card>
   );
 }
 

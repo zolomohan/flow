@@ -755,10 +755,52 @@ pub fn hand_over(conn: &Connection) -> Result<Snapshot> {
     Ok(snap)
 }
 
+/// The owner reads another device's book into its own, so the two become
+/// one with nothing lost (see `merge.rs`), and publishes the result.
+///
+/// `their_version` is the last snapshot the other device published as owner:
+/// this one's next is numbered past it, so the other device, now a companion
+/// still holding that version, takes the combined book in as newer. How far
+/// the other book had applied each device's queue comes across too, so no
+/// queued change lands twice.
+pub fn combine(conn: &Connection, from: &Path, their_version: u64) -> Result<crate::merge::Combined> {
+    if role(conn)? != Role::Owner {
+        return Err("Only the device that holds the book can combine another into it.".into());
+    }
+    let dir = dir(conn)?.ok_or("Set the shared folder first.")?;
+    let mut marks: Vec<(String, u64)> = Vec::new();
+    {
+        let theirs = Connection::open(from).map_err(oops)?;
+        let mut stmt = theirs
+            .prepare("SELECT key, value FROM settings WHERE key LIKE ?1")
+            .map_err(oops)?;
+        let rows = stmt
+            .query_map(params![format!("{APPLIED_PREFIX}%")], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .map_err(oops)?;
+        for row in rows {
+            let (key, value) = row.map_err(oops)?;
+            marks.push((key, value.parse().unwrap_or(0)));
+        }
+    }
+    let done = crate::merge::combine(conn, from)?;
+    for (key, seq) in marks {
+        let mine = db::setting(conn, &key)?.and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        if seq > mine {
+            db::set_setting(conn, &key, &seq.to_string())?;
+        }
+    }
+    let version = version_of(conn)?.max(their_version);
+    db::set_setting(conn, VERSION_SETTING, &version.to_string())?;
+    apply(conn, &dir)?;
+    publish(conn, &dir)?;
+    Ok(done)
+}
+
 /// This device stops holding a book of its own and becomes a companion of
 /// another's. Its version is set back to nothing, so the first snapshot from
 /// the owner is always newer than what is here and replaces it, whatever
 /// this device had published to its own folder before.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn become_companion(conn: &Connection) -> Result<()> {
     device(conn)?;
     db::set_setting(conn, ROLE_SETTING, "companion")?;

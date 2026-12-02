@@ -625,8 +625,12 @@ pub trait Host: Send + Sync {
     fn hand_over(&self) -> Result<()>;
     /// The folder's snapshot becomes this device's book of record.
     fn take_over(&self) -> Result<()>;
-    /// This device gives up its own book for the other's.
-    fn become_companion(&self) -> Result<()>;
+    /// A copy of the book as it is, into the device's backups, before
+    /// anything replaces or adds to it.
+    fn backup(&self) -> Result<()>;
+    /// The other device's book, at `from`, read into this one's (see
+    /// `merge.rs`); this device keeps holding the result.
+    fn combine(&self, from: &Path, their_version: u64) -> Result<crate::merge::Combined>;
     /// Something in the book changed under the screens.
     fn changed(&self) {}
 }
@@ -857,6 +861,8 @@ fn serve_requests(ch: &mut Channel, host: &dyn Host) -> Result<bool> {
                     (json!(r), Vec::new())
                 }
                 "hand_over" => {
+                    // Its book is about to be replaced by the combined one.
+                    host.backup()?;
                     host.hand_over()?;
                     changed = true;
                     (json!({ "ok": true }), Vec::new())
@@ -1063,22 +1069,12 @@ pub struct Report {
     pub held: u64,
     /// Whether this device's book was replaced with a newer copy.
     pub caught_up: bool,
+    /// The first round, when both devices had a book of their own: what
+    /// came across from the other one into the shared book.
+    #[serde(default)]
+    pub combined: Option<crate::merge::Combined>,
     pub at: String,
 }
-
-/// Which device keeps the book, when both have one of their own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Keep {
-    /// The other device keeps its book; this one takes a copy of it.
-    There,
-    /// The other device's book moves here: it hands the book over, and
-    /// this device holds it from now on.
-    Move,
-}
-
-/// The two devices both hold a book. The phone asks which one to keep.
-pub const BOTH_OWNERS: &str = "both-hold-a-book";
 
 fn peer_or_only(wifi: &Wifi, id: Option<&str>) -> Result<Peer> {
     let store = wifi.store.lock().map_err(oops)?;
@@ -1091,11 +1087,11 @@ fn peer_or_only(wifi: &Wifi, id: Option<&str>) -> Result<Peer> {
 
 /// One whole round with a paired device: what each has that the other
 /// lacks goes across, and each does its part with the folder.
-pub fn sync(wifi: &Wifi, host: &dyn Host, peer: Option<&str>, keep: Option<Keep>) -> Result<Report> {
+pub fn sync(wifi: &Wifi, host: &dyn Host, peer: Option<&str>) -> Result<Report> {
     let peer = peer_or_only(wifi, peer)?;
     let _busy = wifi.busy.try_lock().map_err(|_| "A sync is already running.".to_string())?;
     wifi.syncing.store(true, std::sync::atomic::Ordering::Relaxed);
-    let out = sync_with(wifi, host, &peer, keep);
+    let out = sync_with(wifi, host, &peer);
     wifi.syncing.store(false, std::sync::atomic::Ordering::Relaxed);
     let at = chrono::Utc::now().to_rfc3339();
     let _ = wifi.update_peer(&peer.id, |p| match &out {
@@ -1103,7 +1099,6 @@ pub fn sync(wifi: &Wifi, host: &dyn Host, peer: Option<&str>, keep: Option<Keep>
             p.last_sync = Some(at.clone());
             p.last_error = None;
         }
-        Err(e) if e == BOTH_OWNERS => {}
         Err(e) => p.last_error = Some(e.clone()),
     });
     out.map(|mut r| {
@@ -1112,39 +1107,62 @@ pub fn sync(wifi: &Wifi, host: &dyn Host, peer: Option<&str>, keep: Option<Keep>
     })
 }
 
-fn sync_with(wifi: &Wifi, host: &dyn Host, peer: &Peer, keep: Option<Keep>) -> Result<Report> {
+fn sync_with(wifi: &Wifi, host: &dyn Host, peer: &Peer) -> Result<Report> {
     let dir = host.folder()?;
     let mut ch = open_session(wifi, peer)?;
     let mut report = Report { peer: peer.name.clone(), ..Default::default() };
 
+    // The phone always ends up holding the book: it is the device that is
+    // always to hand, and the one that can't be reached is the Mac. What
+    // each side had before is kept either way.
     let remote = remote_manifest(&mut ch)?;
-    let role = host.role()?;
-    match (role, remote.role, keep) {
-        (Role::Owner, Some(Role::Owner), None) => {
-            let _ = ch.ask(json!({ "op": "bye" }), &[]);
-            return Err(BOTH_OWNERS.into());
+    match (host.role()?, remote.role) {
+        // Both have a book of their own, the first time they meet: the
+        // Mac's is read into the phone's, and the two share the result.
+        (Role::Owner, Some(Role::Owner)) => {
+            host.backup()?;
+            ch.ask(json!({ "op": "hand_over" }), &[])?;
+            let (head, book) = ch.ask(json!({ "op": "get_snapshot" }), &[])?;
+            let meta: companion::Snapshot = serde_json::from_slice(&unb64(&head["meta"])?).map_err(oops)?;
+            let incoming = dir.join(".combine.sqlite3");
+            for side in ["", "-wal", "-shm"] {
+                let _ = std::fs::remove_file(format!("{}{side}", incoming.display()));
+            }
+            std::fs::create_dir_all(&dir).map_err(oops)?;
+            std::fs::write(&incoming, &book).map_err(oops)?;
+            let out = host.combine(&incoming, meta.version);
+            for side in ["", "-wal", "-shm"] {
+                let _ = std::fs::remove_file(format!("{}{side}", incoming.display()));
+            }
+            report.combined = Some(out?);
+            host.changed();
         }
-        (Role::Owner, Some(Role::Owner), Some(Keep::There)) => host.become_companion()?,
-        (Role::Owner, Some(Role::Owner), Some(Keep::Move)) => {
-            // The other side applies what it has queued, publishes a last
-            // copy and becomes a companion; that copy becomes this device's
-            // book of record, and what was here before is replaced.
+        // The Mac holds it (paired before the phone held it): it moves here.
+        // The Mac's book becomes the phone's, with the phone's queued
+        // changes laid on top; nothing the phone had is lost, because what
+        // it had was a copy of the Mac's.
+        (Role::Companion, Some(Role::Owner)) => {
+            host.backup()?;
             ch.ask(json!({ "op": "hand_over" }), &[])?;
             let remote = remote_manifest(&mut ch)?;
             let (head, book) = ch.ask(json!({ "op": "get_snapshot" }), &[])?;
             write_snapshot(&dir, &unb64(&head["meta"])?, &book)?;
             let local = manifest(&dir, Role::Companion)?;
             pull(&mut ch, &dir, &Manifest { snapshot: remote.snapshot, ..local }, &remote)?;
-            host.become_companion()?;
             host.take_over()?;
             host.changed();
             report.caught_up = true;
         }
-        (Role::Companion, Some(Role::Companion), _) => {
-            let _ = ch.ask(json!({ "op": "bye" }), &[]);
-            return Err(format!(
-                "Neither device holds the book. Choose Take over in Shared book on the one that should keep it, then sync again."
-            ));
+        // Neither holds it (one was handed over and not taken): the phone
+        // takes the last copy it has, and both queues are applied to it.
+        (Role::Companion, Some(Role::Companion)) => {
+            let remote = remote_manifest(&mut ch)?;
+            let local = manifest(&dir, Role::Companion)?;
+            pull(&mut ch, &dir, &local, &remote)?;
+            host.backup()?;
+            host.take_over()?;
+            host.changed();
+            report.caught_up = true;
         }
         _ => {}
     }
@@ -1562,8 +1580,11 @@ mod tests {
         fn take_over(&self) -> Result<()> {
             self.swap(companion::take_over).map(|_| ())
         }
-        fn become_companion(&self) -> Result<()> {
-            self.with(companion::become_companion)
+        fn backup(&self) -> Result<()> {
+            Ok(())
+        }
+        fn combine(&self, from: &Path, their_version: u64) -> Result<crate::merge::Combined> {
+            self.with(|c| companion::combine(c, from, their_version))
         }
     }
 
@@ -1618,8 +1639,9 @@ mod tests {
         stmt.query_map([], |r| r.get::<_, Option<String>>(0)).unwrap().flatten().flatten().collect()
     }
 
-    /// Paired, with the book kept where `keep` says, after one round.
-    fn paired(keep: Keep) -> (Arc<Wifi>, Arc<Device>, Arc<Wifi>, Arc<Device>, String) {
+    /// Paired, after one round. The Mac has an HDFC account with an Uber
+    /// ride on it; `phone` sets up whatever the phone has before it pairs.
+    fn paired(phone_setup: impl FnOnce(&Device)) -> (Arc<Wifi>, Arc<Device>, Arc<Wifi>, Arc<Device>, String, Report) {
         let mac_wifi = wifi("mac");
         let mac = Device::new("mac");
         let hdfc = mac.with(account);
@@ -1629,6 +1651,7 @@ mod tests {
 
         let phone_wifi = wifi("phone");
         let phone = Device::new("phone");
+        phone_setup(&phone);
 
         // Wrong code first: refused, and nothing is kept on either side.
         let code = mac_wifi.start_pairing().unwrap().code;
@@ -1641,49 +1664,28 @@ mod tests {
         assert_eq!(mac_wifi.status().peers.len(), 1);
         assert!(mac_wifi.status().pairing.is_none(), "a used code is closed");
 
-        // Both start out holding a book, so the first round asks.
-        assert_eq!(sync(&phone_wifi, phone.as_ref(), None, None).unwrap_err(), BOTH_OWNERS);
-        sync(&phone_wifi, phone.as_ref(), None, Some(keep)).unwrap();
-        (mac_wifi, mac, phone_wifi, phone, hdfc)
+        let first = sync(&phone_wifi, phone.as_ref(), None).unwrap();
+        (mac_wifi, mac, phone_wifi, phone, hdfc, first)
     }
 
     #[test]
-    fn the_phone_takes_a_copy_of_the_macs_book_and_its_changes_go_back() {
-        let (_mw, mac, pw, phone, hdfc) = paired(Keep::There);
-        assert_eq!(phone.role().unwrap(), Role::Companion);
-        assert_eq!(phone.with(merchants), vec!["Uber"]);
-
-        // A change on the phone reaches the Mac's book.
-        phone
-            .with(|c| {
-                let (dir, device) = companion::queue(c).unwrap().unwrap();
-                companion::record(c, &dir, &device, "save_transaction", spend(&hdfc, "Blue Tokai"))
-            })
-            .unwrap();
-        // One on the Mac reaches the phone.
-        mac.with(|c| db::save_transaction(c, serde_json::from_value(spend(&hdfc, "Metro")["input"].clone()).unwrap()))
-            .unwrap();
-
-        let r = sync(&pw, phone.as_ref(), None, None).unwrap();
-        assert_eq!(r.applied, 1);
-        assert!(r.caught_up);
-        assert_eq!(mac.with(merchants), vec!["Blue Tokai", "Metro", "Uber"]);
-        assert_eq!(phone.with(merchants), vec!["Blue Tokai", "Metro", "Uber"]);
-
-        // Nothing new: nothing moves, and nothing is applied twice.
-        let r = sync(&pw, phone.as_ref(), None, None).unwrap();
-        assert_eq!((r.applied, r.caught_up), (0, false));
-        assert_eq!(mac.with(merchants).len(), 3);
-    }
-
-    #[test]
-    fn the_book_moves_to_the_phone_and_the_mac_keeps_up() {
-        let (_mw, mac, pw, phone, hdfc) = paired(Keep::Move);
-        // The phone holds the Mac's book now; the Mac works on a copy of it.
+    fn pairing_combines_both_books_and_the_phone_holds_the_result() {
+        let (_mw, mac, pw, phone, _, first) = paired(|phone| {
+            let hdfc = phone.with(account);
+            phone
+                .with(|c| db::save_transaction(c, serde_json::from_value(spend(&hdfc, "Chai")["input"].clone()).unwrap()))
+                .unwrap();
+        });
+        // Nothing either side had is gone, and HDFC is one account.
+        let combined = first.combined.expect("the first round combines");
+        assert_eq!(combined.transactions, 1);
         assert_eq!(phone.role().unwrap(), Role::Owner);
         assert_eq!(mac.role().unwrap(), Role::Companion);
-        assert_eq!(phone.with(merchants), vec!["Uber"]);
-        assert_eq!(mac.with(merchants), vec!["Uber"]);
+        assert_eq!(phone.with(merchants), vec!["Chai", "Uber"]);
+        assert_eq!(mac.with(merchants), vec!["Chai", "Uber"]);
+        let accounts = |c: &Connection| c.query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(phone.with(accounts), 1);
+        let hdfc: String = phone.with(|c| c.query_row("SELECT id FROM accounts", [], |r| r.get(0)).unwrap());
 
         // Something logged on the phone, as the app does: saved, then published.
         phone
@@ -1697,23 +1699,55 @@ mod tests {
         })
         .unwrap();
 
-        let r = sync(&pw, phone.as_ref(), None, None).unwrap();
+        let r = sync(&pw, phone.as_ref(), None).unwrap();
         assert_eq!(r.applied, 1);
-        assert_eq!(phone.with(merchants), vec!["Swiggy", "Third Wave", "Uber"]);
-        assert_eq!(mac.with(merchants), vec!["Swiggy", "Third Wave", "Uber"]);
+        assert!(r.combined.is_none(), "only the first round combines");
+        assert_eq!(phone.with(merchants), vec!["Chai", "Swiggy", "Third Wave", "Uber"]);
+        assert_eq!(mac.with(merchants), vec!["Chai", "Swiggy", "Third Wave", "Uber"]);
 
-        // And again with nothing new: the Swiggy entry isn't applied twice.
-        let r = sync(&pw, phone.as_ref(), None, None).unwrap();
+        // And again with nothing new: nothing is applied twice.
+        let r = sync(&pw, phone.as_ref(), None).unwrap();
         assert_eq!(r.applied, 0);
-        assert_eq!(phone.with(merchants).len(), 3);
+        assert_eq!(phone.with(merchants).len(), 4);
+        assert_eq!(mac.with(merchants).len(), 4);
+    }
+
+    #[test]
+    fn a_fresh_phone_gets_everything_on_the_mac() {
+        let (_mw, mac, _pw, phone, _, first) = paired(|_| {});
+        assert!(first.combined.is_some());
+        assert_eq!(phone.role().unwrap(), Role::Owner);
+        assert_eq!(phone.with(merchants), vec!["Uber"]);
+        assert_eq!(mac.with(merchants), vec!["Uber"]);
+    }
+
+    #[test]
+    fn a_phone_that_worked_on_the_macs_copy_takes_the_book_over() {
+        // Paired the old way: the Mac held the book and the phone a copy.
+        let (_mw, mac, pw, phone, hdfc, _) = paired(|phone| {
+            phone.with(companion::become_companion).unwrap();
+        });
+        assert_eq!(phone.role().unwrap(), Role::Owner);
+        assert_eq!(mac.role().unwrap(), Role::Companion);
+        assert_eq!(phone.with(merchants), vec!["Uber"]);
+
+        mac.with(|c| {
+            let (dir, device) = companion::queue(c).unwrap().unwrap();
+            companion::record(c, &dir, &device, "save_transaction", spend(&hdfc, "Metro"))
+        })
+        .unwrap();
+        let r = sync(&pw, phone.as_ref(), None).unwrap();
+        assert_eq!(r.applied, 1);
+        assert_eq!(phone.with(merchants), vec!["Metro", "Uber"]);
+        assert_eq!(mac.with(merchants), vec!["Metro", "Uber"]);
     }
 
     #[test]
     fn a_device_that_was_forgotten_cant_sync() {
-        let (mw, _mac, pw, phone, _) = paired(Keep::There);
+        let (mw, _mac, pw, phone, _, _) = paired(|_| {});
         let id = mw.status().peers[0].id.clone();
         mw.forget(&id).unwrap();
-        let err = sync(&pw, phone.as_ref(), None, None).unwrap_err();
+        let err = sync(&pw, phone.as_ref(), None).unwrap_err();
         assert!(err.contains("Pair them again"), "{err}");
         assert!(pw.status().peers[0].last_error.is_some());
     }

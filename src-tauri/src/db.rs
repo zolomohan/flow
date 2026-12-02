@@ -6907,7 +6907,7 @@ const DEVICE_SETTINGS: [&str; 5] = [
 ];
 const DEVICE_SETTING_PREFIXES: [&str; 1] = ["companion_applied:"];
 
-fn is_device_setting(key: &str) -> bool {
+pub(crate) fn is_device_setting(key: &str) -> bool {
     DEVICE_SETTINGS.contains(&key) || DEVICE_SETTING_PREFIXES.iter().any(|p| key.starts_with(p))
 }
 
@@ -6915,7 +6915,7 @@ fn is_device_setting(key: &str) -> bool {
 /// by hand. A list kept by hand is one a new table forgets to join: plans,
 /// labels, captures and the rest were all written out by the export and then
 /// quietly dropped on the way back in.
-fn book_tables(conn: &Connection, schema: &str) -> Result<Vec<String>> {
+pub(crate) fn book_tables(conn: &Connection, schema: &str) -> Result<Vec<String>> {
     let mut stmt = conn
         .prepare(&format!(
             "SELECT name FROM {schema}.sqlite_master

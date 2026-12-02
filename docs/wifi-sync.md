@@ -42,9 +42,15 @@ A round with nothing new costs three small manifests.
 
 ## Pairing and security
 
-- The Mac shows a six-digit code for five minutes (Settings › Shared book ›
-  Pair a phone). The phone finds the Mac over Bonjour, or takes its
-  `.local` name or address, and asks for the code.
+- The Mac shows a QR code and a six-digit code for five minutes (Settings ›
+  Sync › Show QR code). The QR code is a link,
+  `flowapp://pair?code=…&host=…&addr=…&port=…&name=…` (`src/lib/pairLink.ts`):
+  the iPhone scans it in Settings › Sync › Scan QR code
+  (`src/components/QrScanner.tsx`, the camera through the web view read by
+  jsQR, or a photo of the code where the live camera isn't available) and
+  pairs with no typing. Typing the code, with the Mac found over Bonjour or
+  its `.local` name or address typed, still works. Either way the code is
+  only good while the window is open.
 - The code is never sent. Both sides run SPAKE2 with it and arrive at the
   same 256-bit key; someone listening on the network can't test guesses
   offline. Each side proves it holds the key before either saves it, and
@@ -56,22 +62,46 @@ A round with nothing new costs three small manifests.
   0600), not in the book: the book goes to the other device and into
   backups, and the key has no business in either. Forget removes it.
 
-## The first round: which book to keep
+## The iPhone holds the book
 
-A fresh install holds a book of its own, so the first round finds both
-devices holding one and the phone asks:
+The iPhone is always the main copy; every Mac paired with it is a companion
+that works on a copy and queues its changes. Nobody is asked which device
+holds it. The phone settles it on its first round with a Mac:
 
-- **Keep it on the Mac.** The phone becomes a companion and takes a copy of
-  the Mac's book.
-- **Move it to this iPhone.** The Mac applies what it has queued, hands its
-  book over and becomes a companion; the phone takes that book and holds it.
+- **Both have a book of their own** (the usual first pairing): the phone
+  backs its book up, asks the Mac to hand over (the Mac backs up too, applies
+  anything it had queued, publishes a last snapshot and becomes a companion),
+  takes that snapshot and **combines** it into its own book
+  (`src-tauri/src/merge.rs`). Nothing is deleted on either side:
+  - the same id is the same row;
+  - accounts and categories are matched by kind and name, and labels,
+    folders, templates, import rules, holdings and plans by name, ignoring
+    case and spacing, so two "HDFC" accounts become one;
+  - transactions are matched on kind, amount, account(s), day and payee, one
+    for one, so a coffee typed on both is kept once but two real coffees stay
+    two;
+  - everything else (splits, repayments, lots, …) is matched on every column
+    but its id and timestamps once its parent is settled;
+  - the phone's settings win; the Mac's fill in only the ones the phone
+    doesn't have, never the device's own.
+  The phone then publishes the combined book numbered past the Mac's last
+  snapshot, so the Mac takes it in as newer on the same round.
+- **The Mac holds it** (paired before this change): the book moves to the
+  phone, with the phone's queued changes laid on top.
+- **Neither holds it**: the phone takes the last copy it has.
 
-Either way what was on the phone is replaced by the Mac's book.
+Pairing always says it will combine, on both devices. Someone who wants only
+one device's data erases the other first (Settings › Your data).
+
+More than one Mac can be paired. Each is a companion with its own ops file;
+the phone syncs with each in turn. Pairing a second Mac that has its own book
+combines that one in the same way.
 
 ## When it syncs
 
-- **Sync now** in Settings › Shared book, on the phone.
-- **On its own** (on by default, switchable), once a Sync now has worked:
+- **Right after pairing**, which is the round that combines.
+- **Sync now** in Settings › Sync, on the phone (every paired Mac in turn).
+- **On its own** (on by default, switchable), with every Mac that has synced once:
   when the app opens or comes back to the front, five seconds after a
   change, and every three minutes while it stays open. If the Mac can't be
   reached the round gives up quietly and the next one tries again; Settings
@@ -89,5 +119,6 @@ apps' Info.plists carry `NSLocalNetworkUsageDescription` and
 
 ## Not yet
 
-- No QR code; the code is typed.
-- One paired phone is synced at a time (the first in the list).
+- Scanning the Mac's code with the iPhone's own Camera app doesn't pair yet:
+  flow answers to `flowapp://` but doesn't read the link it was opened with.
+  Scan from inside flow.

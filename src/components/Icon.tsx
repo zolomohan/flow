@@ -20,7 +20,7 @@ import {
   UserRound, UsersRound,
   Users, Utensils, Wallet, WalletCards, Watch, Waves, Wifi, Wine, Wrench, X, Zap,
   Accessibility, ALargeSmall, Contrast, DatabaseBackup, Eye, HardDrive, Monitor, SunMoon, Type,
-  CalendarRange, Hash, Lock, Clock3,
+  CalendarRange, Hash, Lock, Clock3, Camera, QrCode, ScanLine, Merge,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -160,6 +160,10 @@ export const ICONS: Record<string, LucideIcon> = {
   hash: Hash,
   lock: Lock,
   'clock-3': Clock3,
+  camera: Camera,
+  'qr-code': QrCode,
+  'scan-line': ScanLine,
+  merge: Merge,
   shapes: Shapes,
   'shield-check': ShieldCheck,
   shirt: Shirt,
