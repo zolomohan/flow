@@ -52,6 +52,11 @@ const scrolledBy = (el: Element) =>
  *  out under it, unpainted, so its buttons are never anyone's. */
 export function uncovered(el: HTMLElement, x: number, y: number) {
   if (el.closest('.tab-pane:not(.is-active)')) return false;
+  // A page stacked over the tabs (any page opened from the drawer) covers
+  // them all, even where its head lets a finger through to the tab beneath:
+  // the Dashboard's Wealth/Spending switch was found through the head of
+  // every drawer page and drawn over it.
+  if (el.closest('.tab-layer') && document.querySelector('.stack-card.is-top')) return false;
   const hit = document.elementFromPoint(x, y);
   if (!hit) return true;
   const pane = paneOf(el);
