@@ -157,8 +157,17 @@ function collect(root: HTMLElement, skip: (el: Element) => boolean): Op[] {
             lineW, alpha: a, clip: clipOf(child.parentElement ?? child, root) });
         }
         if (child instanceof HTMLImageElement && child.complete && child.naturalWidth > 0) {
+          // A photo is usually rounded by its frame (`overflow: hidden` on a
+          // round parent), not by itself: without the frame's corner it was
+          // painted square once the head was drawn natively on scroll.
+          const frame = child.parentElement;
+          let round = radius;
+          if (frame && getComputedStyle(frame).overflow !== 'visible') {
+            const fr = frame.getBoundingClientRect();
+            round = Math.max(round, px(getComputedStyle(frame).borderTopLeftRadius, Math.min(fr.width, fr.height)));
+          }
           ops.push({ kind: 'img', x: r.left, y: r.top, w: r.width, h: r.height, el: child, alpha: a,
-            clip: clipOf(child, root), radius });
+            clip: clipOf(child, root), radius: round });
         }
       }
       walk(child, a);

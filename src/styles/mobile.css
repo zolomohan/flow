@@ -5051,7 +5051,25 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
 /* Every sheet's head buttons, whichever sheet drew them: the same glass
    circle at the same size, so a sheet's way out and its one action look
    alike everywhere (UIKit draws its own over these on the iPhone). */
-.add-chat-title { margin: 0; letter-spacing: normal; }
+/* The + panel's head, which every sheet now follows: a glass circle, the
+   title beside it at a page title's size, and the one action as a glass
+   circle at the right. */
+.add-chat-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px;
+}
+.add-chat-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: var(--tight);
+}
+@media (max-width: 400px) { .add-chat-title { font-size: 21px; } }
 .add-chat-manual,
 .add-chat-close,
 .sheet > .sheet-head > .sheet-head-cancel,
@@ -5066,7 +5084,7 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
   box-shadow: var(--glass-shadow);
   color: var(--ink);
 }
-.add-chat-manual.is-spacer { visibility: hidden; }
+.add-chat-manual.is-spacer { display: none; }
 :root:not([data-theme='light']) :is(.add-chat-manual, .add-chat-close, .sheet > .sheet-head > .sheet-head-cancel, .sheet > .sheet-head > .icon-btn[aria-label="Back"], .select-screen-head > .sheet-head-cancel) { color: var(--glass-ink); }
 /* A head action that says its own symbol (Your chats' new chat) shows it
    rather than the tick. */
@@ -6252,4 +6270,67 @@ html:not(#_) .pf-sleeve.is-plain .hero-split-figs em.is-down { color: var(--red)
 /* The tax year steps like every month: one line in the pill. */
 @media (max-width: 760px) {
   html:not(#_) .tax-nav-year em { display: none; }
+}
+
+/* Only the side the row has been swiped off is drawn. */
+.swipe-row.is-side-leading .swipe-actions.is-trailing,
+.swipe-row.is-side-trailing .swipe-actions.is-leading { visibility: hidden; }
+
+/* Every sheet's head reads as the + panel's: the close at the left, the
+   title beside it, left-aligned at a page title's size, and the sheet's
+   one action (and its ⋯) at the right. */
+@media (max-width: 760px) {
+  html:not(#_) .sheet-head:has(.sheet-head-action) {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    column-gap: 10px;
+  }
+  html:not(#_) .sheet-head:has(.sheet-head-more) {
+    grid-template-columns: 40px minmax(0, 1fr) 40px 40px;
+  }
+  html:not(#_) .sheet-head:has(.sheet-head-action) .sheet-heading { text-align: left; }
+  html:not(#_) .sheet-head:has(.sheet-head-action) .sheet-title {
+    font-size: 23px;
+    font-weight: 600;
+    letter-spacing: var(--tight);
+  }
+  html:not(#_) .select-screen-head { justify-content: flex-start; text-align: left; }
+  html:not(#_) .select-screen-head .sheet-title { font-size: 23px; font-weight: 600; letter-spacing: var(--tight); text-align: left; }
+}
+@media (max-width: 400px) {
+  html:not(#_) :is(.sheet-head:has(.sheet-head-action), .select-screen-head) .sheet-title { font-size: 21px; }
+}
+
+/* A person is always a circle, wherever and however the page is scrolled. */
+html:not(#_) .debt-avatar,
+html:not(#_) .debt-avatar.has-photo { border-radius: 50%; }
+
+/* A debt's hero, like the rest: label, figure, the line under it, a bar only
+   once something has come back, and one strip of two figures at the foot. */
+.detail-foot { display: none; }
+@media (max-width: 760px) {
+  html:not(#_) .detail-summary .detail-figures { display: none; }
+  html:not(#_) .detail-summary .detail-bar.is-empty { display: none; }
+  html:not(#_) .detail-summary .detail-foot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 14px -18px -16px;
+    padding: 12px 18px 14px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .detail-foot > span { display: grid; gap: 2px; min-width: 0; }
+  .detail-foot > span.is-right { justify-items: end; text-align: right; }
+  .detail-foot small {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: var(--wide);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .detail-foot strong {
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
 }

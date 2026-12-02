@@ -217,8 +217,13 @@ function findSwitch(): SwitchSpot | null {
 
 /** Keeps the native buttons over the page's while `on` (the phone, on iOS). */
 export function useNativeGlass(on: boolean, routeKey: string) {
+  // Set up once for as long as the phone shows the glass, not once per page:
+  // tearing everything down on each route change took the back button and
+  // the head's switch away and put them back on every page change.
   useEffect(() => {
     if (!on) return;
+    let settling = false;
+    let settleTimer = 0;
     document.documentElement.classList.add(CLASS);
     allowGlassButtons(['add', 'back', 'more', 'tools', 'switch', ...DOCK_GLASS]);
     const last: Record<string, string> = {};
@@ -238,9 +243,18 @@ export function useNativeGlass(on: boolean, routeKey: string) {
     };
     const tick = () => {
       add = findAdd();
-      back = backProgress.get() > 0.001 ? null : findBack();
+      const swiping = backProgress.get() > 0.001;
+      const found = swiping ? null : findBack();
+      // A page sliding in that has a back button of its own keeps the one
+      // already up, standing still, as iOS's does; it only goes when the
+      // page arriving has none.
+      const keep = settling && !found && !swiping && !!last.back && last.back !== 'none'
+        && document.querySelector('.glass-back') !== null;
+      if (!keep) {
+        back = found;
+        show('back', back, 'chevron.left');
+      }
       show('add', add, 'plus', add?.menu.length ? add.menu : undefined);
-      show('back', back, 'chevron.left');
       more = backProgress.get() > 0.001 ? null : findMore();
       show('more', more, more?.symbol ?? 'ellipsis', more?.menu.length ? more.menu : undefined);
       tools = findGroup();
@@ -256,7 +270,9 @@ export function useNativeGlass(on: boolean, routeKey: string) {
           });
         } else removeGlassButton('tools');
       }
-      views = findSwitch();
+      // While a page slides in the switch is not placed at all: placed, it
+      // was drawn part way across with the page and again where it landed.
+      views = settling ? null : findSwitch();
       const viewsKey = views
         ? `${Math.round(views.x)},${Math.round(views.y)},${Math.round(views.width)},${JSON.stringify(views.segments)},${views.selected},${JSON.stringify(views.look)}`
         : 'none';
@@ -271,8 +287,20 @@ export function useNativeGlass(on: boolean, routeKey: string) {
       }
     };
     tick();
-    // Pages slide in over about a third of a second.
-    const settle = window.setTimeout(tick, 380);
+    routeChanged.current = () => {
+      settling = true;
+      if (last.switch !== 'none') {
+        last.switch = 'none';
+        removeGlassButton('switch');
+      }
+      window.clearTimeout(settleTimer);
+      // Pages slide in over about a third of a second.
+      settleTimer = window.setTimeout(() => {
+        settling = false;
+        tick();
+      }, 380);
+      tick();
+    };
     const every = window.setInterval(tick, 300);
     // A page that changed its head at once (the ledger's search) asks for it.
     window.addEventListener(GLASS_RESTORE, tick);
@@ -310,7 +338,10 @@ export function useNativeGlass(on: boolean, routeKey: string) {
         if (action != null && a?.host) a.host.dispatchEvent(new CustomEvent(GLASS_PICK, { detail: action }));
         else if (!a?.menu.length) a?.el.click();
       }
-      if (id === 'back') (back ?? findBack())?.el.click();
+      if (id === 'back') {
+        const b = findBack() ?? back;
+        (b && b.el.isConnected ? b.el : document.querySelector<HTMLElement>('.glass-back'))?.click();
+      }
       if (id === 'switch' && action) {
         (views ?? findSwitch())?.el.querySelector<HTMLElement>(`.segment[data-value="${action}"]`)?.click();
       }
@@ -325,7 +356,8 @@ export function useNativeGlass(on: boolean, routeKey: string) {
       }
     });
     return () => {
-      window.clearTimeout(settle);
+      routeChanged.current = () => {};
+      window.clearTimeout(settleTimer);
       window.clearInterval(every);
       window.removeEventListener(GLASS_RESTORE, tick);
       unswipe();
@@ -339,5 +371,10 @@ export function useNativeGlass(on: boolean, routeKey: string) {
       allowGlassButtons([]);
       document.documentElement.classList.remove(CLASS);
     };
-  }, [on, routeKey]);
+  }, [on]);
+
+  useEffect(() => { routeChanged.current(); }, [routeKey]);
 }
+
+/** Told when the page changes, by `useNativeGlass`'s route effect. */
+const routeChanged: { current: () => void } = { current: () => {} };

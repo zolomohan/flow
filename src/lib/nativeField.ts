@@ -200,7 +200,10 @@ export function useNativeSearch(o: SearchOptions) {
     if (!el) return;
     const r = el.getBoundingClientRect();
     const moving = backProgress.get() > 0.001 || drawerProgress.get() > 0.001;
-    const visible = !moving && r.width > 40 && uncovered(el, r.left + r.width / 2, r.top + r.height / 2);
+    // UIKit draws the field over the whole web view, so any sheet open over
+    // the page (Filters, a transaction) puts it away rather than under it.
+    const sheetUp = !!document.querySelector('.sheet');
+    const visible = !moving && !sheetUp && r.width > 40 && uncovered(el, r.left + r.width / 2, r.top + r.height / 2);
     const sendValue = known.current !== l.value;
     known.current = l.value;
     let from: { x: number; y: number; width: number; height: number } | null = null;

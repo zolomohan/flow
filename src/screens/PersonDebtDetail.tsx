@@ -113,7 +113,7 @@ export function PersonDebtDetail({
           </div>
         </div>
 
-        <div className="debt-bar detail-bar">
+        <div className={`debt-bar detail-bar ${bar.repaid + bar.forgiven > 0 ? '' : 'is-empty'}`}>
           <motion.span
             className="debt-bar-paid"
             initial={{ width: 0 }}
@@ -141,6 +141,17 @@ export function PersonDebtDetail({
             <Figure label="Left" value={money(outstanding)} hint={outstanding ? 'still to come' : 'all square'} />
           )}
           <Figure label="Since" value={dayLabel(person.openedOn)} hint={`${person.debts.length - open.length} settled`} />
+        </div>
+
+        <div className="detail-foot">
+          <span>
+            <small>{lent ? 'Lent' : 'Borrowed'}</small>
+            <strong>{money(everHanded)}</strong>
+          </span>
+          <span className="is-right">
+            <small>{everForgiven > 0 ? (lent ? 'Forgiven' : 'Written off') : 'Paid back'}</small>
+            <strong>{money(everForgiven > 0 ? everForgiven : everBack)}</strong>
+          </span>
         </div>
       </Card>
 

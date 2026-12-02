@@ -136,9 +136,11 @@ export function Overview({
   const liquidAccounts = useMemo(
     () => live
       .filter((a) => a.kind !== 'credit' && a.kind !== 'investment')
-      // Cash at the foot, whatever it holds; the rest largest first.
-      .sort((a, b) =>
-        Number(a.kind === 'cash') - Number(b.kind === 'cash') || accountWorth(b) - accountWorth(a)),
+      // Banks first, then wallets, cash at the foot; largest first within each.
+      .sort((a, b) => {
+        const rank = (k: string) => (k === 'bank' ? 0 : k === 'cash' ? 2 : 1);
+        return rank(a.kind) - rank(b.kind) || accountWorth(b) - accountWorth(a);
+      }),
     [live],
   );
 

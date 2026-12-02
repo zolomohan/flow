@@ -294,12 +294,6 @@ export function FolderDetail({
         </Card>
       )}
 
-      {phone && rows && rows.length > 0 && (
-        <div className="fd-list-head">
-          <h3>Entries</h3>
-          <span>{rows.length}</span>
-        </div>
-      )}
 
       {!phone && folder.count > 0 && (
         <Card className="folder-summary" padded={false}>
@@ -473,7 +467,7 @@ export function FolderDetail({
                         key={tx.id}
                         trailing={[
                           ...(tx.kind !== 'transfer'
-                            ? [{ icon: 'split', label: 'Split', tone: 'orange' as const, onClick: () => onSplitTransaction(tx) }]
+                            ? [{ icon: 'split', label: 'Split', tone: 'green' as const, onClick: () => onSplitTransaction(tx) }]
                             : []),
                           { icon: 'user-round', label: 'Someone else', tone: 'gray' as const, onClick: () => onOweTransaction(tx) },
                           {

@@ -330,6 +330,8 @@ export function Transactions({
       if (bucket) bucket.push(tx);
       else map.set(key, [tx]);
     }
+    // Within a day, the biggest amount first.
+    for (const items of map.values()) items.sort((a, b) => b.amount - a.amount);
     return [...map.entries()].map(([key, items]) => ({
       key,
       items,
@@ -682,14 +684,14 @@ export function Transactions({
         ? [{ icon: 'user-round', label: 'Someone else', tone: 'gray' as const, onClick: () => onOweTransaction(tx) }]
         : []),
       ...(onSplitTransaction && tx.kind !== 'transfer'
-        ? [{ icon: 'split', label: 'Split', tone: 'orange' as const, onClick: () => onSplitTransaction(tx) }]
+        ? [{ icon: 'split', label: 'Split', tone: 'green' as const, onClick: () => onSplitTransaction(tx) }]
         : []),
     ],
     trailing: [
       { icon: 'folder', label: 'Folder', tone: 'blue', onClick: () => openTags(tx, 'folders') },
       { icon: 'bookmark', label: 'Label', tone: 'purple', onClick: () => openTags(tx, 'labels') },
       ...(onAskAbout || onQuickAsk
-        ? [{ icon: 'sparkles', label: 'Ask Claude', tone: 'green' as const, onClick: () => askAboutOne(tx) }]
+        ? [{ icon: 'sparkles', label: 'Ask Claude', tone: 'orange' as const, onClick: () => askAboutOne(tx) }]
         : []),
     ],
   });

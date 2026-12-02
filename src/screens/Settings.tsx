@@ -429,7 +429,7 @@ function ControlRow({ title, hint, children }: { title: string; hint?: string; c
 /* ------------------------------------------------------------ profile */
 
 function ProfilePanel() {
-  const { settings, saveSetting, accounts, categories, labels, plans, templates } = useStore();
+  const { settings, saveSetting } = useStore();
   const saved = settings[OWNER_NAME] ?? '';
   const [name, setName] = useState(saved);
 
@@ -443,13 +443,6 @@ function ProfilePanel() {
     if (next !== saved) saveSetting(OWNER_NAME, next);
   };
 
-  const counts = [
-    { n: accounts.filter((a) => !a.archived).length, one: 'account', many: 'accounts' },
-    { n: categories.length, one: 'category', many: 'categories' },
-    { n: labels.length, one: 'label', many: 'labels' },
-    { n: plans.length, one: 'planned payment', many: 'planned payments' },
-    { n: templates.length, one: 'template', many: 'templates' },
-  ];
 
   return (
     <>
@@ -480,18 +473,6 @@ function ProfilePanel() {
               }}
             />
           </div>
-        </div>
-      </Card>
-
-      <Card>
-        <CardHead title="In this book" hint="Kept on this device, and shared with your other one if you share it" />
-        <div className="book-counts">
-          {counts.map((c) => (
-            <div key={c.one} className="book-count">
-              <strong>{c.n.toLocaleString('en-IN')}</strong>
-              <span>{c.n === 1 ? c.one : c.many}</span>
-            </div>
-          ))}
         </div>
       </Card>
     </>

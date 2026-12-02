@@ -51,6 +51,13 @@ export function SwipeRow({
   const x = useMotionValue(0);
   const [open, setOpen] = useState<'none' | 'leading' | 'trailing'>('none');
   const [dragging, setDragging] = useState(false);
+  // Which side the face has moved off: only that side's actions are drawn,
+  // so the far side's colour never shows as a sliver at an edge.
+  const [side, setSide] = useState<'leading' | 'trailing' | 'none'>('none');
+  useEffect(() => x.on('change', (v) => {
+    const next = v > 0.5 ? 'leading' : v < -0.5 ? 'trailing' : 'none';
+    setSide((was) => (was === next ? was : next));
+  }), [x]);
   const pressTimer = useRef<number | null>(null);
   const pressFrom = useRef<{ x: number; y: number } | null>(null);
   const swallowClick = useRef(false);
@@ -95,7 +102,7 @@ export function SwipeRow({
   const swipes = !disabled && (leadW > 0 || trailW > 0);
 
   return (
-    <div className={`swipe-row ${open !== 'none' || dragging ? 'is-moving' : ''}`} data-no-swipe>
+    <div className={`swipe-row ${open !== 'none' || dragging ? 'is-moving' : ''} is-side-${side}`} data-no-swipe>
       {leading.length > 0 && (
         <div className="swipe-actions is-leading" style={{ width: leadW }} aria-hidden={open !== 'leading'}>
           {leading.map((a) => (

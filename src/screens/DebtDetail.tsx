@@ -206,7 +206,7 @@ export function DebtDetail({
         </div>
 
         {/* Settled fills it either way: the red is the part nobody paid. */}
-        <div className="debt-bar detail-bar">
+        <div className={`debt-bar detail-bar ${bar.repaid + bar.forgiven > 0 ? '' : 'is-empty'}`}>
           <motion.span
             className="debt-bar-paid"
             initial={{ width: 0 }}
@@ -241,7 +241,20 @@ export function DebtDetail({
           <Figure label="Opened" value={dayLabel(debt.openedOn)} hint={since(debt.openedOn)} />
         </div>
 
-        {debt.note && <p className="detail-note">{debt.note}</p>}
+        {/* On the phone the hero ends on one strip of two figures, as the
+            investment heroes do, in place of the four-figure grid. */}
+        <div className="detail-foot">
+          <span>
+            <small>{lent ? 'Lent' : 'Borrowed'}</small>
+            <strong>{money(debt.principal)}</strong>
+          </span>
+          <span className="is-right">
+            <small>{debt.settled && bar.forgivenAmount > 0 ? 'Forgiven' : 'Repaid'}</small>
+            <strong>{money(debt.settled && bar.forgivenAmount > 0 ? bar.forgivenAmount : debt.paid)}</strong>
+          </span>
+        </div>
+
+        {debt.note && !(share && debt.note.startsWith('Share of')) && <p className="detail-note">{debt.note}</p>}
       </Card>
 
       {/* One history, not two lists. Everything the debt is made of, in the

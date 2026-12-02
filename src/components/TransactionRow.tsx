@@ -96,7 +96,7 @@ export function TransactionRow({
     : (tx.categoryColor ?? 'var(--ink-3)');
   const glyph = isTransfer
     ? 'arrow-left-right'
-    : (tx.categoryIcon ?? (split ? 'split' : tx.kind === 'income' ? 'arrow-down-left' : 'circle-dashed'));
+    : (split ? 'receipt' : tx.categoryIcon ?? (tx.kind === 'income' ? 'arrow-down-left' : 'circle-dashed'));
 
   // Filed under a sub-category, the row says which shelf it sits on as well:
   // "Kitchen" on its own is a different bill in Home than it is in Rent, and
