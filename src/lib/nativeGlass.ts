@@ -284,7 +284,9 @@ export function useNativeGlass(on: boolean, routeKey: string) {
       const viewsKey = views
         ? `${Math.round(views.x)},${Math.round(views.y)},${Math.round(views.width)},${JSON.stringify(views.segments)},${views.selected},${JSON.stringify(views.look)}`
         : 'none';
-      if (viewsKey !== last.switch) {
+      // Slid off with the drawer: left as it is until the drawer is shut.
+      const drawerUp = drawerProgress.get() > 0.001 && last.switch === 'hidden';
+      if (!drawerUp && viewsKey !== last.switch) {
         last.switch = viewsKey;
         if (views) {
           placeGlassButton({
@@ -330,8 +332,12 @@ export function useNativeGlass(on: boolean, routeKey: string) {
     // The drawer slides the page aside: the switch slides off with it the
     // moment it starts (UIKit animates it out), and back in once it is home.
     const undrawer = drawerProgress.on('change', (v) => {
-      if (v > 0.001 && last.switch !== 'none') {
-        last.switch = 'none';
+      if (v > 0.001 && last.switch !== 'none' && last.switch !== 'hidden') {
+        // Hidden, not gone: UIKit still holds it, and shows it again when
+        // the drawer's cover lifts. Marked so, the next look round that finds
+        // no switch (another page was opened from the drawer) takes it down
+        // for good; it was left up over every page opened from the drawer.
+        last.switch = 'hidden';
         if (views) {
           placeGlassButton({
             id: 'switch', symbol: '', x: views.x, y: views.y, size: views.height, width: views.width,
