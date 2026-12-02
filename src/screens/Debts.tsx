@@ -141,6 +141,8 @@ export function Debts({
       onRecordPayment={() => repayPerson(person)}
       onEditPayment={editPayment}
       onAddMore={() => addMoreTo(person)}
+      onEditAddition={onEditAddition}
+      onOpenTransaction={onOpenTransaction}
     />
   ) : null;
   if (personPage && !phone) return personPage;

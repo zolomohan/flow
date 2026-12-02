@@ -1,19 +1,16 @@
+import { useMemo } from 'react';
 import { useOpensAtTop } from '../lib/detailScroll';
+import { DebtTimeline, debtEvents, useDebtEntries } from '../components/DebtTimeline';
 import { motion } from 'motion/react';
 import { GlassBack } from '../components/GlassBack';
 import { useStackPage } from '../lib/stack';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { BigMoney } from '../components/Money';
 import { Button, Card, CardHead } from '../components/ui';
-import { personRepayments, type DebtPerson } from '../lib/debts';
+import type { DebtPerson } from '../lib/debts';
 import { dayLabel, debtProgress, initials, isShareOfBill, money } from '../lib/format';
-import type { Debt, DebtPayment } from '../lib/types';
-
-/** What a debt was for, said in a few words. */
-function debtTitle(debt: Debt) {
-  if (isShareOfBill(debt)) return `Share of ${debt.transactionLabel ?? 'a split bill'}`;
-  return debt.note ?? debt.transactionLabel ?? (debt.direction === 'lent' ? 'Lent' : 'Borrowed');
-}
+import { Figure } from './DebtDetail';
+import type { Debt, DebtAddition, DebtPayment, Transaction } from '../lib/types';
 
 /**
  * Everybody's debts with one person, on one side, as the one running tab they
@@ -21,7 +18,8 @@ function debtTitle(debt: Debt) {
  * come back. A repayment from here is laid over the bills oldest first.
  */
 export function PersonDebtDetail({
-  person, onBack, onOpenDebt, onRecordPayment, onEditPayment, onAddMore,
+  person, onBack, onOpenDebt, onRecordPayment, onEditPayment, onAddMore, onEditAddition,
+  onOpenTransaction,
 }: {
   person: DebtPerson;
   onBack: () => void;
@@ -31,13 +29,16 @@ export function PersonDebtDetail({
   onEditPayment: (debt: Debt, payment: DebtPayment) => void;
   /** More handed over, on top of the newest debt still open. */
   onAddMore: () => void;
+  /** Opens one of the top-ups to change or remove it. */
+  onEditAddition: (debt: Debt, addition: DebtAddition) => void;
+  /** Opens a posting filed against one of the debts. */
+  onOpenTransaction: (tx: Transaction) => void;
 }) {
   useStackPage(true, onBack);
   const phone = useMediaQuery(PHONE);
   const topRef = useOpensAtTop<HTMLDivElement>(person.counterparty);
   const lent = person.direction === 'lent';
   const open = person.debts.filter((d) => !d.settled);
-  const settled = person.debts.filter((d) => d.settled);
   const live = open.length > 0;
   // The figures are what is still running when anything is; once all of it is
   // squared up, they are the whole history with this person.
@@ -47,39 +48,19 @@ export function PersonDebtDetail({
   const outstanding = open.reduce((s, d) => s + d.outstanding, 0);
   const forgiven = live ? 0 : counted.reduce((s, d) => s + debtProgress(d).forgivenAmount, 0);
   const bar = debtProgress({ principal, paid, settled: !live });
-
-  // What came back against what is still running, and every repayment that
-  // was spread — those belong to the person, not to any one bill.
-  const repayments = personRepayments(person.debts).filter(
-    (p) => p.spreadId || open.some((d) => d.id === p.debtId),
+  const entries = useDebtEntries(person.debts);
+  const events = useMemo(
+    () => (entries ? debtEvents(person.debts, entries, { mergeSpread: true }) : null),
+    [entries, person.debts],
   );
-  const debtOf = (p: DebtPayment) => person.debts.find((d) => d.id === p.debtId)!;
+  // The whole history with them, in three figures.
+  const everHanded = person.debts.reduce((s, d) => s + d.principal, 0);
+  const everBack = person.debts.reduce((s, d) => s + d.paid, 0);
+  const everForgiven = person.debts.reduce((s, d) => s + debtProgress(d).forgivenAmount, 0);
+  const shares = person.debts.filter(isShareOfBill).length;
+
   const addMore = lent ? 'Lend more' : 'Borrow more';
   const addIcon = lent ? 'arrow-up-right' : 'arrow-down-left';
-
-  const debtRows = (list: Debt[]) => (
-    <ul>
-      {[...list].reverse().map((debt) => (
-        <li key={debt.id}>
-          <button onClick={() => onOpenDebt(debt)}>
-            <span className="debt-entry-date">{dayLabel(debt.openedOn)}</span>
-            <span className="debt-entry-what">
-              {debtTitle(debt)}
-              {!debt.settled && debt.paid > 0 && (
-                <em>{`${money(debt.paid)} of ${money(debt.principal)} back`}</em>
-              )}
-            </span>
-            <span className={`debt-entry-tag is-${debt.settled ? 'back' : 'out'}`}>
-              {debt.settled ? 'Settled' : lent ? 'Owed' : 'Owing'}
-            </span>
-            <span className="debt-entry-amount">
-              {money(debt.settled ? debt.principal : debt.outstanding)}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
 
   const addButton = <Button icon={addIcon} onClick={onAddMore}>{addMore}</Button>;
 
@@ -150,59 +131,49 @@ export function PersonDebtDetail({
             transition={{ duration: 0.7, delay: 0.08, ease: [0.06, 0.94, 0.67, 1.01] }}
           />
         </div>
+
+        <div className="detail-figures">
+          <Figure
+            label={lent ? 'Lent' : 'Borrowed'}
+            value={money(everHanded)}
+            hint={`${person.debts.length} ${person.debts.length === 1 ? 'debt' : 'debts'}${shares ? `, ${shares} split ${shares === 1 ? 'bill' : 'bills'}` : ''}`}
+          />
+          <Figure label="Paid back" value={money(everBack)} hint={live ? `${open.length} still open` : 'all of it closed'} />
+          {everForgiven > 0 ? (
+            <Figure label={lent ? 'Forgiven' : 'Written off'} value={money(everForgiven)} tone="red" />
+          ) : (
+            <Figure label="Left" value={money(outstanding)} hint={outstanding ? 'still to come' : 'all square'} />
+          )}
+          <Figure label="Since" value={dayLabel(person.openedOn)} hint={`${person.debts.length - open.length} settled`} />
+        </div>
       </Card>
 
-      {/* The bills themselves, each still its own debt: a share knows its
-          bill, and opening one shows everything filed against it. */}
-      <Card padded={false} className="detail-lots">
+      {/* Every bill, hand-off and repayment with them, as the one history it
+          is: a split bill shows what was on it and who it was split between,
+          and every row says what was left after it. */}
+      <Card padded={false} className="ledger detail-lots debt-history">
         <div className="card-pad">
           <CardHead
-            title={live ? 'Open' : 'Debts'}
-            hint={`${counted.length} ${counted.length === 1 ? 'debt' : 'debts'} · ${money(principal)} ${lent ? 'lent' : 'borrowed'}`}
+            title="History"
+            hint={
+              events === null
+                ? 'reading the ledger'
+                : `${events.length} ${events.length === 1 ? 'entry' : 'entries'} · ${person.debts.length} ${person.debts.length === 1 ? 'debt' : 'debts'}`
+            }
           />
         </div>
-        <div className="debt-entries is-listed">{debtRows(counted)}</div>
+        <DebtTimeline
+          events={events}
+          counterparty={person.counterparty}
+          showDebt={person.debts.length > 1}
+          onOpen={(event) => {
+            if (event.kind === 'repaid' && event.payment) onEditPayment(event.debt, event.payment);
+            else if (event.kind === 'added' && event.addition) onEditAddition(event.debt, event.addition);
+            else if (event.kind === 'handoff' && event.tx) onOpenTransaction(event.tx);
+            else onOpenDebt(event.debt);
+          }}
+        />
       </Card>
-
-      {repayments.length > 0 && (
-        <Card padded={false} className="detail-lots">
-          <div className="card-pad">
-            <CardHead
-              title="Repayments"
-              hint={`${repayments.length} · ${money(repayments.reduce((s, p) => s + p.amount, 0))} back`}
-            />
-          </div>
-          <div className="debt-entries is-listed">
-            <ul>
-              {repayments.map((p) => (
-                <li key={p.spreadId ?? p.id}>
-                  <button onClick={() => onEditPayment(debtOf(p), p)}>
-                    <span className="debt-entry-date">{dayLabel(p.occurredAt)}</span>
-                    <span className="debt-entry-what">
-                      {p.note ?? p.transactionLabel ?? 'Repayment'}
-                      {!p.spreadId && <em>{debtTitle(debtOf(p))}</em>}
-                    </span>
-                    <span className="debt-entry-tag is-back">Repaid</span>
-                    <span className="debt-entry-amount">{money(p.amount)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Card>
-      )}
-
-      {live && settled.length > 0 && (
-        <Card padded={false} className="detail-lots">
-          <div className="card-pad">
-            <CardHead
-              title="Settled"
-              hint={`${settled.length} ${settled.length === 1 ? 'debt' : 'debts'}`}
-            />
-          </div>
-          <div className="debt-entries is-listed">{debtRows(settled)}</div>
-        </Card>
-      )}
     </div>
   );
 }

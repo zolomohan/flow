@@ -1,5 +1,6 @@
 import { useOpensAtTop } from '../lib/detailScroll';
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { DebtTimeline, debtEvents, useDebtEntries } from '../components/DebtTimeline';
 import { motion } from 'motion/react';
 import { GlassBack } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
@@ -7,7 +8,6 @@ import { useStackPage } from '../lib/stack';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { BigMoney } from '../components/Money';
 import { Button, Card, CardHead, Confirm } from '../components/ui';
-import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { dayLabel, debtProgress, initials, isShareOfBill, money } from '../lib/format';
 import type { Debt, DebtAddition, DebtPayment, Transaction } from '../lib/types';
@@ -46,8 +46,7 @@ export function DebtDetail({
   useStackPage(true, onBack);
   const phone = useMediaQuery(PHONE);
   const topRef = useOpensAtTop<HTMLDivElement>(debt.id);
-  const { revision, deleteDebt, saveDebt } = useStore();
-  const [entries, setEntries] = useState<Transaction[] | null>(null);
+  const { deleteDebt, saveDebt } = useStore();
   // Getting rid of the debt belongs where the debt is, beside the way in to
   // changing it — not buried at the foot of the form for editing it.
   const [confirming, setConfirming] = useState(false);
@@ -56,85 +55,14 @@ export function DebtDetail({
   const [forgiving, setForgiving] = useState(false);
 
   // What the debt is actually made of — the posting that opened it, the ones
-  // that repaid it, and whatever else was filed against it. Asked for by the
-  // link rather than by the name on them, which found a funeral and a plate
-  // of momos looking for a mother.
-  useEffect(() => {
-    let live = true;
-    setEntries(null);
-    api
-      .debtEntries(debt.id)
-      .then((rows) => live && setEntries(rows))
-      .catch(() => live && setEntries([]));
-    return () => {
-      live = false;
-    };
-  }, [debt.id, revision]);
+  // that repaid it, and whatever else was filed against it — as one history.
+  const entries = useDebtEntries(useMemo(() => [debt], [debt]));
+  const events = useMemo(() => (entries ? debtEvents([debt], entries) : null), [entries, debt]);
 
   const lent = debt.direction === 'lent';
   const bar = debtProgress(debt);
   const share = isShareOfBill(debt);
 
-  // A repayment and the posting that made it are one thing, not two: the row
-  // stands for the repayment, and the posting behind it is a click away
-  // inside. An addition is the same, the other way round. Everything else is
-  // the money that was handed over in the first place — which is the whole of
-  // a debt written over a run of hand-offs.
-  const byTransaction = new Map(
-    debt.payments.filter((p) => p.transactionId).map((p) => [p.transactionId!, p]),
-  );
-  const addedBy = new Map(
-    debt.additions.filter((a) => a.transactionId).map((a) => [a.transactionId!, a]),
-  );
-  const handedOver = lent ? 'Lent' : 'Borrowed';
-  const inLedger = (id: string | null) => !!id && (entries ?? []).some((tx) => tx.id === id);
-  const rows = [
-    ...(entries ?? []).map((tx) => {
-      const payment = byTransaction.get(tx.id);
-      const addition = addedBy.get(tx.id);
-      return {
-        key: tx.id,
-        day: tx.occurredAt,
-        amount: payment?.amount ?? addition?.amount ?? tx.amount,
-        what: tx.merchant || tx.categoryName || 'Entry',
-        detail: tx.note ?? undefined,
-        tag: payment ? 'Repaid' : handedOver,
-        tone: payment ? 'back' : 'out',
-        open: () =>
-          payment
-            ? onEditPayment(payment)
-            : addition
-              ? onEditAddition(addition)
-              : onOpenTransaction(tx),
-      };
-    }),
-    // A repayment recorded on its own, with no posting behind it.
-    ...debt.payments
-      .filter((p) => !inLedger(p.transactionId))
-      .map((p) => ({
-        key: p.id,
-        day: p.occurredAt,
-        amount: p.amount,
-        what: p.note ?? p.transactionLabel ?? 'Repayment',
-        detail: undefined,
-        tag: 'Repaid',
-        tone: 'back' as const,
-        open: () => onEditPayment(p),
-      })),
-    // And more handed over the same way, in cash or before the ledger began.
-    ...debt.additions
-      .filter((a) => !inLedger(a.transactionId))
-      .map((a) => ({
-        key: a.id,
-        day: a.occurredAt,
-        amount: a.amount,
-        what: a.note ?? a.transactionLabel ?? (lent ? 'Lent more' : 'Borrowed more'),
-        detail: undefined,
-        tag: handedOver,
-        tone: 'out' as const,
-        open: () => onEditAddition(a),
-      })),
-  ].sort((a, b) => b.day.localeCompare(a.day));
   const overdue =
     !debt.settled && !!debt.dueOn && debt.dueOn < new Date().toISOString().slice(0, 10);
   // Only worth offering while something is still outstanding: a debt paid to
@@ -325,17 +253,17 @@ export function DebtDetail({
         {debt.note && <p className="detail-note">{debt.note}</p>}
       </Card>
 
-      {/* One list, not two. Everything the debt is made of, in the order it
-          happened, each row saying what it was — the money handed over, and
-          the money that came back against it. */}
-      <Card padded={false} className="detail-lots">
+      {/* One history, not two lists. Everything the debt is made of, in the
+          order it happened: the bill it came off and how that was split, the
+          money handed over, and what came back, each with what was left. */}
+      <Card padded={false} className="ledger detail-lots debt-history">
         <div className="card-pad">
           <CardHead
-            title="Entries"
+            title="History"
             hint={
-              entries === null
+              events === null
                 ? 'reading the ledger'
-                : `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'} · ${money(debt.principal)} out, ${money(debt.paid)} back`
+                : `${events.length} ${events.length === 1 ? 'entry' : 'entries'} · ${money(debt.principal)} out, ${money(debt.paid)} back`
             }
             action={
               debt.settled ? undefined : (
@@ -347,37 +275,22 @@ export function DebtDetail({
             }
           />
         </div>
-        <div className="debt-entries is-listed">
-          {entries === null ? (
-            <p className="debt-entries-empty">Looking…</p>
-          ) : rows.length === 0 ? (
-            <p className="debt-entries-empty">
-              Nothing in the ledger is filed against this one.
-            </p>
-          ) : (
-            <ul>
-              {rows.map((row) => (
-                <li key={row.key}>
-                  <button onClick={row.open}>
-                    <span className="debt-entry-date">{dayLabel(row.day)}</span>
-                    <span className="debt-entry-what">
-                      {row.what}
-                      {row.detail && <em>{row.detail}</em>}
-                    </span>
-                    <span className={`debt-entry-tag is-${row.tone}`}>{row.tag}</span>
-                    <span className="debt-entry-amount">{money(row.amount)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <DebtTimeline
+          events={events}
+          counterparty={debt.counterparty}
+          onOpen={(event) => {
+            if (event.kind === 'repaid' && event.payment) onEditPayment(event.payment);
+            else if (event.kind === 'added' && event.addition) onEditAddition(event.addition);
+            else if (event.tx) onOpenTransaction(event.tx);
+            else onEdit();
+          }}
+        />
       </Card>
     </div>
   );
 }
 
-function Figure({
+export function Figure({
   label, value, hint, tone,
 }: { label: string; value: string; hint?: string; tone?: 'red' }) {
   return (

@@ -6116,3 +6116,20 @@ html:not(#_) .pf-sleeve.is-plain .hero-split-figs small { color: var(--ink-3); }
 html:not(#_) .pf-sleeve.is-plain .hero-split-figs strong { color: var(--ink); }
 html:not(#_) .pf-sleeve.is-plain .hero-split-figs em.is-up { color: var(--green); }
 html:not(#_) .pf-sleeve.is-plain .hero-split-figs em.is-down { color: var(--red); }
+
+/* A debt's history on the phone: the figure and what was left stacked on the
+   right, the tag and the day under the name, a split bill's people close
+   under it. */
+@media (max-width: 760px) {
+  .debt-history > .card-pad { padding-bottom: 10px; }
+  .debt-timeline .tx-right { display: grid; justify-items: end; gap: 2px; min-width: 0; }
+  .debt-timeline .tx-row > .tx-main { gap: 3px; }
+  .debt-timeline .tx-sub { font-size: 12.5px; }
+  .debt-event-amount { font-size: 15px; }
+  .debt-event-balance { font-size: 12px; }
+  .debt-event-standing { font-size: 12.5px; }
+  .debt-parts-label { padding-top: 8px; font-size: 11px; }
+  .debt-event .tx-part.is-this + .tx-part,
+  .debt-event .tx-part + .tx-part.is-this { border-top-color: transparent; }
+  .debt-timeline-empty { padding-inline: 16px; }
+}
