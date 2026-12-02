@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { PersonAvatar } from './People';
 import { motion } from 'motion/react';
 import { Icon } from './Icon';
-import { AccountMark, MerchantLogo, accountTint } from './MerchantLogo';
-import { useStore } from '../lib/store';
+import { MerchantLogo } from './MerchantLogo';
 import { Amount } from './Money';
 import { MoreMenu, type MenuItem } from './ui';
 import {
@@ -95,11 +94,9 @@ export function TransactionRow({
   const tint = isTransfer
     ? tx.accountColor
     : (tx.categoryColor ?? 'var(--ink-3)');
-  const { accounts } = useStore();
-  const account = accounts.find((a) => a.id === tx.accountId);
   const glyph = isTransfer
     ? 'arrow-left-right'
-    : (tx.categoryIcon ?? (tx.kind === 'income' ? 'arrow-down-left' : 'circle-dashed'));
+    : (tx.categoryIcon ?? (split ? 'split' : tx.kind === 'income' ? 'arrow-down-left' : 'circle-dashed'));
 
   // Filed under a sub-category, the row says which shelf it sits on as well:
   // "Kitchen" on its own is a different bill in Home than it is in Rent, and
@@ -173,22 +170,11 @@ export function TransactionRow({
         aria-expanded={folds ? unfolded : undefined}
         whileTap={{ scale: 0.995 }}
       >
-        {/* The account the money came out of — its bank's or platform's mark,
-            or the account's own glyph — not the category: down a ledger kept
-            across several accounts, which one paid is what a row is found by,
-            and the category is already named under the payee. A transfer
-            shows the account it left. A part of a split keeps its category's
-            glyph, since the bill above it already shows the account. */}
-        {account ? (
-          <span
-            className="tx-avatar has-logo"
-            style={{ color: accountTint(account) }}
-          >
-            <AccountMark account={account} size={17} />
-          </span>
-        ) : (
-          <MerchantLogo merchant={null} icon={glyph} tint={tint} />
-        )}
+        {/* The category's glyph in its tint, the same square every list of
+            postings leads with. The account is named under the payee. A
+            transfer shows its arrows in the colour of the account it left;
+            a bill cut into parts shows the split mark. */}
+        <MerchantLogo merchant={null} icon={glyph} tint={tint} />
         <span className="tx-main">
           <span className="tx-title">
             {tx.merchant || (isTransfer ? 'Transfer' : (tx.categoryName ?? 'Uncategorised'))}
