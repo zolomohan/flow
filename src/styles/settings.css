@@ -287,6 +287,170 @@
 
 .settings-foot { margin-top: 12px; font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
 
+/* ---------------------------------------------------------- backups
+
+   How things stand first, as one card: a badge that says at a glance
+   whether there is a recent copy, when it was, and a copy taken now. Then
+   the copies, as a list of rows to tap, each saying its day and its time. */
+
+.backup-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 18px;
+}
+.backup-status { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.backup-badge {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 16px;
+  color: var(--ink-3);
+  background: var(--surface-inset);
+}
+.backup-badge.is-ok { color: var(--green); background: var(--green-soft); }
+.backup-badge.is-stale { color: var(--amber); background: var(--amber-soft); }
+.backup-status-text { display: grid; gap: 1px; min-width: 0; }
+.backup-status-text small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: 0.02em;
+}
+.backup-status-text strong {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: var(--tight);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.backup-status-text span {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.backup-note {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.backup-note svg { flex: none; margin-top: 2px; }
+
+.backup-list-card { overflow: hidden; }
+.backup-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 16px 20px 8px;
+}
+.backup-list-head span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.backup-list { display: flex; flex-direction: column; padding: 0 8px; }
+.backup-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  text-align: left;
+  color: var(--ink);
+  position: relative;
+  transition: background var(--fast) var(--ease);
+}
+.backup-row + .backup-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 58px;
+  right: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.backup-row:hover:not(:disabled) { background: var(--surface-3); }
+.backup-row:active:not(:disabled) { background: var(--surface-inset); }
+.backup-row:hover + .backup-row::before,
+.backup-row:hover::before { opacity: 0; }
+.backup-row:disabled { opacity: 0.55; }
+.backup-row-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  color: var(--ink-2);
+  background: var(--surface-inset);
+}
+.backup-row:first-child .backup-row-icon { color: var(--green); background: var(--green-soft); }
+.backup-row-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.backup-row-text strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.backup-row-text em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+  padding: 0 7px;
+  border-radius: 99px;
+  color: var(--green);
+  background: var(--green-soft);
+}
+.backup-row-text small {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.backup-row-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 6px 11px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--blue);
+  background: var(--surface-inset);
+}
+.backup-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 13px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--blue);
+}
+.backup-more:hover { background: var(--surface-2); }
+.backup-more svg { transition: transform var(--fast) var(--ease); }
+.backup-more svg.is-up { transform: rotate(180deg); }
+.backup-list-card:not(:has(.backup-more)) .backup-list { padding-bottom: 8px; }
+.backup-foot { margin-top: -6px; padding: 0 6px; }
+
 /* ---------------------------------------------------------- background, width */
 
 .grain-preview,
@@ -466,4 +630,10 @@
   .control-row .segmented { width: 100%; }
   .control-row .segmented > .segment { flex: 1; }
   .profile-card .name-input { width: 100%; }
+
+  /* The button under the status, the card's width, where a thumb finds it. */
+  .backup-hero { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .backup-now { width: 100%; justify-content: center; }
+  .backup-list-head { padding: 15px 18px 6px; }
+  .backup-list { padding: 0 6px; }
 }

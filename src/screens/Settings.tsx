@@ -1368,23 +1368,39 @@ function ShareCard() {
   );
 }
 
-/** "Today, 12:00 AM", "Yesterday, 12:03 AM" or "27 Nov, 9:41 PM". */
-function whenTaken(at: number) {
+/** "Today", "Yesterday", "Monday" within the week, or "27 Nov". */
+function dayOf(at: number) {
   const d = new Date(at);
-  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const day = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  if (day === today) return `Today, ${time}`;
-  if (day === today - 86_400_000) return `Yesterday, ${time}`;
-  return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${time}`;
+  const ago = Math.round((today - day) / 86_400_000);
+  if (ago === 0) return 'Today';
+  if (ago === 1) return 'Yesterday';
+  if (ago > 1 && ago < 7) return d.toLocaleDateString(undefined, { weekday: 'long' });
+  return d.toLocaleDateString(undefined, {
+    day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  });
 }
+
+const timeOf = (at: number) =>
+  new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+/** "Today, 12:00 AM", "Yesterday, 12:03 AM" or "27 Nov, 9:41 PM". */
+const whenTaken = (at: number) => `${dayOf(at)}, ${timeOf(at)}`;
 
 function size(bytes: number) {
   return bytes < 1_048_576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`;
 }
 
-/** The daily copies kept on this device, and a way back to any of them. */
+/** How many of the newest copies show before "Show all". */
+const FIRST = 5;
+
+/**
+ * The daily copies kept on this device, and a way back to any of them. Two
+ * cards: how things stand (the last copy, and one taken now), then the
+ * copies themselves as a plain list, each one a row to tap to put back.
+ */
 function BackupsCard() {
   const { toast } = useStore();
   const [status, setStatus] = useState<BackupStatus | null>(null);
@@ -1424,48 +1440,96 @@ function BackupsCard() {
 
   const backups = status?.backups ?? [];
   const last = backups[0];
-  const shown = all ? backups : backups.slice(0, 3);
+  const shown = all ? backups : backups.slice(0, FIRST);
   const picked = backups.find((b) => b.name === restore);
+  /* A day and a half: the nightly copy plus the slack of opening the app late. */
+  const fresh = last !== undefined && Date.now() - last.at < 36 * 3_600_000;
+  const state = !last ? 'none' : fresh ? 'ok' : 'stale';
 
   return (
-    <Card>
-      <CardHead
-        title="Daily backups"
-        hint={status ? `The last ${status.keep} are kept on this device` : undefined}
-      />
-      <div className="data-actions">
-        <div className="data-row">
-          <div>
-            <strong>{last ? `Last backup: ${whenTaken(last.at)}` : 'No backup yet'}</strong>
-            <p>
-              Taken every day after midnight. If the app was closed then, it
-              is taken the next time you open it.
-            </p>
+    <>
+      <Card className="backup-hero">
+        <div className="backup-status">
+          <span className={`backup-badge is-${state}`}>
+            <Icon name={state === 'ok' ? 'shield-check' : state === 'stale' ? 'alert-circle' : 'database-backup'} size={24} strokeWidth={2} />
+          </span>
+          <div className="backup-status-text">
+            <small>{last ? 'Last backup' : 'Not backed up yet'}</small>
+            <strong>{last ? whenTaken(last.at) : 'No copies on this device'}</strong>
+            {status && (
+              <span>
+                {last ? `${size(last.bytes)} · ` : ''}
+                {backups.length} of {status.keep} kept
+              </span>
+            )}
           </div>
-          <Button icon="refresh-cw" onClick={now} disabled={busy !== null}>
-            {busy === 'now' ? 'Backing up…' : 'Back up now'}
-          </Button>
         </div>
-        {shown.map((b) => (
-          <div className="data-row" key={b.name}>
-            <div>
-              <strong>{whenTaken(b.at)}</strong>
-              <p>{size(b.bytes)}</p>
-            </div>
-            <Button icon="corner-up-left" onClick={() => setRestore(b.name)} disabled={busy !== null}>
-              {busy === b.name ? 'Restoring…' : 'Restore'}
-            </Button>
+        <Button
+          className="backup-now"
+          tone="primary"
+          icon="refresh-cw"
+          onClick={now}
+          disabled={busy !== null}
+        >
+          {busy === 'now' ? 'Backing up…' : 'Back up now'}
+        </Button>
+        <p className="backup-note">
+          <Icon name="clock-3" size={14} />
+          A copy is taken every day after midnight, or the next time you open
+          flow if it was closed then.
+        </p>
+      </Card>
+
+      {backups.length > 0 && (
+        <Card className="backup-list-card" padded={false}>
+          <header className="backup-list-head">
+            <h3 className="card-title">On this device</h3>
+            <span>{backups.length}</span>
+          </header>
+          <div className="backup-list">
+            {shown.map((b, i) => (
+              <button
+                key={b.name}
+                type="button"
+                className="backup-row"
+                onClick={() => setRestore(b.name)}
+                disabled={busy !== null}
+              >
+                <span className="backup-row-icon">
+                  <Icon name="database-backup" size={17} strokeWidth={2} />
+                </span>
+                <span className="backup-row-text">
+                  <strong>
+                    {dayOf(b.at)}
+                    {i === 0 && <em>Latest</em>}
+                  </strong>
+                  <small>{timeOf(b.at)} · {size(b.bytes)}</small>
+                </span>
+                <span className="backup-row-action">
+                  {busy === b.name ? 'Restoring…' : (
+                    <>
+                      <Icon name="corner-up-left" size={15} strokeWidth={2.2} />
+                      Restore
+                    </>
+                  )}
+                </span>
+              </button>
+            ))}
           </div>
-        ))}
-        {backups.length > 3 && (
-          <div className="data-row">
-            <div />
-            <Button tone="ghost" onClick={() => setAll(!all)}>
+          {backups.length > FIRST && (
+            <button type="button" className="backup-more" onClick={() => setAll(!all)}>
               {all ? 'Show fewer' : `Show all ${backups.length}`}
-            </Button>
-          </div>
-        )}
-      </div>
+              <Icon name="chevron-down" size={15} strokeWidth={2.2} className={all ? 'is-up' : ''} />
+            </button>
+          )}
+        </Card>
+      )}
+      {backups.length > 0 && (
+        <p className="settings-foot backup-foot">
+          Restoring keeps the book you have now beside it, so a restore can
+          itself be undone.
+        </p>
+      )}
 
       <Confirm
         open={restore !== null}
@@ -1483,7 +1547,7 @@ function BackupsCard() {
         The book you have now is kept beside it, so this can be undone by
         reading that one back in.
       </Confirm>
-    </Card>
+    </>
   );
 }
 
