@@ -9,13 +9,10 @@ import { useStore } from '../lib/store';
 import { usePhone } from '../lib/media';
 import { itemVariants, listVariants } from '../lib/motion';
 import type { Label } from '../lib/types';
+import { SWATCHES, SwatchPicker } from '../components/SwatchPicker';
 import { PageTitle } from '../components/GlassBack';
 
 /** The same palette categories pick from — labels sit beside them. */
-const SWATCHES = [
-  '#F2724F', '#42C251', '#118AE4', '#A855F7', '#F0B429', '#5A87E6',
-  '#EC4899', '#8B5CF6', '#06B6D4', '#0EA5E9', '#14B8A6', '#676B89',
-];
 
 /**
  * Labels are pins, not filings: a posting keeps its account and category,
@@ -278,20 +275,7 @@ function LabelSheet({
         </Field>
 
         <Field label="Colour">
-          <div className="label-swatches">
-            {SWATCHES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className={`label-swatch ${c === color ? 'is-on' : ''}`}
-                style={{ background: c }}
-                aria-label={`Colour ${c}`}
-                onClick={() => setColor(c)}
-              >
-                {c === color && <Icon name="check" size={12} strokeWidth={3} />}
-              </button>
-            ))}
-          </div>
+          <SwatchPicker value={color} onChange={setColor} ringId="label-swatch-ring" />
         </Field>
 
         <Switch

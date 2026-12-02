@@ -458,7 +458,7 @@ function ProfilePanel() {
           <span className="settings-avatar is-large" aria-hidden>{initialOf(name)}</span>
           <div>
             <strong className="profile-name">{name.trim() || OWNER_FALLBACK}</strong>
-            <p className="profile-sub">The sidebar wears this name in place of flow’s.</p>
+            <p className="profile-sub">Shown in the menu in place of flow’s name.</p>
           </div>
         </div>
         <div className="data-actions">
@@ -1725,6 +1725,9 @@ function BackupsCard() {
  */
 function ClaudePanel() {
   const { toast } = useStore();
+  // The Anthropic CLI runs in a Mac's Terminal; an iPhone has neither, so
+  // the phone offers the key alone.
+  const phone = useMediaQuery(PHONE);
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState<'check' | 'save' | 'forget' | 'test' | null>(null);
@@ -1834,6 +1837,7 @@ function ClaudePanel() {
       </div>
     </Card>
 
+    {!phone && (
     <Card>
       <CardHead title="Sign in with Anthropic" hint="Recommended · no key stored in flow" />
       <div className="data-actions">
@@ -1870,9 +1874,10 @@ function ClaudePanel() {
         </div>
       </div>
     </Card>
+    )}
 
     <Card>
-      <CardHead title="Or use an API key" hint="Kept in the macOS Keychain" />
+      <CardHead title={phone ? "API key" : "Or use an API key"} hint={phone ? "Kept in the iOS Keychain" : "Kept in the macOS Keychain"} />
       <div className="data-actions">
         {status?.hasKey ? (
           <div className="data-row">
@@ -1894,7 +1899,7 @@ function ClaudePanel() {
               <strong>Paste a key</strong>
               <p>
                 Create one at platform.claude.com under API keys. It never leaves this
-                Mac except to talk to Anthropic.
+                device except to talk to Anthropic.
               </p>
             </div>
             <form
@@ -1973,7 +1978,7 @@ function DataPanel() {
   return (
     <>
     <Card>
-      <CardHead title="Your data" hint="Everything stays on this device" />
+      <CardHead title="This book" hint="Everything stays on this device" />
       <div className="data-actions">
         <div className="data-row">
           <div>

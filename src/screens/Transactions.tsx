@@ -679,7 +679,7 @@ export function Transactions({
         },
       },
       ...(onOweTransaction
-        ? [{ icon: 'user-round', label: 'Owed', tone: 'gray' as const, onClick: () => onOweTransaction(tx) }]
+        ? [{ icon: 'user-round', label: 'Someone else', tone: 'gray' as const, onClick: () => onOweTransaction(tx) }]
         : []),
       ...(onSplitTransaction && tx.kind !== 'transfer'
         ? [{ icon: 'split', label: 'Split', tone: 'orange' as const, onClick: () => onSplitTransaction(tx) }]

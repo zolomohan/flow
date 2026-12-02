@@ -11,6 +11,7 @@ import {
   amountChars, cashbackRate, dayLabel, money, paiseToRupeeString, rupeesToPaise, settleAmount,
 } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
+import { SWATCHES, SwatchPicker } from './SwatchPicker';
 import type { Account, AccountKind, CardTerm, Paise } from '../lib/types';
 
 const KINDS: SegmentOption<AccountKind>[] = [
@@ -21,10 +22,6 @@ const KINDS: SegmentOption<AccountKind>[] = [
   { value: 'investment', label: 'Invest' },
 ];
 
-const SWATCHES = [
-  '#20294C', '#118AE4', '#42C251', '#7C3AED', '#F0B429', '#E0433D',
-  '#0EA5E9', '#14B8A6', '#EC4899', '#F2724F', '#5A87E6', '#676B89',
-];
 
 const DEFAULT_ICON: Record<AccountKind, string> = {
   bank: 'landmark',
@@ -657,23 +654,7 @@ export function AccountSheet({
 
         <div>
           <span className="field-label">Colour</span>
-          <div className="swatch-row">
-            {SWATCHES.map((s) => (
-              <motion.button
-                key={s}
-                type="button"
-                whileTap={{ scale: 0.9 }}
-                className={`swatch-pick ${s === color ? 'is-active' : ''}`}
-                style={{ background: s }}
-                onClick={() => setColor(s)}
-                aria-label={`Colour ${s}`}
-              >
-                {s === color && (
-                  <motion.span layoutId="swatch-ring" className="swatch-ring" transition={spring} />
-                )}
-              </motion.button>
-            ))}
-          </div>
+          <SwatchPicker value={color} onChange={setColor} ringId="swatch-ring" />
         </div>
 
         <div>

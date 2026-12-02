@@ -73,6 +73,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'overview', label: 'Dashboard', icon: 'layout-dashboard' },
       { id: 'transactions', label: 'Transactions', icon: 'list-filter' },
       { id: 'ask', label: 'Ask Claude', icon: 'messages-square' },
+      { id: 'siri', label: 'Inbox', icon: 'inbox' },
       { id: 'planned', label: 'Planned', icon: 'repeat' },
     ],
   },
@@ -88,7 +89,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Investments',
     items: [
-      { id: 'investments', label: 'Portfolio', icon: 'piggy-bank' },
+      { id: 'investments', label: 'All investments', icon: 'piggy-bank' },
       { id: 'funds', label: 'Mutual funds', icon: 'trending-up' },
       { id: 'gold', label: 'Gold', icon: 'coins' },
       { id: 'deposits', label: 'Deposits', icon: 'landmark' },

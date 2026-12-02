@@ -4099,7 +4099,7 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .hd-facts dd.is-mono { font-family: var(--mono, ui-monospace, monospace); font-size: 13px; font-weight: 500; }
+  .hd-facts dd.is-mono { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 }
 @media (max-width: 760px) {
   .hd-phone .detail-lots > .card-pad:first-child { padding-bottom: 0; }
@@ -6229,4 +6229,27 @@ html:not(#_) .pf-sleeve.is-plain .hero-split-figs em.is-down { color: var(--red)
   html:not(#_) .card.debt-hero { padding: 18px 18px 16px; gap: 14px; }
   .debt-hero-main { display: grid; }
   .debt-hero-sub { margin: 4px 0 0; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+}
+
+/* An empty state stands on the page's own ground, never in a white card:
+   a card that holds only "nothing here" is a box around nothing. */
+@media (max-width: 760px) {
+  html:not(#_) .card:has(> .card-pad > .empty:only-child):not(:has(.card-head)) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
+/* A page with the floating + leaves room under its last row for it, so the
+   button never sits over an amount. AddMenu and GlassAction pluses too. */
+@media (max-width: 760px) {
+  .app.is-tabless .screen:has(> .screen-head :is(.btn > svg.lucide-plus, .add-menu, [data-glass-symbol="plus"])) {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 80px);
+  }
+}
+
+/* The tax year steps like every month: one line in the pill. */
+@media (max-width: 760px) {
+  html:not(#_) .tax-nav-year em { display: none; }
 }

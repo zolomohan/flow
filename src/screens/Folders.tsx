@@ -11,13 +11,10 @@ import { usePhone } from '../lib/media';
 import { countedAmount, dateRangeLabel, isCashbackCredit, money } from '../lib/format';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Folder, Paise, Transaction } from '../lib/types';
+import { SWATCHES, SwatchPicker } from '../components/SwatchPicker';
 import { PageTitle } from '../components/GlassBack';
 
 /** The palette categories and labels pick from — folders sit beside them. */
-const SWATCHES = [
-  '#F2724F', '#42C251', '#118AE4', '#A855F7', '#F0B429', '#5A87E6',
-  '#EC4899', '#8B5CF6', '#06B6D4', '#0EA5E9', '#14B8A6', '#676B89',
-];
 
 
 /** One share of what a folder went on, by the top-level category. */
@@ -428,23 +425,7 @@ function FolderSheet({
 
         <div>
           <span className="field-label">Colour</span>
-          <div className="swatch-row">
-            {SWATCHES.map((s) => (
-              <motion.button
-                key={s}
-                type="button"
-                whileTap={{ scale: 0.9 }}
-                className={`swatch-pick ${s === color ? 'is-active' : ''}`}
-                style={{ background: s }}
-                onClick={() => setColor(s)}
-                aria-label={`Colour ${s}`}
-              >
-                {s === color && (
-                  <motion.span layoutId="folder-swatch-ring" className="swatch-ring" transition={spring} />
-                )}
-              </motion.button>
-            ))}
-          </div>
+          <SwatchPicker value={color} onChange={setColor} ringId="folder-swatch-ring" />
         </div>
 
         <div>

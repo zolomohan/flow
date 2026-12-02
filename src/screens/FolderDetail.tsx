@@ -475,7 +475,7 @@ export function FolderDetail({
                           ...(tx.kind !== 'transfer'
                             ? [{ icon: 'split', label: 'Split', tone: 'orange' as const, onClick: () => onSplitTransaction(tx) }]
                             : []),
-                          { icon: 'user-round', label: 'Owed', tone: 'gray' as const, onClick: () => onOweTransaction(tx) },
+                          { icon: 'user-round', label: 'Someone else', tone: 'gray' as const, onClick: () => onOweTransaction(tx) },
                           {
                             icon: 'folder-minus',
                             label: 'Remove',

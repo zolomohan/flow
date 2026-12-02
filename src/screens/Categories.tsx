@@ -11,6 +11,7 @@ import { usePhone } from '../lib/media';
 import { itemVariants, listVariants, spring } from '../lib/motion';
 import type { Category, CategoryKind } from '../lib/types';
 import { PageTitle } from '../components/GlassBack';
+import { SWATCHES, SwatchPicker } from '../components/SwatchPicker';
 import { MerchantLogo } from '../components/MerchantLogo';
 
 const KINDS: SegmentOption<CategoryKind>[] = [
@@ -18,10 +19,6 @@ const KINDS: SegmentOption<CategoryKind>[] = [
   { value: 'income', label: 'Income' },
 ];
 
-const SWATCHES = [
-  '#F2724F', '#42C251', '#118AE4', '#A855F7', '#F0B429', '#5A87E6',
-  '#EC4899', '#8B5CF6', '#06B6D4', '#0EA5E9', '#14B8A6', '#676B89',
-];
 
 /** "3 transactions" / "1 transaction" — used all over the category surfaces. */
 const plural = (n: number) => `${n} transaction${n === 1 ? '' : 's'}`;
@@ -891,23 +888,7 @@ function CategorySheet({
                 Taken from {parentGroup.name}
               </motion.p>
             ) : (
-            <div className="swatch-row">
-              {SWATCHES.map((s) => (
-                <motion.button
-                  key={s}
-                  type="button"
-                  whileTap={{ scale: 0.9 }}
-                  className={`swatch-pick ${s === color ? 'is-active' : ''}`}
-                  style={{ background: s }}
-                  onClick={() => setColor(s)}
-                  aria-label={`Colour ${s}`}
-                >
-                  {s === color && (
-                    <motion.span layoutId="cat-swatch-ring" className="swatch-ring" transition={spring} />
-                  )}
-                </motion.button>
-              ))}
-            </div>
+            <SwatchPicker value={color} onChange={setColor} ringId="cat-swatch-ring" />
             )}
           </div>
 

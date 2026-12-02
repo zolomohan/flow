@@ -999,11 +999,6 @@ function PlannedCard({ plans, onOpen }: { plans: Plan[]; onOpen: () => void }) {
           art="calendar"
           title="Nothing on the horizon"
           body="Add a planned payment to see what is coming up."
-          action={
-            <Button tone="primary" icon="sparkles" onClick={onOpen}>
-              Find what repeats
-            </Button>
-          }
         />
       ) : (
         <>

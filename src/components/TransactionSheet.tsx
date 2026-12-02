@@ -28,6 +28,7 @@ import type {
   Account, CashbackQuote, Category, Paise, Plan, Transaction, TransactionInput, TxKind,
   TxTemplate, TxTemplateInput,
 } from '../lib/types';
+import { SWATCHES } from './SwatchPicker';
 import { accountLogo, accountTint } from './MerchantLogo';
 
 /**
@@ -143,7 +144,7 @@ function NewLabel({ onAdded }: { onAdded: (labelId: string) => void }) {
       const made = await saveLabel({
         id: null,
         name: trimmed,
-        color: LABEL_SWATCHES[labels.length % LABEL_SWATCHES.length],
+        color: SWATCHES[labels.length % SWATCHES.length],
       });
       onAdded(made.id);
       setName('');
@@ -421,10 +422,6 @@ function shapeOf(template: TxTemplate, live: Account[]) {
 }
 
 /** The palette the Labels screen offers, so one made in passing matches. */
-const LABEL_SWATCHES = [
-  '#F2724F', '#42C251', '#118AE4', '#A855F7', '#F0B429', '#5A87E6',
-  '#EC4899', '#8B5CF6', '#06B6D4', '#0EA5E9', '#14B8A6', '#676B89',
-];
 
 const KINDS: SegmentOption<TxKind>[] = [
   { value: 'expense', label: 'Expense', icon: 'arrow-up-right', accent: 'var(--ink)' },
