@@ -30,7 +30,7 @@ const ARRIVE = { duration: 420, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
 const LEAVE = { duration: 240, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: 'forwards' as const };
 
 /** The half-open panel's height, as a share of the screen. */
-const COMPACT = 0.52;
+const COMPACT = 0.8;
 
 export function AddChat({
   onClose, onManual, onLeaving, about, onDone,
