@@ -330,8 +330,8 @@ export function Transactions({
       if (bucket) bucket.push(tx);
       else map.set(key, [tx]);
     }
-    // Within a day, the biggest amount first.
-    for (const items of map.values()) items.sort((a, b) => b.amount - a.amount);
+    // Within a day, the one added most recently first.
+    for (const items of map.values()) items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return [...map.entries()].map(([key, items]) => ({
       key,
       items,

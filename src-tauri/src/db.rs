@@ -2135,7 +2135,7 @@ fn tx_filters(q: &TransactionQuery) -> (String, Vec<Box<dyn rusqlite::ToSql>>) {
 pub fn list_transactions(conn: &Connection, q: TransactionQuery) -> Result<Vec<Transaction>> {
     let (clause, args) = tx_filters(&q);
     let mut sql = format!(
-        "{}{TX_FROM}{clause} ORDER BY t.occurred_at DESC, t.created_at DESC",
+        "{}{TX_FROM}{clause} ORDER BY substr(t.occurred_at, 1, 10) DESC, t.created_at DESC",
         tx_select()
     );
     if let Some(limit) = q.limit {
