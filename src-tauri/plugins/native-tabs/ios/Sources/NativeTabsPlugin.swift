@@ -560,35 +560,167 @@ private final class PassThroughView: UIView {
   }
 }
 
-/// What the tab bar's bottom accessory holds: a native segmented control,
-/// as wide as the accessory's glass lets it be. Laid out again when UIKit
-/// moves the accessory inline with the minimized bar, where it is narrower
-/// and shorter.
-private final class AccessorySwitch: UIView {
-  let control = UISegmentedControl()
+/// A scroll view the user never sees or touches, standing in for a pane of
+/// the page inside a tab's own (empty) page, where UIKit looks for the
+/// scroll view whose scrolling shrinks the tab bar. It keeps the pane's
+/// size, insets and offset, and reports the pane's dragging as its own, so
+/// UIKit reads a finger's scroll on the page as a scroll of the tab.
+final class ScrollMirror: UIScrollView {
+  private(set) weak var source: UIScrollView?
+  private var watches: [NSKeyValueObservation] = []
 
   override init(frame: CGRect) {
     super.init(frame: frame)
+    isUserInteractionEnabled = false
     backgroundColor = .clear
-    addSubview(control)
+    showsVerticalScrollIndicator = false
+    showsHorizontalScrollIndicator = false
+    contentInsetAdjustmentBehavior = .never
+    scrollsToTop = false
   }
 
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+  override var isTracking: Bool { source?.isTracking ?? false }
+  override var isDragging: Bool { source?.isDragging ?? false }
+  override var isDecelerating: Bool { source?.isDecelerating ?? false }
+
+  func follow(_ pane: UIScrollView, in host: UIView) {
+    watches = []
+    source = pane
+    frame = host.bounds
+    autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    copy(from: pane)
+    let mirror = { [weak self] (view: UIScrollView) in self?.copy(from: view) }
+    watches = [
+      pane.observe(\.contentOffset, options: [.new]) { view, _ in mirror(view) },
+      pane.observe(\.contentSize, options: [.new]) { view, _ in mirror(view) },
+      pane.observe(\.bounds, options: [.new]) { view, _ in mirror(view) },
+    ]
+  }
+
+  private func copy(from pane: UIScrollView) {
+    // As tall as the pane, so "near the end" means the same to UIKit.
+    if bounds.size != pane.bounds.size { bounds.size = pane.bounds.size }
+    if contentInset != pane.contentInset { contentInset = pane.contentInset }
+    if contentSize != pane.contentSize { contentSize = pane.contentSize }
+    if contentOffset != pane.contentOffset { contentOffset = pane.contentOffset }
+  }
+}
+
+/// What the tab bar's bottom accessory holds: the choices laid out as the
+/// tab bar lays out its tabs, each standing on its own in the accessory's
+/// glass with no track around them, the chosen one in the tint on a soft
+/// capsule that slides to the next as the bar's selection does. Laid out
+/// again when UIKit moves the accessory inline beside the minimized bar,
+/// where it is narrower and shorter.
+final class AccessorySwitch: UIControl {
+  private var labels: [UILabel] = []
+  private let lit = UIView()
+  private(set) var selectedIndex = -1
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    backgroundColor = .clear
+    lit.isUserInteractionEnabled = false
+    lit.backgroundColor = UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor.white.withAlphaComponent(0.14) : UIColor.black.withAlphaComponent(0.07)
+    }
+    addSubview(lit)
+    addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+    isAccessibilityElement = false
+  }
+
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  var count: Int { labels.count }
+
+  func setTitles(_ titles: [String]) {
+    labels.forEach { $0.removeFromSuperview() }
+    labels = titles.map { title in
+      let label = UILabel()
+      label.text = title
+      label.textAlignment = .center
+      label.isAccessibilityElement = true
+      label.accessibilityLabel = title
+      label.accessibilityTraits = .button
+      addSubview(label)
+      return label
+    }
+    selectedIndex = -1
+    setNeedsLayout()
+  }
+
+  private var inline: Bool {
+    if #available(iOS 26.0, *) { return traitCollection.tabAccessoryEnvironment == .inline }
+    return false
+  }
+
+  private func slot(_ place: Int) -> CGRect {
+    let inset: CGFloat = inline ? 4 : 5
+    let width = (bounds.width - inset * 2) / CGFloat(max(1, labels.count))
+    return CGRect(
+      x: inset + width * CGFloat(place), y: inset, width: width, height: max(0, bounds.height - inset * 2))
+  }
+
+  private func paint() {
+    for (place, label) in labels.enumerated() {
+      let on = place == selectedIndex
+      label.font = UIFont.systemFont(ofSize: inline ? 14 : 15, weight: on ? .semibold : .medium)
+      label.textColor = on ? tintColor : .label
+      label.accessibilityTraits = on ? [.button, .selected] : .button
+    }
+  }
+
+  override func tintColorDidChange() {
+    super.tintColorDidChange()
+    paint()
+  }
+
   override func layoutSubviews() {
     super.layoutSubviews()
-    var inline = false
-    if #available(iOS 26.0, *) { inline = traitCollection.tabAccessoryEnvironment == .inline }
-    let inset: CGFloat = inline ? 6 : 8
-    let height = min(bounds.height - inset * 2, inline ? 30 : 34)
-    let width = max(0, bounds.width - inset * 2)
-    control.frame = CGRect(
-      x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width: width, height: max(0, height))
+    for (place, label) in labels.enumerated() { label.frame = slot(place) }
+    if selectedIndex >= 0 {
+      lit.frame = slot(selectedIndex)
+      lit.layer.cornerRadius = lit.bounds.height / 2
+    }
+    lit.isHidden = selectedIndex < 0
+    paint()
   }
 
   override func traitCollectionDidChange(_ previous: UITraitCollection?) {
     super.traitCollectionDidChange(previous)
     setNeedsLayout()
+  }
+
+  func select(_ place: Int, animated: Bool) {
+    guard place != selectedIndex, place >= 0, place < labels.count else { return }
+    let first = selectedIndex < 0
+    selectedIndex = place
+    let move = {
+      self.lit.frame = self.slot(place)
+      self.lit.layer.cornerRadius = self.lit.bounds.height / 2
+    }
+    lit.isHidden = false
+    if animated && !first {
+      UIView.animate(
+        withDuration: 0.38, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0,
+        options: [.allowUserInteraction, .beginFromCurrentState], animations: move)
+    } else {
+      move()
+    }
+    paint()
+  }
+
+  @objc private func tapped(_ tap: UITapGestureRecognizer) {
+    let x = tap.location(in: self).x
+    guard let place = labels.indices.first(where: { slot($0).minX <= x && x < slot($0).maxX }) ??
+      (x < bounds.midX ? labels.indices.first : labels.indices.last)
+    else { return }
+    guard place != selectedIndex else { return }
+    select(place, animated: true)
+    sendActions(for: .valueChanged)
   }
 }
 
@@ -2456,14 +2588,32 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     return best
   }
 
+  /// UIKit only hears a scroll view that sits inside the page it is the
+  /// content scroll view of: it looks up from the scroll view for its view
+  /// controller. The pane is in the web view, under Tauri's controller, not
+  /// under the tabs' pages, so handing it over did nothing. Each page gets a
+  /// stand-in instead (`ScrollMirror`), inside its own view, that copies the
+  /// pane's size and offset and says it is being dragged when the pane is.
+  private var mirrors: [ObjectIdentifier: ScrollMirror] = [:]
+
   private func adopt(_ scroll: UIScrollView) {
-    guard scroll !== trackedScroll, let controller = controller else { return }
-    trackedScroll = scroll
-    var pages = controller.viewControllers ?? []
-    if let shown = controller.selectedViewController, !pages.contains(shown) { pages.append(shown) }
-    for page in pages {
-      page.setContentScrollView(scroll, for: .bottom)
+    guard let controller = controller, let page = controller.selectedViewController else { return }
+    let key = ObjectIdentifier(page)
+    let mirror: ScrollMirror
+    if let made = mirrors[key], made.superview === page.view {
+      mirror = made
+    } else {
+      mirror = ScrollMirror()
+      page.view.insertSubview(mirror, at: 0)
+      mirrors[key] = mirror
     }
+    if mirror.source !== scroll || page.contentScrollView(for: .bottom) !== mirror {
+      mirror.follow(scroll, in: page.view)
+      page.setContentScrollView(mirror, for: .bottom)
+      NSLog("[flow] tab bar follows pane %@ (content %.0f in %.0f)",
+        String(describing: type(of: scroll)), scroll.contentSize.height, scroll.bounds.height)
+    }
+    trackedScroll = scroll
   }
 
   /// The whole bar back, as at the top of a page: a new page starts there.
@@ -2515,24 +2665,18 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
         content = existing
       } else {
         content = AccessorySwitch()
-        content.control.addTarget(self, action: #selector(self.accessoryPicked(_:)), for: .valueChanged)
+        content.tintColor = self.tint
+        content.addTarget(self, action: #selector(self.accessoryPicked(_:)), for: .valueChanged)
         self.accessorySwitch = content
         self.container?.accessory = content
         controller.setBottomAccessory(UITabAccessory(contentView: content), animated: true)
       }
-      let control = content.control
-      if ids != self.accessoryIds || control.numberOfSegments != segments.count {
-        control.removeAllSegments()
-        for (place, segment) in segments.enumerated() {
-          control.insertSegment(withTitle: segment.title, at: place, animated: false)
-        }
+      if ids != self.accessoryIds || content.count != segments.count {
+        content.setTitles(segments.map { $0.title })
         self.accessoryIds = ids
       }
-      if let selected = args?.selected, let place = ids.firstIndex(of: selected) {
-        if control.selectedSegmentIndex != place { control.selectedSegmentIndex = place }
-      } else if control.selectedSegmentIndex == UISegmentedControl.noSegment {
-        control.selectedSegmentIndex = 0
-      }
+      let place = args?.selected.flatMap { ids.firstIndex(of: $0) } ?? max(0, content.selectedIndex)
+      content.select(place, animated: content.window != nil)
       controller.view.layoutIfNeeded()
       let bar = controller.tabBar
       let barTop = bar.convert(bar.bounds, to: host).minY
@@ -2547,8 +2691,8 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     }
   }
 
-  @objc private func accessoryPicked(_ control: UISegmentedControl) {
-    let place = control.selectedSegmentIndex
+  @objc private func accessoryPicked(_ control: AccessorySwitch) {
+    let place = control.selectedIndex
     guard place >= 0, place < accessoryIds.count else { return }
     UISelectionFeedbackGenerator().selectionChanged()
     trigger("accessory", data: ["action": accessoryIds[place]])
