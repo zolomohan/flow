@@ -44,6 +44,10 @@ pub struct Share {
     /// The account picked in the sheet, by name. Empty: Claude picks.
     #[serde(default)]
     pub account: String,
+    /// Split the bill one part per line item, from the sheet's Advanced.
+    /// Off, Claude decides whether to split it.
+    #[serde(default)]
+    pub split: bool,
     /// Absolute paths, filled in on reading: the manifest holds file names.
     #[serde(default)]
     pub files: Vec<String>,

@@ -17,7 +17,10 @@ import UniformTypeIdentifiers
 /// - **Ask Claude**: the files are attached to a new chat in Ask, which can
 ///   read a statement and offer what to import. The main button for documents.
 ///
-/// An account can be picked for Log it; left alone, Claude picks one.
+/// Advanced, folded away until it is opened: a card to pin it to (only
+/// the liabilities, the credit cards, are offered; left alone, Claude picks
+/// the account), and Split into items, which makes Claude split the bill one
+/// part per line item. Off, Claude decides whether a bill is worth splitting.
 final class ShareViewController: UIViewController {
     static let group = "group.com.mohanraj.midas"
     static let scheme = "flowapp"
@@ -78,7 +81,8 @@ final class ShareViewController: UIViewController {
 // MARK: - The accounts the app offers
 
 /// The accounts in the catalog the app keeps for Siri in the App Group
-/// container (`capture::write_siri_catalog`): open accounts, in the book's order.
+/// container (`capture::write_siri_catalog`): open liabilities (credit
+/// cards), in the book's order, the same as the Dashboard's Liabilities.
 struct ShareAccount: Decodable, Identifiable, Hashable {
     let id: String
     let name: String
@@ -92,7 +96,7 @@ struct ShareAccount: Decodable, Identifiable, Hashable {
             let data = try? Data(contentsOf: url),
             let catalog = try? JSONDecoder().decode(Catalog.self, from: data)
         else { return [] }
-        return catalog.accounts
+        return catalog.accounts.filter { $0.kind == "credit" }
     }
 }
 
@@ -117,6 +121,11 @@ final class ShareModel: ObservableObject {
     @Published var note = ""
     /// The account it was paid from, by id. Nil: Claude picks.
     @Published var accountId: String?
+    /// Split the bill one part per line item. Off: Claude decides.
+    @Published var split = false
+    /// Whether there is a bill to split: a picture or a document.
+    var canSplit: Bool { things.contains { $0.kind != .words } }
+    var hasAdvanced: Bool { !accounts.isEmpty || canSplit }
     let accounts = ShareAccount.load()
     @Published var saving = false
     @Published var error: String?
@@ -301,6 +310,7 @@ final class ShareModel: ObservableObject {
             "intent": intent,
             "note": note.trimmingCharacters(in: .whitespacesAndNewlines),
             "account": accounts.first { $0.id == accountId }?.name ?? "",
+            "split": split && canSplit,
             "text": words,
             "files": files,
         ]
@@ -316,6 +326,14 @@ final class ShareModel: ObservableObject {
 struct ShareView: View {
     @ObservedObject var model: ShareModel
     @FocusState private var noteFocused: Bool
+    @State private var advancedOpen = false
+
+    /// What is set inside Advanced, said on its row while it is folded.
+    private var advancedSummary: String? {
+        let card = model.accounts.first { $0.id == model.accountId }?.name
+        let parts = [card, model.split && model.canSplit ? "Split" : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 
     var body: some View {
         NavigationStack {
@@ -336,19 +354,38 @@ struct ShareView: View {
                             TextField("Add a note (optional)", text: $model.note, axis: .vertical)
                                 .lineLimit(1...4)
                                 .focused($noteFocused)
-                            if !model.accounts.isEmpty {
-                                Picker(selection: $model.accountId) {
-                                    Text("Let Claude pick").tag(String?.none)
-                                    ForEach(model.accounts) { account in
-                                        Text(account.name).tag(Optional(account.id))
-                                    }
-                                } label: {
-                                    Label("Account", systemImage: "creditcard")
-                                }
-                                .pickerStyle(.menu)
-                            }
                         } footer: {
                             Text("Anything Claude should know: who it was with, what it was for.")
+                        }
+                        if model.hasAdvanced {
+                            Section {
+                                DisclosureGroup(isExpanded: $advancedOpen) {
+                                    if !model.accounts.isEmpty {
+                                        Picker(selection: $model.accountId) {
+                                            Text("Let Claude pick").tag(String?.none)
+                                            ForEach(model.accounts) { account in
+                                                Text(account.name).tag(Optional(account.id))
+                                            }
+                                        } label: {
+                                            Label("Card", systemImage: "creditcard")
+                                        }
+                                        .pickerStyle(.menu)
+                                    }
+                                    if model.canSplit {
+                                        Toggle(isOn: $model.split) {
+                                            Label("Split into items", systemImage: "list.bullet.rectangle")
+                                        }
+                                    }
+                                } label: {
+                                    HStack {
+                                        Text("Advanced")
+                                        Spacer()
+                                        if !advancedOpen, let summary = advancedSummary {
+                                            Text(summary).foregroundStyle(.secondary).lineLimit(1)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     if let error = model.error {
