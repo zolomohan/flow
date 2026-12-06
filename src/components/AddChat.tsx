@@ -5,7 +5,12 @@
  * It comes up as a panel over the bottom half, with the tab bar put away and
  * a Manual button for the times a form is quicker. Dragged up by its head it
  * takes the whole screen; dragged down
- * it goes back to half, and from half, away. Nothing of it is saved.
+ * it goes back to half, and from half, away.
+ *
+ * It is the phone's one chat: the same conversation Ask holds on the Mac
+ * (`mainChat`). Each + starts a new one, kept only if it is saved. At half
+ * it is just "Quick chat"; at full the title is the chat's own name and
+ * opens the list of kept chats, as Ask's does.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
@@ -14,7 +19,9 @@ import { Icon } from './Icon';
 import { Answer, PendingCard } from './ChatParts';
 import { AttachButton, AttachedFiles, AttachmentStrip, AutoStrip } from './ChatAttach';
 import { rideKeyboard } from '../lib/motion';
-import { REVIEWING, createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
+import { REVIEWING, isAutoKey, mainChat, refreshChats, toggleAutoMode, turns, useAutoMode } from '../lib/chat';
+import { Button, Confirm, Sheet } from './ui';
+import { ChatList } from './ChatList';
 import type { Capture, Transaction } from '../lib/types';
 
 const rupees = (paise: number) =>
@@ -76,8 +83,11 @@ const LEAVE = { duration: 240, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: '
 const COMPACT = 0.8;
 
 export function AddChat({
-  onClose, onManual, onLeaving, about, review, onDone,
+  onClose, onManual, onLeaving, about, review, onDone, resume,
 }: {
+  /** Carry on with the chat as it stands — what was shared to Flow, or rows
+   *  the ledger brought over, waiting in it — rather than start a new one. */
+  resume?: boolean;
   /** A capture from the Inbox, opened to review it with Claude: it says what
    *  it needs first, and files the capture once you agree. */
   review?: Capture | null;
@@ -94,13 +104,25 @@ export function AddChat({
   /** The form instead: the panel closes and the manual sheet opens. */
   onManual: () => void;
 }) {
-  const session = useRef<ChatSession | null>(null);
-  if (!session.current) {
-    session.current = createChat(false);
-    if (about) session.current.select(about.ids, about.known);
-  }
-  const chat = session.current;
+  const chat = mainChat;
+  // A new chat for each +, before the first paint, so the last one is never
+  // seen for a frame. Not during render: the ledger listens to this chat too.
+  useLayoutEffect(() => {
+    if (resume) return;
+    chat.newChat();
+    if (about) chat.select(about.ids, about.known);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const state = chat.use();
+  /* The kept chats, under the title once the panel fills the screen. Picking
+     one, or a new chat, ends an errand (rows from the ledger, a capture to
+     review): what is on screen is no longer about them. */
+  const [listOpen, setListOpen] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [errand, setErrand] = useState(!!about || !!review);
+  useEffect(() => {
+    if (listOpen) void refreshChats();
+  }, [listOpen]);
   const auto = useAutoMode();
   const [draft, setDraft] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
@@ -185,7 +207,8 @@ export function AddChat({
     if (!onIOS) input.current?.focus({ preventScroll: true });
     // Reviewing, Claude opens: what it needs, or that it only wants a look.
     if (review) void chat.ask('Review this with me.', reviewContext(review));
-    return () => chat.dispose();
+    // Closed, an answer still coming is let go, as it always was.
+    return () => chat.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat]);
 
@@ -216,7 +239,7 @@ export function AddChat({
   // something and nothing more is asked, it says so and goes.
   const last = history[history.length - 1];
   const applied = last?.answer.filter((x) => x.kind === 'change' && x.status === 'applied') ?? [];
-  const finished = (!!about || !!review) && !busy && !waiting && !state.error && applied.length > 0;
+  const finished = errand && !busy && !waiting && !state.error && applied.length > 0;
   useEffect(() => {
     if (!finished) return;
     const what = applied.map((x) => (x.kind === 'change' ? x.title : '')).join(' · ');
@@ -361,12 +384,74 @@ export function AddChat({
     // Up from the first frame, keyboard and all, so the keyboard rises
     // with the panel as one motion rather than shoving it up once it has
     // arrived.
-    hidden: dragged || going,
+    hidden: dragged || going || listOpen || deleting !== null,
     focus: true,
   });
 
+  const saveable = !!state.chatId && !state.saved && state.messages.length > 0;
+  const startNew = () => {
+    setListOpen(false);
+    setErrand(false);
+    chat.newChat();
+  };
+
   return (
     <>
+      {/* Outside the panel, which moves by a transform and would hold a
+          fixed sheet to itself rather than to the screen. */}
+      <Sheet
+        open={listOpen}
+        onClose={() => setListOpen(false)}
+        title="Your chats"
+        footer={
+          <div className="foot-actions">
+            {saveable && (
+              <Button
+                tone="ghost"
+                icon="bookmark"
+                onClick={() => {
+                  setListOpen(false);
+                  void chat.saveChat();
+                }}
+                disabled={busy}
+              >
+                Save this chat
+              </Button>
+            )}
+            <Button tone="primary" data-glass-symbol="plus" onClick={startNew} disabled={busy}>
+              New chat
+            </Button>
+          </div>
+        }
+      >
+        <div className="ask-chats is-sheet">
+          <ChatList
+            chats={state.chats}
+            activeId={state.chatId}
+            busy={busy}
+            big
+            onOpen={(id) => {
+              setListOpen(false);
+              setErrand(false);
+              void chat.openChat(id);
+            }}
+            onDelete={setDeleting}
+          />
+        </div>
+      </Sheet>
+      <Confirm
+        open={deleting !== null}
+        stacked
+        title="Delete this chat?"
+        onCancel={() => setDeleting(null)}
+        onConfirm={async () => {
+          const id = deleting;
+          setDeleting(null);
+          if (id) await chat.deleteChat(id);
+        }}
+      >
+        The conversation goes for good. Anything it changed in your book stays as it is.
+      </Confirm>
       <motion.div
         ref={shadeRef}
         className="add-chat-shade"
@@ -406,13 +491,26 @@ export function AddChat({
               >
                 <Icon name={full ? 'chevron-down' : 'x'} size={20} strokeWidth={2.4} />
               </button>
-              <h1 className="add-chat-title">
-                {review
-                  ? 'Review with Claude'
-                  : about
-                    ? `${count.toLocaleString('en-IN')} ${count === 1 ? 'transaction' : 'transactions'}`
-                    : 'Quick chat'}
-              </h1>
+              {full ? (
+                <button
+                  type="button"
+                  className="add-chat-title is-picker"
+                  onClick={() => setListOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-expanded={listOpen}
+                >
+                  <span>{state.chatId ? state.title || 'Untitled chat' : 'New chat'}</span>
+                  <Icon name="chevron-down" size={16} strokeWidth={2.4} />
+                </button>
+              ) : (
+                <h1 className="add-chat-title">
+                  {review && errand
+                    ? 'Review with Claude'
+                    : about && errand
+                      ? `${count.toLocaleString('en-IN')} ${count === 1 ? 'transaction' : 'transactions'}`
+                      : 'Quick chat'}
+                </h1>
+              )}
               {!about && !full ? (
                 <button type="button" className="add-chat-manual" onClick={onManual} aria-label="Manual entry">
                   <Icon name="pencil" size={19} />

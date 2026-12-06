@@ -34,9 +34,10 @@ const TABS: { id: Route; label: string; icon: string }[] = [
 
 const TAB_IDS = new Set<Route>(TABS.map((t) => t.id));
 
-/** What the drawer leaves out: what has a tab, and the sleeves, which the
- *  Investments tab opens onto. */
-const DRAWER_HIDES = new Set<string>([...NATIVE_TAB_ROUTES, ...Object.keys(INVESTMENT_TABS)]);
+/** What the drawer leaves out: what has a tab, the sleeves, which the
+ *  Investments tab opens onto, and Ask, which on the phone is the quick chat
+ *  the + opens. */
+const DRAWER_HIDES = new Set<string>([...NATIVE_TAB_ROUTES, ...Object.keys(INVESTMENT_TABS), 'ask']);
 
 /**
  * The bar across the bottom. Four destinations and the one thing a phone is
@@ -144,7 +145,7 @@ export function MoreSheet({
   onNavigate: (route: Route) => void;
 }) {
   const { theme, toggleTheme } = useStore();
-  const rest = NAV.filter((item) => !TAB_IDS.has(item.id) && !isInvestmentRoute(item.id));
+  const rest = NAV.filter((item) => !TAB_IDS.has(item.id) && !isInvestmentRoute(item.id) && item.id !== 'ask');
 
   const go = (next: Route) => {
     onNavigate(next);

@@ -203,9 +203,9 @@ function findLast<T>(list: T[], test: (x: T) => boolean): number {
 }
 
 /**
- * One conversation and what it is doing. Ask's chat is saved after every
- * reply; a quick chat in the ledger (`save` false) is never written
- * anywhere and goes when it is closed.
+ * One conversation and what it is doing. The main chat (Ask on the Mac, quick
+ * chat on the phone) is saved after every reply once it is kept; one made
+ * with `save` false is never written anywhere and goes when it is closed.
  */
 export function createChat(save: boolean) {
   let state: State = {
@@ -578,6 +578,9 @@ export const {
   openChat, renameChat, deleteChat, refreshChats, bringTransactions, dropSelection, saveChat, unsaveChat,
 } = main;
 export const useChat = main.use;
+/** The same conversation as a session, for the phone's quick chat, which is
+ *  this chat drawn as a panel rather than a page. */
+export const mainChat = main;
 
 // ------------------------------------------------------------ reading it
 

@@ -1719,6 +1719,22 @@
   font-weight: 650;
   color: var(--ink);
 }
+/* At full screen the title is the chat's own name, and opens the kept chats. */
+.add-chat-title.is-picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 99px;
+  background: none;
+}
+.add-chat-title.is-picker span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.add-chat-title.is-picker svg { flex-shrink: 0; color: var(--ink-3); transition: transform 0.18s ease; }
+.add-chat-title.is-picker[aria-expanded='true'] svg { transform: rotate(180deg); }
+.add-chat-title.is-picker:active { background: var(--surface-inset); }
 .add-chat-manual,
 .add-chat-close {
   display: grid;

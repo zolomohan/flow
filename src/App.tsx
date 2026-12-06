@@ -321,7 +321,8 @@ function Shell() {
     route, stop, prev, marks, move, navigate: setRoute, back, swipedBack, forward, canBack, canForward,
   } = useHistory('overview');
   // Receipts, screenshots and statements shared to Flow from other apps.
-  useSharedInbox(ready, () => setRoute('ask'));
+  // On the phone, Ask is the quick chat, carried on with what was shared.
+  useSharedInbox(ready, () => (phone ? openChatAsIs() : setRoute('ask')));
   // A toast's Review button opens the capture in the review panel
   // (`CaptureReview`, mounted below), over whatever page is up.
   const { viewTransaction, setViewTransaction } = useStore();
@@ -401,6 +402,15 @@ function Shell() {
   /* A capture from the Inbox, when the panel was opened to review it with
      Claude: what it read, why it is waiting, and room to say more. */
   const [chatReview, setChatReview] = useState<Capture | null>(null);
+  /* Opened on the chat as it stands (something shared to Flow, rows the
+     ledger brought over) rather than a new one. */
+  const [chatResume, setChatResume] = useState(false);
+  const openChatAsIs = () => {
+    setChatAbout(null);
+    setChatReview(null);
+    setChatResume(true);
+    setAddChat(true);
+  };
   const { captures, discussCapture, setDiscussCapture, setEditCapture } = useStore();
   useEffect(() => {
     if (!discussCapture) return;
@@ -419,6 +429,7 @@ function Shell() {
       setAddChatLeaving(false);
       setChatAbout(null);
       setChatReview(null);
+      setChatResume(false);
     }
   }, [addChat]);
   /* Opened to somewhere: the Lock Screen's Log an expense (`flowapp://quick`)
@@ -973,7 +984,7 @@ function Shell() {
         categoryFocus={categoryFocus}
         labelFocus={labelFocus}
         onFocusUsed={forgetFocus}
-        onAskAbout={() => setRoute('ask')}
+        onAskAbout={() => (phone ? openChatAsIs() : setRoute('ask'))}
         onQuickAsk={phone ? (ids, known) => {
           setChatAbout({ ids, known });
           setAddChat(true);
@@ -1214,6 +1225,7 @@ function Shell() {
               key={chatReview?.id ?? 'chat'}
               about={chatAbout}
               review={chatReview}
+              resume={chatResume}
               onDone={(what) => toast(what || 'Done')}
               onClose={() => setAddChat(false)}
               onLeaving={() => setAddChatLeaving(true)}
