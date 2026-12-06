@@ -68,3 +68,10 @@ export async function setReminder(next: Reminder): Promise<boolean> {
     return false;
   }
 }
+
+/** flow's ready-made shortcuts, in a native sheet with Apple's own button
+ *  to open them in the Shortcuts app. */
+export async function showShortcuts(): Promise<void> {
+  if (!onIOS) return;
+  await invoke(`plugin:${PLUGIN}|show_shortcuts`);
+}

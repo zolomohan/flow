@@ -605,23 +605,6 @@ function Shell() {
   }, []);
   newTransactionRef.current = () => newTransaction();
 
-  // Opening whatever a debt or a repayment names: the sheet asking gives way
-  // to the posting itself, since one modal over another is nobody's idea of
-  // where they are.
-  const openTransactionById = useCallback(async (id: string) => {
-    try {
-      const tx = await api.transaction(id);
-      setPaying(null);
-      setDebtOpen(false);
-      setDraft(undefined);
-      setEditingTx(tx);
-      setSplitFocus(null);
-      setTxOpen(true);
-    } catch {
-      /* it is gone, and the sheet says nothing rather than the wrong thing */
-    }
-  }, []);
-
   // A transaction on a page of its own, to look at before anything is
   // changed: what was logged, its items, who was in on it. Edit is on it.
   const [viewingTx, setViewingTx] = useState<string | null>(null);
@@ -643,6 +626,16 @@ function Shell() {
     setSplitFocus(null);
     setTxOpen(true);
   }, []);
+
+  /* Tapping a transaction anywhere shows it on its own page first; Edit and
+     Delete are on that page (its ⋯ on the phone). The sheet itself opens
+     straight away only from that page's Edit. */
+  const showTransaction = useCallback((tx: Transaction) => viewTransactionPage(tx.id), [viewTransactionPage]);
+  const showTransactionById = useCallback((id: string) => {
+    setPaying(null);
+    setDebtOpen(false);
+    viewTransactionPage(id);
+  }, [viewTransactionPage]);
 
   // Splitting is the same sheet, opened with its people panel already down.
   const splitTransaction = useCallback((tx: Transaction) => {
@@ -954,7 +947,7 @@ function Shell() {
       </div>
     ) : route === 'overview' ? (
       <Overview
-        onOpenTransaction={openTransaction}
+        onOpenTransaction={showTransaction}
         onAddTransaction={() => newTransaction()}
         onGoTransactions={() => setRoute('transactions')}
         onOpenAccount={openAccountTransactions}
@@ -966,7 +959,7 @@ function Shell() {
       />
     ) : route === 'transactions' ? (
       <Transactions
-        onOpenTransaction={openTransaction}
+        onOpenTransaction={showTransaction}
         onSplitTransaction={splitTransaction}
         onOweTransaction={oweTransaction}
         onRefundTransaction={refundTransaction}
@@ -987,7 +980,7 @@ function Shell() {
         onEditPlan={editPlan}
         onLinkPlan={setLinkingPlan}
         onPayPlan={payPlan}
-        onOpenTransaction={openTransactionById}
+        onOpenTransaction={showTransactionById}
       />
     ) : route === 'accounts' ? (
       <Accounts
@@ -1000,10 +993,10 @@ function Shell() {
         onEditAccount={editAccount}
         onAddAccount={newAccount}
         onOpenCategory={openCategoryTransactions}
-        onOpenTransaction={openTransaction}
+        onOpenTransaction={showTransaction}
       />
     ) : route === 'taxes' ? (
-      <Taxes onOpenTransaction={openTransaction} />
+      <Taxes onOpenTransaction={showTransaction} />
     ) : route === 'debts' ? (
       <Debts
         onNewDebt={newDebt}
@@ -1022,7 +1015,7 @@ function Shell() {
             person,
           })
         }
-        onOpenTransaction={openTransaction}
+        onOpenTransaction={showTransaction}
       />
     ) : isInvestmentRoute(route) ? (
       <Investments
@@ -1044,7 +1037,7 @@ function Shell() {
       <Labels onOpenLabel={openLabelTransactions} />
     ) : route === 'folders' ? (
       <Folders
-        onOpenTransaction={openTransaction}
+        onOpenTransaction={showTransaction}
         onSplitTransaction={splitTransaction}
         onOweTransaction={oweTransaction}
         onRefundTransaction={refundTransaction}
@@ -1059,6 +1052,7 @@ function Shell() {
         onOwe={oweTransaction}
         onRefund={refundTransaction}
         onOpen={setViewingTx}
+        onDeleted={() => (canBack ? back() : setRoute('transactions'))}
       />
     ) : (
       <Settings />
@@ -1162,7 +1156,7 @@ function Shell() {
         onClose={() => setDebtOpen(false)}
         editing={editingDebt}
         seedDirection={debtDirection}
-        onOpenTransaction={openTransactionById}
+        onOpenTransaction={showTransactionById}
       />
       <DebtPaymentSheet
         open={!!paying}
@@ -1171,7 +1165,7 @@ function Shell() {
         person={paying?.person ?? null}
         kind={paying?.kind}
         editing={paying?.payment ?? null}
-        onOpenTransaction={openTransactionById}
+        onOpenTransaction={showTransactionById}
       />
       <PlanLinkSheet
         open={!!linkingPlan}
@@ -1241,7 +1235,7 @@ function Shell() {
         onNavigate={setRoute}
         onNewTransaction={(kind: TxKind) => newTransaction({ kind })}
         onUseTemplate={useTemplate}
-        onOpenTransaction={openTransaction}
+        onOpenTransaction={showTransaction}
       />
       <CaptureReview />
       <Toasts />

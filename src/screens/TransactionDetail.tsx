@@ -4,7 +4,7 @@ import { PageTitle } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
 import { MerchantLogo } from '../components/MerchantLogo';
 import { BigMoney } from '../components/Money';
-import { Button, Card, Empty, GlassMenu, type MenuItem } from '../components/ui';
+import { Button, Card, Confirm, Empty, GlassMenu, type MenuItem } from '../components/ui';
 import { api } from '../lib/api';
 import { usePhone } from '../lib/media';
 import { useStore } from '../lib/store';
@@ -24,7 +24,7 @@ const KIND_LABEL = { expense: 'Spent', income: 'Came in', transfer: 'Moved' } as
  * Inbox's history, where what was read became a posting.
  */
 export function TransactionDetail({
-  id, onEdit, onSplit, onOwe, onRefund, onOpen,
+  id, onEdit, onSplit, onOwe, onRefund, onOpen, onDeleted,
 }: {
   id: string | null;
   onEdit: (tx: Transaction) => void;
@@ -33,9 +33,13 @@ export function TransactionDetail({
   onRefund: (tx: Transaction) => void;
   /** Opens another transaction here: the one a refund gives back. */
   onOpen: (id: string) => void;
+  /** It was deleted from here: the page has nothing left to show. */
+  onDeleted: () => void;
 }) {
   const phone = usePhone();
-  const { revision } = useStore();
+  const { revision, deleteTransaction, toast } = useStore();
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [tx, setTx] = useState<Transaction | null | undefined>(undefined);
 
   useEffect(() => {
@@ -82,7 +86,22 @@ export function TransactionDetail({
           { icon: 'corner-up-left', label: 'Record a refund', onClick: () => onRefund(tx) },
         ]
       : []),
+    { icon: 'trash-2', label: 'Delete transaction', danger: true, onClick: () => setAsking(true) },
   ];
+
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await deleteTransaction(tx.id);
+      setAsking(false);
+      toast('Transaction deleted');
+      onDeleted();
+    } catch {
+      /* the store has already said what went wrong */
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const rows: { label: string; value: string; icon?: string; onClick?: () => void }[] = [
     { label: 'When', value: `${dayLabel(tx.occurredAt)} · ${timeLabel(tx.occurredAt)}` },
@@ -121,10 +140,21 @@ export function TransactionDetail({
                 <Button icon="corner-up-left" onClick={() => onRefund(tx)}>Refund</Button>
               </>
             )}
+            <Button icon="trash-2" onClick={() => setAsking(true)}>Delete</Button>
             <Button tone="primary" icon="pencil" onClick={() => onEdit(tx)}>Edit</Button>
           </div>
         )}
       </header>
+      <Confirm
+        open={asking}
+        title="Delete this transaction?"
+        busy={deleting}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => void remove()}
+      >
+        {money(tx.amount)}
+        {tx.merchant ? ` at ${tx.merchant}` : ''} goes from the ledger. This can’t be undone.
+      </Confirm>
 
       <Card className="tx-detail-hero">
         <MerchantLogo merchant={tx.merchant} icon={icon} tint={tint} size={52} glyphSize={24} />

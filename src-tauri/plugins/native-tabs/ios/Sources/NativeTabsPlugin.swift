@@ -2197,6 +2197,14 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     }
   }
 
+  /// flow's ready-made shortcuts, natively, with Apple's Shortcuts button.
+  @objc public func showShortcuts(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      ShortcutsSheet.present(from: self.manager.viewController)
+      invoke.resolve()
+    }
+  }
+
   /// The evening reminder: on at `hour:minute` every day, or off.
   @objc public func setReminder(_ invoke: Invoke) {
     guard let args = try? invoke.parseArgs(ReminderArgs.self) else {

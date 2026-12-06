@@ -26,6 +26,7 @@ permissions = [
   "allow-get-contacts",
   "allow-notify-access",
   "allow-set-reminder",
+  "allow-show-shortcuts",
   "allow-register-listener",
   "allow-remove-listener",
 ]

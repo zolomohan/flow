@@ -482,9 +482,10 @@ const SOURCE_ICON: Record<string, string> = {
  * Everything waiting on you, as a panel that opens over whatever page you
  * are on (from the persistent "to review" toast, or a capture's own
  * Review): one card per capture with what was said, what Claude read of
- * it, and what it is still waiting on, and its two answers, Review (the
- * transaction sheet on Claude's reading, which is what puts it in the
- * book) and Dismiss. It closes itself once nothing is left.
+ * it, and what it is still waiting on, and its answers: Accept (Claude's
+ * reading goes in as it is), Review (talk it over with Claude, on the
+ * phone), Edit (the transaction sheet on Claude's reading) and Dismiss. It
+ * closes itself once nothing is left.
  */
 export function CaptureReview() {
   const {
@@ -524,6 +525,12 @@ export function CaptureReview() {
     setEditCapture(null);
   }, [editCapture, setEditCapture]);
 
+  // Accept: Claude's reading goes in as it is.
+  const accept = (capture: Capture) =>
+    postCapture(capture.id, captureInput(capture)).catch(() => {
+      /* the store has already said what went wrong */
+    });
+
   // Nothing left: the panel has done its job.
   useEffect(() => {
     if (open && captures.length === 0 && !reviewing) setCaptureReviewOpen(false);
@@ -542,7 +549,11 @@ export function CaptureReview() {
             <ReviewCard
               key={capture.id}
               capture={capture}
-              onReview={() => review(capture.id)}
+              // Talking it over is the phone's quick chat; the Mac has no
+              // chat over a sheet, so there Edit is the way to change it.
+              onReview={phone ? () => review(capture.id) : undefined}
+              onEdit={() => setReviewing(capture.id)}
+              onAccept={() => accept(capture)}
               onDismiss={() => dismissCapture(capture.id)}
             />
           ))}
@@ -571,9 +582,23 @@ export function CaptureReview() {
   );
 }
 
+/** What a capture can't go into the ledger without. Anything else it waits
+ *  on (Claude only wanted a look, or it was held) Accept can answer. */
+const BLOCKING = ['amount', 'account', 'category', 'destination', 'reading'];
+
 function ReviewCard({
-  capture, onReview, onDismiss,
-}: { capture: Capture; onReview: () => void; onDismiss: () => void }) {
+  capture, onReview, onEdit, onAccept, onDismiss,
+}: {
+  capture: Capture;
+  /** Talk it over with Claude. Absent where there is no chat to do it in. */
+  onReview?: () => void;
+  onEdit: () => void;
+  onAccept: () => Promise<unknown>;
+  onDismiss: () => void;
+}) {
+  const [accepting, setAccepting] = useState(false);
+  const canAccept =
+    !capture.problem && !!capture.amount && !capture.unresolved.some((w) => BLOCKING.includes(w));
   const { accounts, categories } = useStore();
   const tx = useMemo(
     () => pendingTransaction(captureInput(capture), accounts, categories),
@@ -615,13 +640,36 @@ function ReviewCard({
           <span>{capture.review}</span>
         </p>
       ) : null}
-      <div className="rv-actions">
-        <button type="button" className="rv-dismiss" onClick={onDismiss}>Dismiss</button>
-        <button type="button" className="rv-review" onClick={onReview}>
-          Review
-          <Icon name="chevron-right" size={15} />
+      <div className={`rv-actions${onReview ? ' has-three' : ''}`}>
+        <button
+          type="button"
+          className="rv-accept"
+          disabled={!canAccept || accepting}
+          title={canAccept ? 'Log it as Claude read it' : 'Something is still missing: Review or Edit it'}
+          onClick={async () => {
+            setAccepting(true);
+            try {
+              await onAccept();
+            } finally {
+              setAccepting(false);
+            }
+          }}
+        >
+          <Icon name="check" size={15} />
+          {accepting ? 'Logging…' : 'Accept'}
+        </button>
+        {onReview && (
+          <button type="button" className="rv-review" onClick={onReview}>
+            <Icon name="sparkles" size={15} />
+            Review
+          </button>
+        )}
+        <button type="button" className="rv-edit" onClick={onEdit}>
+          <Icon name="pencil" size={15} />
+          Edit
         </button>
       </div>
+      <button type="button" className="rv-dismiss" onClick={onDismiss}>Dismiss</button>
     </article>
   );
 }

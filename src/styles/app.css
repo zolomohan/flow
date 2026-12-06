@@ -10266,22 +10266,37 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
 .rv-amount { flex: none; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); }
 .rv-amount.is-in { color: var(--green); }
 .rv-problem { margin: 0; font-size: 12.5px; color: var(--red); }
-.rv-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
-.rv-dismiss,
-.rv-review {
+/* Accept as Claude read it, Review it with Claude, or Edit it yourself;
+   Dismiss is the quiet way out under them. */
+.rv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rv-actions.has-three { grid-template-columns: repeat(3, 1fr); }
+.rv-accept,
+.rv-review,
+.rv-edit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   height: 42px;
   border-radius: 99px;
   font-size: 14.5px;
   font-weight: 600;
 }
-.rv-dismiss { background: var(--surface-inset); color: var(--ink-2); }
-.rv-review { background: var(--solid); color: var(--on-solid); }
-.rv-dismiss:active,
-.rv-review:active { transform: scale(0.97); }
+.rv-accept { background: var(--solid); color: var(--on-solid); }
+.rv-accept:disabled { opacity: 0.38; }
+.rv-review { background: var(--violet-soft); color: var(--violet); }
+.rv-edit { background: var(--surface-inset); color: var(--ink-2); }
+.rv-accept:not(:disabled):active,
+.rv-review:active,
+.rv-edit:active { transform: scale(0.97); }
+.rv-dismiss {
+  justify-self: center;
+  margin-top: -2px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
 
 /* The review toast on the Mac: amber, waiting on you. */
 .toast-review > svg { color: var(--amber); }
@@ -10592,3 +10607,4 @@ html:not(#_) .tx-detail-amount.is-income { color: var(--income); }
   line-height: 1.5;
   color: var(--ink-3);
 }
+.setting-cta { margin-top: 12px; display: flex; }

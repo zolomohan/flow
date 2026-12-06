@@ -27,6 +27,7 @@ Everything the page needs to drive the native tab bar.
 - `allow-get-contacts`
 - `allow-notify-access`
 - `allow-set-reminder`
+- `allow-show-shortcuts`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -685,6 +686,32 @@ Enables the show command without any pre-configured scope.
 <td>
 
 Denies the show command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-show-shortcuts`
+
+</td>
+<td>
+
+Enables the show_shortcuts command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-show-shortcuts`
+
+</td>
+<td>
+
+Denies the show_shortcuts command without any pre-configured scope.
 
 </td>
 </tr>
