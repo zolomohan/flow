@@ -925,6 +925,9 @@ function Shell() {
     );
   }
 
+  /** Whether the Dashboard is on show under UIKit's tab bar: its switch
+      then lives in the bar's accessory. */
+  const dashboardShowing = nativeTabsH !== null && route === 'overview';
   /** The screen for a route. One place, so the phone can keep its tabs
       mounted side by side and stack the rest, and the Mac can show one. */
   const pageFor = (route: Route) =>
@@ -956,6 +959,8 @@ function Shell() {
         onGoDebts={() => setRoute('debts')}
         onGoAccounts={() => setRoute('accounts')}
         onGoPlanned={() => setRoute('planned')}
+        onOpenInbox={() => setRoute('siri')}
+        showing={dashboardShowing}
       />
     ) : route === 'transactions' ? (
       <Transactions

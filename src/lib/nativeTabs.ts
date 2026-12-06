@@ -54,6 +54,8 @@ if (onIOS) {
   for (const id of SHEET_GLASS) invoke(`plugin:${PLUGIN}|remove_button`, { id }).catch(() => {});
   invoke(`plugin:${PLUGIN}|set_toasts`, { toasts: [], bottom: 0 }).catch(() => {});
 }
+/* And the switch in the tab bar's accessory. */
+if (onIOS) invoke(`plugin:${PLUGIN}|set_accessory`, { segments: [] }).catch(() => {});
 /* And the glass bar behind the head, with the title drawn on it. */
 if (onIOS) invoke(`plugin:${PLUGIN}|set_bar`, { shown: false, animated: false, title: '' }).catch(() => {});
 
@@ -83,6 +85,45 @@ export function showNativeTabs(): Promise<number | null> {
 
 export function onNativeTab(handler: (tab: NativeTab) => void) {
   return addPluginListener<{ id: NativeTab }>(PLUGIN, 'select', (e) => handler(e.id));
+}
+
+/* ------------------------------------------------------- bottom accessory */
+
+/** Fired on `window` when the accessory goes up or down, or changes height:
+ *  what floats over the bar (the toasts) measures again. */
+export const ACCESSORY_CHANGED = 'native-accessory-changed';
+
+/**
+ * A switch in the tab bar's bottom accessory (iOS 26): above the bar at the
+ * top of a page, and inline beside it once scrolling has shrunk the bar to
+ * its pill. Null takes it down. Resolves to whether UIKit put it up; where
+ * it can't (before iOS 26, off iOS), the page keeps its own switch.
+ *
+ * While it is up `--tab-acc-h` is how much higher than the bar alone it
+ * reaches, so the page's last rows clear it.
+ */
+export function setNativeAccessory(
+  a: { segments: { id: string; title: string }[]; selected: string } | null,
+): Promise<boolean> {
+  if (!onIOS) return Promise.resolve(false);
+  return invoke<{ placed: boolean; height: number }>(`plugin:${PLUGIN}|set_accessory`, {
+    segments: a?.segments ?? [], selected: a?.selected ?? null,
+  })
+    .then((r) => {
+      const root = document.documentElement.style;
+      const h = r.placed ? `${Math.round(r.height)}px` : '0px';
+      if (root.getPropertyValue('--tab-acc-h') !== h) {
+        root.setProperty('--tab-acc-h', h);
+        window.dispatchEvent(new Event(ACCESSORY_CHANGED));
+      }
+      return r.placed;
+    })
+    .catch(() => false);
+}
+
+/** A segment picked in the accessory's switch, by its id. */
+export function onNativeAccessory(handler: (id: string) => void) {
+  return addPluginListener<{ action: string }>(PLUGIN, 'accessory', (e) => handler(e.action));
 }
 
 /** The add button beside the bar. */
@@ -212,6 +253,8 @@ export function placeGlassButton(b: {
   selected?: string;
   /** How the page draws its switch, for the native one to match. */
   look?: SegmentLook;
+  /** A count in a red badge at the button's top right; empty for none. */
+  badge?: string;
 }) {
   if (!onIOS || !allowed.has(b.id)) return;
   invoke(`plugin:${PLUGIN}|place_button`, b).catch(() => {});

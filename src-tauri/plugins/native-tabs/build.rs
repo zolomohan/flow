@@ -3,6 +3,7 @@ const COMMANDS: &[&str] = &[
     "set_selected",
     "set_hidden",
     "set_badge",
+    "set_accessory",
     "set_tint",
     "set_ground",
     "place_button",

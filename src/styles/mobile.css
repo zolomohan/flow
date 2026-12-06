@@ -102,7 +102,8 @@
   .has-native-tabs .main-scroll::after {
     content: '';
     display: block;
-    height: var(--tabs-h);
+    /* And the bar's accessory, while one is up (the Dashboard's switch). */
+    height: calc(var(--tabs-h) + var(--tab-acc-h, 0px));
   }
   /* A screen fills its pane (`.screen { min-height: 100% }`); with the
      spacer added under it, a short page was always the spacer's height too
@@ -6333,4 +6334,26 @@ html:not(#_) .debt-avatar.has-photo { border-radius: 50%; }
     font-variant-numeric: tabular-nums;
     color: var(--ink);
   }
+}
+
+/* The count of what waits in the Inbox, on the Dashboard's Inbox circle
+   (`GlassAction`'s badge). On iOS UIKit draws its own on the native circle,
+   and this one goes with the page's invisible button. */
+.glass-menu .more-trigger { position: relative; }
+.glass-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ff3b30;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }

@@ -82,6 +82,9 @@ struct ButtonArgs: Decodable {
   let fromY: Double?
   let duration: Double?
   let curve: [Double]?
+  /// Given and not empty, a red badge at the button's top right with this
+  /// count in it (the Dashboard's Inbox, while captures wait).
+  let badge: String?
 }
 
 struct SegmentArg: Decodable {
@@ -532,16 +535,60 @@ struct BadgeArgs: Decodable {
   let value: String?
 }
 
+/// The switch in the tab bar's bottom accessory (`set_accessory`): no
+/// segments takes the accessory down.
+struct AccessoryArgs: Decodable {
+  let segments: [SegmentArg]?
+  let selected: String?
+}
+
 /// Lets every touch through to the web view underneath except the ones that
 /// land on the tab bar itself. The tab bar controller's own view covers the
 /// whole screen — that is how it lays its bar out against the safe area — and
 /// without this it would swallow every tap on the page.
 private final class PassThroughView: UIView {
   weak var bar: UIView?
+  /// The bottom accessory's content (the Dashboard's switch), which UIKit
+  /// lays out beside the bar rather than inside it.
+  weak var accessory: UIView?
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
     guard let hit = super.hitTest(point, with: event), let bar = bar else { return nil }
-    return hit.isDescendant(of: bar) ? hit : nil
+    if hit.isDescendant(of: bar) { return hit }
+    if let accessory = accessory, hit.isDescendant(of: accessory) { return hit }
+    return nil
+  }
+}
+
+/// What the tab bar's bottom accessory holds: a native segmented control,
+/// as wide as the accessory's glass lets it be. Laid out again when UIKit
+/// moves the accessory inline with the minimized bar, where it is narrower
+/// and shorter.
+private final class AccessorySwitch: UIView {
+  let control = UISegmentedControl()
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    backgroundColor = .clear
+    addSubview(control)
+  }
+
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    var inline = false
+    if #available(iOS 26.0, *) { inline = traitCollection.tabAccessoryEnvironment == .inline }
+    let inset: CGFloat = inline ? 6 : 8
+    let height = min(bounds.height - inset * 2, inline ? 30 : 34)
+    let width = max(0, bounds.width - inset * 2)
+    control.frame = CGRect(
+      x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width: width, height: max(0, height))
+  }
+
+  override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+    super.traitCollectionDidChange(previous)
+    setNeedsLayout()
   }
 }
 
@@ -554,7 +601,7 @@ private final class PassThroughView: UIView {
 /// behind it. The bar only says what was tapped (`select`, and `add` for the
 /// circle, which is never actually selected). Where that goes is the page's
 /// business, and the page says back which tab is lit (`setSelected`).
-class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
+class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerDelegate {
   private weak var webview: WKWebView?
   private var controller: UITabBarController?
   private var container: PassThroughView?
@@ -929,6 +976,12 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
 
     self.controller = controller
     self.container = container
+    // iOS 26's tab bar shrinks to a pill as the page scrolls down and comes
+    // back as it scrolls up, the bottom accessory taking the room it leaves.
+    if #available(iOS 26.0, *) {
+      controller.tabBarMinimizeBehavior = .onScrollDown
+    }
+    watchScrolling(webview)
     return controller
   }
 
@@ -1007,6 +1060,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     guard !(selectedTab is UISearchTab) else { return }
     trigger("select", data: ["id": selectedTab.identifier])
     tintTabBar()
+    expandBar()
   }
 
   // MARK: - Commands
@@ -1131,7 +1185,11 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       if #available(iOS 18.0, *), let controller = self.controller,
         let tab = controller.tabs.first(where: { $0.identifier == args.id })
       {
+        if controller.selectedTab !== tab { self.expandBar() }
         controller.selectedTab = tab
+      } else {
+        // A page from the drawer: it starts at its top, so the bar is whole.
+        self.expandBar()
       }
       invoke.resolve()
     }
@@ -1196,7 +1254,11 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     guard let bar = self.controller?.tabBar, let host = container.superview else {
       return CGAffineTransform(translationX: 0, y: container.bounds.height)
     }
-    let top = bar.convert(bar.bounds, to: container).minY
+    var top = bar.convert(bar.bounds, to: container).minY
+    // The accessory stands above the bar, and goes down with it.
+    if let accessory = accessorySwitch, accessory.window != nil {
+      top = min(top, accessory.convert(accessory.bounds, to: container).minY - 8)
+    }
     let rise = max(container.bounds.height - top, bar.bounds.height) + 32
     return CGAffineTransform(translationX: 0, y: min(rise, host.bounds.height))
   }
@@ -1312,6 +1374,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
         self.glassButton(button, prominent: prominent)
       }
       button.isEnabled = args.disabled != true
+      self.badge(button, args.badge)
       // A sheet's own head buttons (`sheet-…`) stand on the sheet that
       // covers the page, so a cover never takes them down.
       let onSheet = args.id.hasPrefix("chat-") || args.id.hasPrefix("sheet-")
@@ -1341,6 +1404,42 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
       if fresh, args.id.hasPrefix("dock-"), !button.isHidden { self.riseIn(button) }
       invoke.resolve()
     }
+  }
+
+  /// A count in a red capsule riding the button's top right corner, as on
+  /// an app icon; nil or empty takes it off.
+  private func badge(_ button: UIButton, _ value: String?) {
+    let tag = 0x0BAD6E
+    let existing = button.viewWithTag(tag) as? UILabel
+    guard let value = value, !value.isEmpty else {
+      if let existing = existing {
+        existing.removeFromSuperview()
+        button.accessibilityValue = nil
+      }
+      return
+    }
+    let label = existing ?? {
+      let made = UILabel()
+      made.tag = tag
+      made.textColor = .white
+      made.backgroundColor = .systemRed
+      made.font = UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+      made.textAlignment = .center
+      made.layer.masksToBounds = true
+      made.isUserInteractionEnabled = false
+      button.clipsToBounds = false
+      button.addSubview(made)
+      return made
+    }()
+    label.text = value
+    let height: CGFloat = 18
+    let width = max(height, label.intrinsicContentSize.width + 10)
+    label.frame = CGRect(
+      x: button.bounds.width - width * 0.6, y: -height * 0.3, width: width, height: height)
+    label.layer.cornerRadius = height / 2
+    label.autoresizingMask = [.flexibleLeftMargin, .flexibleBottomMargin]
+    button.bringSubviewToFront(label)
+    button.accessibilityValue = "\(value) waiting"
   }
 
   @objc public func removeButton(_ invoke: Invoke) {
@@ -2290,6 +2389,169 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     host.addSubview(button)
     buttons[id] = button
     return button
+  }
+
+  // MARK: - Minimizing on scroll
+
+  /// The pane the finger last went down on. The page never scrolls the web
+  /// view's own scroll view (it is held still, `holdPageStill`): its panes
+  /// scroll inside it, and WebKit gives each one a scroll view of its own
+  /// (`WKChildScrollView`) in the web view's tree. UIKit minimizes the tab
+  /// bar by watching the page's content scroll view, so that is set to the
+  /// pane under the finger as each touch starts, before it moves.
+  private weak var trackedScroll: UIScrollView?
+  private var scrollWatch: UIGestureRecognizer?
+
+  private func watchScrolling(_ webview: WKWebView) {
+    guard scrollWatch == nil else { return }
+    // Never recognizes anything: it is only asked, at each touch-down,
+    // whether it wants the touch (`shouldReceive`), and always says no, so
+    // the page's own gestures are untouched.
+    let watch = UIPanGestureRecognizer(target: nil, action: nil)
+    watch.cancelsTouchesInView = false
+    watch.delaysTouchesBegan = false
+    watch.delaysTouchesEnded = false
+    watch.delegate = self
+    webview.addGestureRecognizer(watch)
+    scrollWatch = watch
+  }
+
+  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+    guard gestureRecognizer === scrollWatch else { return true }
+    if let webview = webview {
+      let point = touch.location(in: webview)
+      if let pane = paneUnder(point, in: webview) { adopt(pane) }
+    }
+    return false
+  }
+
+  func gestureRecognizer(
+    _ gestureRecognizer: UIGestureRecognizer,
+    shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+  ) -> Bool {
+    gestureRecognizer === scrollWatch
+  }
+
+  /// The innermost scroll view under a point that scrolls up and down:
+  /// a carousel that only scrolls sideways is passed over for the pane it
+  /// sits in.
+  private func paneUnder(_ point: CGPoint, in webview: WKWebView) -> UIScrollView? {
+    var best: UIScrollView?
+    var bestArea = CGFloat.greatestFiniteMagnitude
+    var stack: [UIView] = webview.scrollView.subviews
+    while let view = stack.popLast() {
+      if view.isHidden || view.alpha < 0.01 { continue }
+      if let scroll = view as? UIScrollView, scroll !== webview.scrollView,
+        scroll.contentSize.height > scroll.bounds.height + 1
+      {
+        let frame = scroll.convert(scroll.bounds, to: webview)
+        let area = frame.width * frame.height
+        if frame.contains(point), area < bestArea {
+          best = scroll
+          bestArea = area
+        }
+      }
+      stack.append(contentsOf: view.subviews)
+    }
+    return best
+  }
+
+  private func adopt(_ scroll: UIScrollView) {
+    guard scroll !== trackedScroll, let controller = controller else { return }
+    trackedScroll = scroll
+    var pages = controller.viewControllers ?? []
+    if let shown = controller.selectedViewController, !pages.contains(shown) { pages.append(shown) }
+    for page in pages {
+      page.setContentScrollView(scroll, for: .bottom)
+    }
+  }
+
+  /// The whole bar back, as at the top of a page: a new page starts there.
+  /// UIKit has no call for it; asking it never to minimize, then to minimize
+  /// on scroll again, brings the bar back out.
+  private func expandBar() {
+    guard #available(iOS 26.0, *), let controller = controller,
+      controller.tabBarMinimizeBehavior != .never
+    else { return }
+    // The next touch hands the new page's pane over afresh.
+    trackedScroll = nil
+    controller.tabBarMinimizeBehavior = .never
+    DispatchQueue.main.async {
+      controller.tabBarMinimizeBehavior = .onScrollDown
+    }
+  }
+
+  // MARK: - The bottom accessory
+
+  /// The switch in the tab bar's bottom accessory (the Dashboard's Wealth
+  /// and Spending): above the whole bar at the top of the page, inline
+  /// beside the minimized bar once it has shrunk.
+  private var accessorySwitch: AccessorySwitch?
+  private var accessoryIds: [String] = []
+
+  /// Puts the accessory up with these segments, or takes it down when there
+  /// are none. Answers whether it is up, and how much taller than the bar
+  /// alone the bottom of the screen it covers is.
+  @objc public func setAccessory(_ invoke: Invoke) {
+    let args = try? invoke.parseArgs(AccessoryArgs.self)
+    DispatchQueue.main.async {
+      guard #available(iOS 26.0, *), let controller = self.install(), let host = self.container?.superview
+      else {
+        invoke.resolve(["placed": false, "height": 0])
+        return
+      }
+      let segments = args?.segments ?? []
+      if segments.isEmpty {
+        if controller.bottomAccessory != nil { controller.setBottomAccessory(nil, animated: true) }
+        self.accessorySwitch = nil
+        self.accessoryIds = []
+        self.container?.accessory = nil
+        invoke.resolve(["placed": false, "height": 0])
+        return
+      }
+      let ids = segments.map { $0.id }
+      let content: AccessorySwitch
+      if let existing = self.accessorySwitch, controller.bottomAccessory != nil {
+        content = existing
+      } else {
+        content = AccessorySwitch()
+        content.control.addTarget(self, action: #selector(self.accessoryPicked(_:)), for: .valueChanged)
+        self.accessorySwitch = content
+        self.container?.accessory = content
+        controller.setBottomAccessory(UITabAccessory(contentView: content), animated: true)
+      }
+      let control = content.control
+      if ids != self.accessoryIds || control.numberOfSegments != segments.count {
+        control.removeAllSegments()
+        for (place, segment) in segments.enumerated() {
+          control.insertSegment(withTitle: segment.title, at: place, animated: false)
+        }
+        self.accessoryIds = ids
+      }
+      if let selected = args?.selected, let place = ids.firstIndex(of: selected) {
+        if control.selectedSegmentIndex != place { control.selectedSegmentIndex = place }
+      } else if control.selectedSegmentIndex == UISegmentedControl.noSegment {
+        control.selectedSegmentIndex = 0
+      }
+      controller.view.layoutIfNeeded()
+      let bar = controller.tabBar
+      let barTop = bar.convert(bar.bounds, to: host).minY
+      var extra: CGFloat = 0
+      if content.window != nil, content.bounds.height > 1 {
+        let top = content.convert(content.bounds, to: host).minY
+        if top < barTop { extra = barTop - top }
+      }
+      // Not laid out yet (it is still coming in): about what UIKit gives it.
+      if extra < 1 { extra = 56 }
+      invoke.resolve(["placed": true, "height": Double(extra)])
+    }
+  }
+
+  @objc private func accessoryPicked(_ control: UISegmentedControl) {
+    let place = control.selectedSegmentIndex
+    guard place >= 0, place < accessoryIds.count else { return }
+    UISelectionFeedbackGenerator().selectionChanged()
+    trigger("accessory", data: ["action": accessoryIds[place]])
   }
 
   @objc public func setBadge(_ invoke: Invoke) {

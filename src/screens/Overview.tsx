@@ -7,7 +7,8 @@ import { BigMoney, CountMoney } from '../components/Money';
 import { Donut, FlowDiverge, Sparkline, SplitBar } from '../components/charts';
 import { TransactionRow } from '../components/TransactionRow';
 import { AccountMark, MerchantLogo, accountTint } from '../components/MerchantLogo';
-import { Button, Card, CardHead, Empty, Meter, Segmented, type SegmentOption } from '../components/ui';
+import { Button, Card, CardHead, Empty, GlassAction, Meter, Segmented, type SegmentOption } from '../components/ui';
+import { onIOS, onNativeAccessory, setNativeAccessory } from '../lib/nativeTabs';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
@@ -55,7 +56,7 @@ const sleeveOf = (kind: HoldingKind): InvestmentTab => (isDeposit(kind) ? 'depos
 
 export function Overview({
   onOpenTransaction, onAddTransaction, onGoTransactions, onOpenAccount, onOpenCategory,
-  onGoInvestments, onGoDebts, onGoAccounts, onGoPlanned,
+  onGoInvestments, onGoDebts, onGoAccounts, onGoPlanned, onOpenInbox, showing,
 }: {
   onOpenTransaction: (tx: Transaction) => void;
   onAddTransaction: () => void;
@@ -70,10 +71,15 @@ export function Overview({
   onGoAccounts: () => void;
   /** Off to the planned payments, from the card that previews them. */
   onGoPlanned: () => void;
+  /** Opens the Inbox, from the circle at the head's right. */
+  onOpenInbox: () => void;
+  /** Whether the Dashboard is the page on show: the phone keeps every tab
+   *  mounted, and only the one on show puts its switch in the tab bar. */
+  showing: boolean;
 }) {
   const {
     overview, accounts, holdings, debts, plans, month, setMonth, span, setSpan,
-    listTransactions, revision, people: faces,
+    listTransactions, revision, people: faces, captures,
   } = useStore();
   const [recent, setRecent] = useState<Transaction[]>([]);
   const [portfolioLine, setPortfolioLine] = useState<Paise[] | null>(null);
@@ -201,6 +207,34 @@ export function Overview({
   const showWealth = !phone || view === 'wealth';
   const showSpending = !phone || view === 'spending';
 
+  /* On iOS 26 the switch is UIKit's, in the tab bar's bottom accessory:
+     above the bar at the top of the page, and beside it once scrolling has
+     shrunk the bar. The head's right is then the Inbox. Assumed up on iOS
+     until UIKit says it can't (before iOS 26), so the head doesn't swap. */
+  const [inAccessory, setInAccessory] = useState(onIOS);
+  const nativeSwitch = phone && onIOS;
+  useEffect(() => {
+    if (!nativeSwitch || !showing) return;
+    let live = true;
+    setNativeAccessory({
+      segments: VIEWS.map((v) => ({ id: v.value, title: v.label })), selected: view,
+    }).then((placed) => live && setInAccessory(placed));
+    return () => {
+      live = false;
+    };
+  }, [nativeSwitch, showing, view]);
+  // Down again when another page comes to the front, or the phone layout goes.
+  useEffect(() => {
+    if (!nativeSwitch || !showing) return;
+    const off = onNativeAccessory((id) => {
+      if (id === 'wealth' || id === 'spending') setView(id);
+    });
+    return () => {
+      off.then((x) => x.unregister()).catch(() => {});
+      void setNativeAccessory(null);
+    };
+  }, [nativeSwitch, showing]);
+
   if (!overview || !stats) return null;
 
 
@@ -230,10 +264,15 @@ export function Overview({
       <header className="screen-head ov-head">
         <h1>Dashboard</h1>
         {!phone && <MonthNav month={month} onChange={setMonth} span={span} onSpanChange={setSpan} />}
-        {/* On the phone the switch sits on the title's line at the right.
-            On iOS it is UIKit's own segmented control laid over this one
-            (lib/nativeGlass), so it stays sharp above the glass bar. */}
-        {phone && (
+        {/* With the switch down in the tab bar, the head's right opens the
+            Inbox, badged with what is waiting there. */}
+        {phone && inAccessory && (
+          <GlassAction icon="inbox" symbol="tray" label="Inbox" onClick={onOpenInbox} badge={captures.length} />
+        )}
+        {/* Elsewhere on the phone the switch sits on the title's line at the
+            right. Before iOS 26 it is UIKit's own segmented control laid over
+            this one (lib/nativeGlass), so it stays sharp above the glass bar. */}
+        {phone && !inAccessory && (
           <div className="glass-segmented" data-glass-id="views">
             <Segmented options={VIEWS} value={view} onChange={setView} name="ov-view" size="sm" />
           </div>

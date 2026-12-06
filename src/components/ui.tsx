@@ -1146,12 +1146,22 @@ export function GlassMenu({ items, label = 'More' }: { items: MenuItem[]; label?
  *  (Ask's new chat): the ⋯'s place and look, with its own symbol, drawn by
  *  UIKit on iOS (`findMore` in lib/nativeGlass). */
 export function GlassAction({
-  icon, symbol, label, onClick, disabled,
-}: { icon: string; symbol: string; label: string; onClick: () => void; disabled?: boolean }) {
+  icon, symbol, label, onClick, disabled, badge,
+}: {
+  icon: string; symbol: string; label: string; onClick: () => void; disabled?: boolean;
+  /** A count in a red badge on the circle's corner (the Inbox's waiting
+   *  captures); nothing at zero. */
+  badge?: number;
+}) {
+  const count = badge && badge > 0 ? (badge > 99 ? '99+' : String(badge)) : '';
   return (
-    <div className="glass-menu" data-glass-menu="[]" data-glass-symbol={symbol}>
-      <button type="button" className="more-trigger" onClick={onClick} aria-label={label} title={label} disabled={disabled}>
+    <div className="glass-menu" data-glass-menu="[]" data-glass-symbol={symbol} data-glass-badge={count}>
+      <button
+        type="button" className="more-trigger" onClick={onClick} disabled={disabled} title={label}
+        aria-label={count ? `${label}, ${count} waiting` : label}
+      >
         <Icon name={icon} size={22} />
+        {count && <span className="glass-badge" aria-hidden>{count}</span>}
       </button>
     </div>
   );

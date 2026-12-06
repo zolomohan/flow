@@ -2,8 +2,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from './Icon';
 import { useStore } from '../lib/store';
 import { spring } from '../lib/motion';
-import { useEffect, useRef } from 'react';
-import { onIOS, onNativeToast, setNativeToasts } from '../lib/nativeTabs';
+import { useEffect, useRef, useState } from 'react';
+import { ACCESSORY_CHANGED, onIOS, onNativeToast, setNativeToasts } from '../lib/nativeTabs';
 import { setCaptureReviewOpen, useCaptureReviewOpen } from '../lib/captureReview';
 
 /** The one toast that stays: captures waiting on you, until they are
@@ -102,6 +102,13 @@ function NativeToasts({ showReview }: { showReview: boolean }) {
   const review = useReviewToast(showReview);
   const latest = useRef(toasts);
   latest.current = toasts;
+  // The tab bar's accessory going up or down moves the foot of the stack.
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    const bump = () => setLift((n) => n + 1);
+    window.addEventListener(ACCESSORY_CHANGED, bump);
+    return () => window.removeEventListener(ACCESSORY_CHANGED, bump);
+  }, []);
   useEffect(() => {
     setNativeToasts({
       toasts: [
@@ -115,11 +122,11 @@ function NativeToasts({ showReview }: { showReview: boolean }) {
         // bar), with any that come and go above it.
         ...(review ? [{ id: REVIEW_ID, tone: 'review', message: review, button: 'Review' }] : []),
       ],
-      bottom: measure('var(--tabs-h, 0px)') + 10,
+      bottom: measure('calc(var(--tabs-h, 0px) + var(--tab-acc-h, 0px))') + 10,
       left: measure('var(--tabs-left, 12px)'),
       width: measure('var(--tabs-w, calc(100vw - 24px))'),
     });
-  }, [toasts, review]);
+  }, [toasts, review, lift]);
   useEffect(() => {
     const off = onNativeToast((id) => {
       if (id === REVIEW_ID) return setCaptureReviewOpen(true);

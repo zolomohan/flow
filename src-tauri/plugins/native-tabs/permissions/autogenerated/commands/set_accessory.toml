@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-set-accessory"
+description = "Enables the set_accessory command without any pre-configured scope."
+commands.allow = ["set_accessory"]
+
+[[permission]]
+identifier = "deny-set-accessory"
+description = "Denies the set_accessory command without any pre-configured scope."
+commands.deny = ["set_accessory"]
