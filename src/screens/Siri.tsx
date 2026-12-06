@@ -537,6 +537,16 @@ function ReviewCard({
       {capture.said && capture.said !== tx.merchant && <p className="rv-said">“{capture.said}”</p>}
 
       <div className={`rv-actions${onReview ? ' has-three' : ''}`}>
+        <button type="button" className="rv-edit" onClick={onEdit}>
+          <Icon name="pencil" size={15} />
+          Edit
+        </button>
+        {onReview && (
+          <button type="button" className="rv-review" onClick={onReview}>
+            <Icon name="sparkles" size={15} />
+            Review
+          </button>
+        )}
         <button
           type="button"
           className="rv-accept"
@@ -553,16 +563,6 @@ function ReviewCard({
         >
           <Icon name="check" size={15} />
           {accepting ? 'Logging…' : 'Accept'}
-        </button>
-        {onReview && (
-          <button type="button" className="rv-review" onClick={onReview}>
-            <Icon name="sparkles" size={15} />
-            Review
-          </button>
-        )}
-        <button type="button" className="rv-edit" onClick={onEdit}>
-          <Icon name="pencil" size={15} />
-          Edit
         </button>
       </div>
     </article>
