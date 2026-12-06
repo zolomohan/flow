@@ -124,6 +124,10 @@ pub struct Reading {
     /// The id of a recent posting this is the same payment as.
     pub duplicate_of: Option<String>,
     pub sure: bool,
+    /// For whoever reviews it, when it isn't posted unseen: what Claude
+    /// couldn't tell, or that it only wants a second look. None when sure.
+    #[serde(default)]
+    pub review: Option<String>,
     /// Parts filed under different categories, when the capture says so.
     #[serde(default)]
     pub splits: Vec<ReadSplit>,
@@ -166,7 +170,7 @@ fn schema(ctx: &Context) -> Value {
         "additionalProperties": false,
         "required": ["is_transaction", "said", "kind", "amount", "account", "to_account",
                      "category", "merchant", "when", "note", "duplicate_of", "sure",
-                     "splits", "shares"],
+                     "review", "splits", "shares"],
         "properties": {
             "is_transaction": { "type": "boolean" },
             "said": { "type": "string" },
@@ -180,6 +184,7 @@ fn schema(ctx: &Context) -> Value {
             "note": { "type": ["string", "null"] },
             "duplicate_of": { "type": ["string", "null"] },
             "sure": { "type": "boolean" },
+            "review": { "type": ["string", "null"] },
             "splits": {
                 "type": "array",
                 "items": {
@@ -265,6 +270,14 @@ you. Spell people as the People list does. Otherwise an empty list.\n\
 counterparty or account, within a day or two), or null.\n\
 - sure is true only when the amount, account and category are all clear from the capture \
 and the book, with no guessing between options.\n\
+- review: whenever sure is false, the amount, account or category is null, is_transaction is false, or there are \
+splits or shares, one short plain sentence for the person who will check it, saying exactly \
+what you couldn't tell and why, so they know where to look: \"The screen doesn't say which \
+card paid.\", \"Could be Groceries or Snacks: the bill doesn't itemise.\", \"No amount in \
+what was said.\", \"I don't see a payment here, only an order status.\". When everything is \
+filled and you only want a second look, say so and why: \"Just a second opinion: the \
+merchant name is cut off.\". Name the gap, never restate the transaction. Null when sure is \
+true and there is nothing to check.\n\
 - What the person added beside a picture is theirs: follow it over what the picture shows.\n\n\
 Accounts:\n{}\n\nExpense categories:\n{}\n\nIncome categories:\n{}\n\nKnown merchants:\n{}\n\n\
 People and how money with them is filed:\n{}",

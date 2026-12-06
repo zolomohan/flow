@@ -522,7 +522,7 @@ const targetOf = (tx: Transaction): RefundTarget => ({
 export type SplitFocus = 'people' | 'categories' | 'debt';
 
 export function TransactionSheet({
-  open, onClose, editing, draft, splitFocus, onSubmit,
+  open, onClose, editing, draft, splitFocus, onSubmit, notice,
 }: {
   open: boolean;
   onClose: () => void;
@@ -537,6 +537,8 @@ export function TransactionSheet({
    * deleted while this is set.
    */
   onSubmit?: (input: TransactionInput) => void;
+  /** Said above the form: why Claude held a capture back for review. */
+  notice?: string | null;
 }) {
   const {
     accounts, categories, labels, debts, saveTransaction, toast, settings,
@@ -2021,6 +2023,12 @@ export function TransactionSheet({
         </>
       }
     >
+      {notice && !page && (
+        <p className="tx-notice">
+          <Icon name="sparkles" size={14} />
+          <span>{notice}</span>
+        </p>
+      )}
       <AnimatePresence mode="wait" initial={false} custom={back ? -1 : 1}>
         {page ? (
           <motion.div

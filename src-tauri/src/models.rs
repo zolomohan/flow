@@ -383,6 +383,9 @@ pub struct Capture {
     pub shares: Vec<TransactionShareInput>,
     /// Why Claude couldn't read it, when it couldn't.
     pub problem: Option<String>,
+    /// What Claude says to check, when it held the capture back: what it
+    /// couldn't tell, or that it only wants a second look.
+    pub review: Option<String>,
 }
 
 /// What one read of the drop file did.
