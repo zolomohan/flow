@@ -4,18 +4,6 @@ import { useStore } from '../lib/store';
 import { spring } from '../lib/motion';
 import { useEffect, useRef, useState } from 'react';
 import { ACCESSORY_CHANGED, onIOS, onNativeToast, setNativeToasts } from '../lib/nativeTabs';
-import { setCaptureReviewOpen, useCaptureReviewOpen } from '../lib/captureReview';
-
-/** The one toast that stays: captures waiting on you, until they are
- *  reviewed (or the panel for it is up). Only where `here` says: the
- *  Dashboard, not the splash or any other page. */
-const REVIEW_ID = 'captures-review';
-function useReviewToast(here: boolean) {
-  const { captures } = useStore();
-  const open = useCaptureReviewOpen();
-  const n = captures.length;
-  return here && n > 0 && !open ? `${n} ${n === 1 ? 'capture' : 'captures'} to review` : null;
-}
 
 /** A length the shell keeps in a custom property (`--tabs-h`), resolved. */
 function measure(css: string): number {
@@ -28,28 +16,14 @@ function measure(css: string): number {
   return w;
 }
 
-export function Toasts({ showReview }: { showReview: boolean }) {
+/* What waits in the Inbox has no toast of its own: the Dashboard's Inbox
+   button carries the count. */
+export function Toasts() {
   const { toasts, dismissToast } = useStore();
-  const review = useReviewToast(showReview);
-  if (onIOS) return <NativeToasts showReview={showReview} />;
+  if (onIOS) return <NativeToasts />;
   return (
     <div className="toasts">
       <AnimatePresence initial={false}>
-        {review && (
-          <motion.div
-            key={REVIEW_ID}
-            layout
-            className="toast toast-review"
-            initial={{ opacity: 0, y: 20, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.96 }}
-            transition={spring}
-          >
-            <Icon name="sparkles" size={15} />
-            <span className="toast-text">{review}</span>
-            <button className="toast-action" onClick={() => setCaptureReviewOpen(true)}>Review</button>
-          </motion.div>
-        )}
         {toasts.map((toast) => (
           <motion.div
             key={toast.id}
@@ -97,9 +71,8 @@ export function Toasts({ showReview }: { showReview: boolean }) {
 /** On the iPhone the toasts are UIKit's, real Liquid Glass capsules over
  *  everything, stacked just above the tab bar (or the home indicator on a
  *  page without one), as wide as the bar's glass. */
-function NativeToasts({ showReview }: { showReview: boolean }) {
+function NativeToasts() {
   const { toasts, dismissToast } = useStore();
-  const review = useReviewToast(showReview);
   const latest = useRef(toasts);
   latest.current = toasts;
   // The tab bar's accessory going up or down moves the foot of the stack.
@@ -111,25 +84,19 @@ function NativeToasts({ showReview }: { showReview: boolean }) {
   }, []);
   useEffect(() => {
     setNativeToasts({
-      toasts: [
-        ...toasts.map((t) => ({
-          id: String(t.id),
-          tone: t.tone,
-          message: t.message,
-          button: t.action?.label ?? (t.undo ? 'Undo' : undefined),
-        })),
-        // Last, so it is held at the foot of the stack (nearest the tab
-        // bar), with any that come and go above it.
-        ...(review ? [{ id: REVIEW_ID, tone: 'review', message: review, button: 'Review' }] : []),
-      ],
+      toasts: toasts.map((t) => ({
+        id: String(t.id),
+        tone: t.tone,
+        message: t.message,
+        button: t.action?.label ?? (t.undo ? 'Undo' : undefined),
+      })),
       bottom: measure('calc(var(--tabs-h, 0px) + var(--tab-acc-h, 0px))') + 10,
       left: measure('var(--tabs-left, 12px)'),
       width: measure('var(--tabs-w, calc(100vw - 24px))'),
     });
-  }, [toasts, review, lift]);
+  }, [toasts, lift]);
   useEffect(() => {
     const off = onNativeToast((id) => {
-      if (id === REVIEW_ID) return setCaptureReviewOpen(true);
       const toast = latest.current.find((t) => String(t.id) === id);
       if (!toast) return;
       if (toast.action) toast.action.run();

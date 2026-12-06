@@ -323,8 +323,8 @@ function Shell() {
   // Receipts, screenshots and statements shared to Flow from other apps.
   // On the phone, Ask is the quick chat, carried on with what was shared.
   useSharedInbox(ready, () => (phone ? openChatAsIs() : setRoute('ask')));
-  // A toast's Review button opens the capture in the review panel
-  // (`CaptureReview`, mounted below), over whatever page is up.
+  // A toast's Review button opens one capture (`CaptureReview`, mounted
+  // below), over whatever page is up.
   const { viewTransaction, setViewTransaction } = useStore();
   /* The tab under the pages pushed over it on the phone: the last one shown.
      Back from a page lands on it whenever the trail goes back to it. */
@@ -1257,7 +1257,7 @@ function Shell() {
       <CaptureReview />
       {/* "N captures to review" only on the Dashboard, once the splash has
           gone and nothing is up over it. */}
-      <Toasts showReview={!splashUp && route === 'overview' && !addChatUp && !txOpen} />
+      <Toasts />
     </div>
   );
 }
