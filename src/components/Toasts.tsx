@@ -7,13 +7,14 @@ import { onIOS, onNativeToast, setNativeToasts } from '../lib/nativeTabs';
 import { setCaptureReviewOpen, useCaptureReviewOpen } from '../lib/captureReview';
 
 /** The one toast that stays: captures waiting on you, until they are
- *  reviewed (or the panel for it is up). */
+ *  reviewed (or the panel for it is up). Only where `here` says: the
+ *  Dashboard, not the splash or any other page. */
 const REVIEW_ID = 'captures-review';
-function useReviewToast() {
+function useReviewToast(here: boolean) {
   const { captures } = useStore();
   const open = useCaptureReviewOpen();
   const n = captures.length;
-  return n > 0 && !open ? `${n} ${n === 1 ? 'capture' : 'captures'} to review` : null;
+  return here && n > 0 && !open ? `${n} ${n === 1 ? 'capture' : 'captures'} to review` : null;
 }
 
 /** A length the shell keeps in a custom property (`--tabs-h`), resolved. */
@@ -27,10 +28,10 @@ function measure(css: string): number {
   return w;
 }
 
-export function Toasts() {
+export function Toasts({ showReview }: { showReview: boolean }) {
   const { toasts, dismissToast } = useStore();
-  const review = useReviewToast();
-  if (onIOS) return <NativeToasts />;
+  const review = useReviewToast(showReview);
+  if (onIOS) return <NativeToasts showReview={showReview} />;
   return (
     <div className="toasts">
       <AnimatePresence initial={false}>
@@ -96,9 +97,9 @@ export function Toasts() {
 /** On the iPhone the toasts are UIKit's, real Liquid Glass capsules over
  *  everything, stacked just above the tab bar (or the home indicator on a
  *  page without one), as wide as the bar's glass. */
-function NativeToasts() {
+function NativeToasts({ showReview }: { showReview: boolean }) {
   const { toasts, dismissToast } = useStore();
-  const review = useReviewToast();
+  const review = useReviewToast(showReview);
   const latest = useRef(toasts);
   latest.current = toasts;
   useEffect(() => {

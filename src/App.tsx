@@ -1238,7 +1238,9 @@ function Shell() {
         onOpenTransaction={showTransaction}
       />
       <CaptureReview />
-      <Toasts />
+      {/* "N captures to review" only on the Dashboard, once the splash has
+          gone and nothing is up over it. */}
+      <Toasts showReview={!splashUp && route === 'overview' && !addChatUp && !txOpen} />
     </div>
   );
 }
