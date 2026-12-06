@@ -124,6 +124,11 @@ pub struct Reading {
     /// The id of a recent posting this is the same payment as.
     pub duplicate_of: Option<String>,
     pub sure: bool,
+    /// Why it should be looked at before it is posted, in one short sentence
+    /// for whoever reviews it: what is missing, or what was guessed. Empty
+    /// when there is nothing to check.
+    #[serde(default)]
+    pub review: String,
     /// Parts filed under different categories, when the capture says so.
     #[serde(default)]
     pub splits: Vec<ReadSplit>,
@@ -166,7 +171,7 @@ fn schema(ctx: &Context) -> Value {
         "additionalProperties": false,
         "required": ["is_transaction", "said", "kind", "amount", "account", "to_account",
                      "category", "merchant", "when", "note", "duplicate_of", "sure",
-                     "splits", "shares"],
+                     "review", "splits", "shares"],
         "properties": {
             "is_transaction": { "type": "boolean" },
             "said": { "type": "string" },
@@ -180,6 +185,7 @@ fn schema(ctx: &Context) -> Value {
             "note": { "type": ["string", "null"] },
             "duplicate_of": { "type": ["string", "null"] },
             "sure": { "type": "boolean" },
+            "review": { "type": "string" },
             "splits": {
                 "type": "array",
                 "items": {
@@ -265,6 +271,12 @@ you. Spell people as the People list does. Otherwise an empty list.\n\
 counterparty or account, within a day or two), or null.\n\
 - sure is true only when the amount, account and category are all clear from the capture \
 and the book, with no guessing between options.\n\
+- review: when sure is false, or when the capture is split or shared, or when is_transaction \
+is false, one short plain sentence telling whoever checks it what to look at. Say what is \
+missing (\"No account: the screenshot doesn't show how it was paid.\"), what was guessed \
+(\"Guessed Groceries; it could be Household.\"), or, when it all looks right and only wants \
+a second look, say just that (\"Looks right, just a second look at the items.\"). No more \
+than about 15 words. An empty string when sure is true and there is nothing to check.\n\
 - What the person added beside a picture is theirs: follow it over what the picture shows.\n\n\
 Accounts:\n{}\n\nExpense categories:\n{}\n\nIncome categories:\n{}\n\nKnown merchants:\n{}\n\n\
 People and how money with them is filed:\n{}",

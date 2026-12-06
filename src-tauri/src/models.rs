@@ -383,6 +383,9 @@ pub struct Capture {
     pub shares: Vec<TransactionShareInput>,
     /// Why Claude couldn't read it, when it couldn't.
     pub problem: Option<String>,
+    /// Why Claude wants it reviewed: what is missing, what was guessed, or
+    /// just a second look.
+    pub review: Option<String>,
 }
 
 /// What one read of the drop file did.

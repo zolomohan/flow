@@ -164,6 +164,7 @@ export function Siri({
         open={!!reviewed}
         onClose={() => setReviewing(null)}
         editing={reviewed ? pendingTransaction(captureInput(reviewed), accounts, categories) : null}
+        notice={reviewed?.problem ?? reviewed?.review ?? null}
         onSubmit={(input) => {
           if (!reviewed) return;
           const id = reviewed.id;
@@ -441,7 +442,9 @@ function CaptureRow({ capture, onOpen }: { capture: Capture; onOpen: () => void 
   );
   const waiting = capture.problem
     ? `Claude couldn't read it: ${capture.problem}`
-    : capture.unresolved.length > 0
+    : capture.review
+      ? capture.review
+      : capture.unresolved.length > 0
       ? `Waiting on ${capture.unresolved.map((w) => MISSING[w] ?? w).join(', ')}`
       : null;
 
@@ -521,6 +524,7 @@ export function CaptureReview() {
         open={!!reviewed}
         onClose={() => setReviewing(null)}
         editing={reviewed ? pendingTransaction(captureInput(reviewed), accounts, categories) : null}
+        notice={reviewed?.problem ?? reviewed?.review ?? null}
         onSubmit={(input) => {
           if (!reviewed) return;
           const id = reviewed.id;
@@ -575,7 +579,14 @@ function ReviewCard({
           {tx.amount ? money(tx.amount) : '—'}
         </span>
       </div>
-      {capture.problem && <p className="rv-problem">{capture.problem}</p>}
+      {capture.problem ? (
+        <p className="rv-problem">{capture.problem}</p>
+      ) : capture.review ? (
+        <p className="rv-reason">
+          <Icon name="sparkles" size={13} />
+          <span>{capture.review}</span>
+        </p>
+      ) : null}
       <div className="rv-actions">
         <button type="button" className="rv-dismiss" onClick={onDismiss}>Dismiss</button>
         <button type="button" className="rv-review" onClick={onReview}>

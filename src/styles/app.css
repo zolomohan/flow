@@ -10569,3 +10569,18 @@ html:not(#_) .tx-detail-amount.is-income { color: var(--income); }
   color: var(--ink-2);
   background: var(--surface-2);
 }
+
+/* Why Claude wants a capture looked at, in its own words. */
+.rv-reason {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-2);
+  background: color-mix(in srgb, var(--amber) 10%, transparent);
+}
+.rv-reason svg { flex: none; margin-top: 2px; color: var(--amber); }

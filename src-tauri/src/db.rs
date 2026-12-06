@@ -606,6 +606,8 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "captures", "shares", "shares TEXT NOT NULL DEFAULT ''")?;
     // Why Claude couldn't read it, when it couldn't, so the Inbox can say.
     add_column_if_missing(conn, "captures", "problem", "problem TEXT NOT NULL DEFAULT ''")?;
+    // Why Claude wants it looked at, in its words, for whoever reviews it.
+    add_column_if_missing(conn, "captures", "review", "review TEXT NOT NULL DEFAULT ''")?;
     // Every label a book already has is one it shows: silence is asked for,
     // never inherited, so the default is exactly right for all of them.
     add_column_if_missing(conn, "labels", "silent", "silent INTEGER NOT NULL DEFAULT 0")?;

@@ -1092,6 +1092,9 @@ export interface Capture {
   shares: TransactionShareInput[];
   /** Why Claude couldn't read it, when it couldn't. */
   problem: string | null;
+  /** Why Claude wants it reviewed: what is missing, what it guessed, or
+   *  just a second look. */
+  review: string | null;
 }
 
 /** What one read of the drop file did. */

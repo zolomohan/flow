@@ -1673,7 +1673,7 @@ pub fn list(conn: &Connection, status: &str) -> Result<Vec<Capture>> {
                     COALESCE(t.merchant, c.merchant),
                     COALESCE(t.occurred_at, c.occurred_at),
                     COALESCE(t.note, c.note),
-                    c.unresolved, c.splits, c.shares, c.problem
+                    c.unresolved, c.splits, c.shares, c.problem, c.review
              FROM captures c
              LEFT JOIN transactions t   ON t.id = c.transaction_id
              LEFT JOIN accounts ta      ON ta.id = t.account_id
@@ -1694,6 +1694,7 @@ pub fn list(conn: &Connection, status: &str) -> Result<Vec<Capture>> {
             let splits: String = r.get(22)?;
             let shares: String = r.get(23)?;
             let problem: String = r.get(24)?;
+            let review: String = r.get(25)?;
             Ok(Capture {
                 id: r.get(0)?,
                 said: r.get(1)?,
@@ -1725,6 +1726,7 @@ pub fn list(conn: &Connection, status: &str) -> Result<Vec<Capture>> {
                 splits: serde_json::from_str(&splits).unwrap_or_default(),
                 shares: serde_json::from_str(&shares).unwrap_or_default(),
                 problem: Some(problem).filter(|p| !p.is_empty()),
+                review: Some(review).filter(|p| !p.is_empty()),
             })
         })
         .map_err(oops)?
@@ -2682,6 +2684,19 @@ mod tests {
     }
 
     #[test]
+    fn a_capture_held_for_review_says_why() {
+        let conn = book();
+        let id = save_unread(&conn, "a picture", "share").unwrap();
+        let mut read = claude_read(450.0, false);
+        read.review = "No account: the screenshot doesn't show how it was paid.".into();
+        let done = file_reading(&conn, &id, Ok(read)).unwrap();
+        assert_eq!(done.status, "pending");
+        assert_eq!(done.summary, "No account: the screenshot doesn't show how it was paid.");
+        let held = list(&conn, "pending").unwrap();
+        assert_eq!(held[0].review.as_deref(), Some("No account: the screenshot doesn't show how it was paid"));
+    }
+
+    #[test]
     fn a_split_bill_waits_in_the_inbox_with_its_parts_and_people() {
         let conn = book();
         let id = save_unread(&conn, "split with Priya", "share").unwrap();
@@ -2809,6 +2824,13 @@ pub fn file_reading(
         .map_err(oops)?;
         Ok(Ingested { id: id.into(), status: status.into(), transaction_id: tx, summary })
     };
+    // Why Claude wants it looked at, kept for the Inbox and said in the toast.
+    let review = match &reading {
+        Ok(r) => r.review.trim().trim_end_matches('.').to_string(),
+        Err(_) => String::new(),
+    };
+    conn.execute("UPDATE captures SET review = ?2 WHERE id = ?1", params![id, review]).map_err(oops)?;
+    let because = |fallback: String| if review.is_empty() { fallback } else { format!("{review}.") };
 
     let (spoken, sure, failed) = match &reading {
         Ok(r) => {
@@ -2827,7 +2849,7 @@ pub fn file_reading(
                         "pending",
                         None,
                         "not sure it's a transaction",
-                        "Claude didn't see a payment in it, so it's waiting in the Inbox.".into(),
+                        because("Claude didn't see a payment in it, so it's waiting in the Inbox.".into()),
                     );
                 }
                 return done("dismissed", None, "not a transaction", "Not a transaction, so nothing was logged.".into());
@@ -2892,7 +2914,12 @@ pub fn file_reading(
         let with: Vec<&str> = shares.iter().map(|s| s.counterparty.as_str()).collect();
         let what = if with.is_empty() { "Split".to_string() } else { format!("Split with {}", with.join(", ")) };
         let unresolved = if r.unresolved.is_empty() { "confirm".to_string() } else { r.unresolved.join(",") };
-        return done("pending", None, &unresolved, format!("{what}: waiting in the Inbox for you to check."));
+        let summary = if review.is_empty() {
+            format!("{what}: waiting in the Inbox for you to check.")
+        } else {
+            format!("{what}. {review}.")
+        };
+        return done("pending", None, &unresolved, summary);
     }
 
     let figure = format!("₹{:.2}", r.amount as f64 / 100.0);
@@ -2914,9 +2941,11 @@ pub fn file_reading(
     let unresolved = r.unresolved.join(",");
     let summary = match (&failed, r.unresolved.is_empty()) {
         (Some(e), _) => format!("Saved for review. Claude couldn't read it: {e}"),
-        (None, true) if !auto(conn)? => format!("{figure} at {} is waiting for you to confirm.", r.merchant),
-        (None, true) => "Saved for review: Claude wasn't sure.".into(),
-        (None, false) => format!("Saved for review: {}.", r.unresolved.join(", ")),
+        (None, true) if !auto(conn)? && review.is_empty() => {
+            format!("{figure} at {} is waiting for you to confirm.", r.merchant)
+        }
+        (None, true) => because("Saved for review: Claude wasn't sure.".into()),
+        (None, false) => because(format!("Saved for review: {}.", r.unresolved.join(", "))),
     };
     // Complete but held back: say why it waits, so the Inbox doesn't read empty.
     let unresolved = if unresolved.is_empty() { "confirm".to_string() } else { unresolved };

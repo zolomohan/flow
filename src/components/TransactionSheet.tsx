@@ -522,7 +522,7 @@ const targetOf = (tx: Transaction): RefundTarget => ({
 export type SplitFocus = 'people' | 'categories' | 'debt';
 
 export function TransactionSheet({
-  open, onClose, editing, draft, splitFocus, onSubmit,
+  open, onClose, editing, draft, splitFocus, onSubmit, notice,
 }: {
   open: boolean;
   onClose: () => void;
@@ -537,6 +537,8 @@ export function TransactionSheet({
    * deleted while this is set.
    */
   onSubmit?: (input: TransactionInput) => void;
+  /** What to check, said under the title: why Claude wants it reviewed. */
+  notice?: string | null;
 }) {
   const {
     accounts, categories, labels, debts, saveTransaction, toast, settings,
@@ -1869,7 +1871,7 @@ export function TransactionSheet({
       // form, so it rides with the sheet's own chrome.
       aside={editing?.id && !onSubmit ? <TransactionId id={editing.id} /> : undefined}
       title={heading.title}
-      subtitle={heading.subtitle}
+      subtitle={notice || heading.subtitle}
       width={1040}
       footer={
         <>
