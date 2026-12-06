@@ -296,9 +296,16 @@ fn read_tools() -> Vec<Value> {
             "input_schema": {
                 "type": "object",
                 "properties": {
+                    "about": {
+                        "type": "string",
+                        "description": "What you are looking for, in a few plain words for the person \
+                            watching, shown as \"Looking up …\": \"Swiggy orders this month\", \
+                            \"spending by category in November\", \"what Priya owes\". Lowercase, no \
+                            full stop, no SQL."
+                    },
                     "sql": { "type": "string", "description": "A single SQLite SELECT statement." }
                 },
-                "required": ["sql"],
+                "required": ["about", "sql"],
                 "additionalProperties": false
             }
         },

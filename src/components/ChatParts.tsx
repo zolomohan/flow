@@ -11,6 +11,33 @@ import { money, shortDayLabel } from '../lib/format';
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
+/** What a lookup in the book was for, in Claude's words ("Looking up Swiggy
+ *  orders this month"). A lookup from before Claude said so names what it
+ *  read from instead, off the query. */
+const TABLES: Record<string, string> = {
+  transactions: 'transactions',
+  transaction_splits: 'split bills',
+  debts: 'debts',
+  debt_payments: 'debt payments',
+  accounts: 'accounts',
+  categories: 'categories',
+  holdings: 'investments',
+  investment_lots: 'investments',
+  plans: 'planned payments',
+  plan_entries: 'planned payments',
+  folders: 'folders',
+  folder_transactions: 'folders',
+  labels: 'labels',
+  captures: 'the Inbox',
+};
+function lookedUp(about: string | undefined, sql: string | undefined, done: boolean) {
+  const verb = done ? 'Looked up' : 'Looking up';
+  if (about) return `${verb} ${about}`;
+  const table = sql?.match(/\bfrom\s+([a-z_]+)/i)?.[1]?.toLowerCase();
+  const what = table ? TABLES[table] : undefined;
+  return what ? `${done ? 'Looked through' : 'Looking through'} ${what}` : done ? 'Looked in the book' : 'Looking in the book';
+}
+
 export function Answer({ parts, live = false }: { parts: Part[]; live?: boolean }) {
   const lastText = parts.length > 0 && parts[parts.length - 1].kind === 'text';
   return (
@@ -45,13 +72,14 @@ export function Answer({ parts, live = false }: { parts: Part[]; live?: boolean 
 function LookupLine({ part }: { part: Part & { kind: 'lookup' } }) {
   const [open, setOpen] = useState(false);
   const sql = (part.input as { sql?: string } | undefined)?.sql;
+  const about = (part.input as { about?: string } | undefined)?.about?.trim().replace(/\.$/, '');
   const month = (part.input as { month?: string } | undefined)?.month;
   const path = (part.input as { path?: string } | undefined)?.path;
   const label =
     part.tool === 'read_statement' || part.tool === 'read_file'
       ? `Read ${path ? fileName(path) : part.tool === 'read_file' ? 'the file' : 'the statement'}`
       : part.tool === 'query_book'
-      ? 'Looked in the book'
+      ? lookedUp(about, sql, part.done)
       : part.tool === 'list_accounts'
         ? 'Read account balances'
         : part.tool === 'book_summary'
