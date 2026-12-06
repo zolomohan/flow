@@ -24,6 +24,8 @@ permissions = [
   "allow-contacts-access",
   "allow-search-contacts",
   "allow-get-contacts",
+  "allow-notify-access",
+  "allow-set-reminder",
   "allow-register-listener",
   "allow-remove-listener",
 ]

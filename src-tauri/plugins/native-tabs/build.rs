@@ -20,6 +20,8 @@ const COMMANDS: &[&str] = &[
     "contacts_access",
     "search_contacts",
     "get_contacts",
+    "notify_access",
+    "set_reminder",
     "register_listener",
     "remove_listener",
 ];

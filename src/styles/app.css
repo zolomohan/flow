@@ -10584,3 +10584,11 @@ html:not(#_) .tx-detail-amount.is-income { color: var(--income); }
   background: color-mix(in srgb, var(--amber) 10%, transparent);
 }
 .rv-reason svg { flex: none; margin-top: 2px; color: var(--amber); }
+
+/* Under a set-up's steps: what it does once it is set up. */
+.setting-foot {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}

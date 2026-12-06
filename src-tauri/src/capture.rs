@@ -327,7 +327,30 @@ pub fn siri_catalog(conn: &Connection) -> Result<String> {
         .map_err(oops)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(oops)?;
-    serde_json::to_string(&json!({ "accounts": accounts, "categories": categories, "at": now() }))
+    // For the share sheet's Advanced options: the folders a capture can go
+    // into, most recently used first, and the labels it can wear.
+    let named = |sql: &str| -> Result<Vec<serde_json::Value>> {
+        let mut stmt = conn.prepare(sql).map_err(oops)?;
+        let rows = stmt
+            .query_map([], |r| Ok(json!({ "id": r.get::<_, String>(0)?, "name": r.get::<_, String>(1)? })))
+            .map_err(oops)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(oops)?;
+        Ok(rows)
+    };
+    let folders = named(
+        "SELECT f.id, f.name FROM folders f
+         LEFT JOIN folder_transactions ft ON ft.folder_id = f.id
+         GROUP BY f.id ORDER BY MAX(COALESCE(ft.added_at, f.created_at)) DESC",
+    )?;
+    let labels = named("SELECT id, name FROM labels ORDER BY name COLLATE NOCASE")?;
+    serde_json::to_string(&json!({
+        "accounts": accounts,
+        "categories": categories,
+        "folders": folders,
+        "labels": labels,
+        "at": now(),
+    }))
         .map_err(|e| e.to_string())
 }
 
@@ -1627,8 +1650,39 @@ fn input_from(r: &Resolved) -> TransactionInput {
 /// through the same door a hand-written one does, and comes out like one:
 /// no label saying it was spoken (the Siri label it once wore was noise on
 /// every row).
-pub fn post(conn: &Connection, id: &str, input: TransactionInput) -> Result<Transaction> {
+pub fn post(conn: &Connection, id: &str, mut input: TransactionInput) -> Result<Transaction> {
+    // The folder and labels the share sheet asked for go on with it, beside
+    // any the review added. One that has since been deleted is left out.
+    let (folder, labels): (String, String) = conn
+        .query_row("SELECT folder_id, label_ids FROM captures WHERE id = ?1", params![id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()
+        .map_err(oops)?
+        .unwrap_or_default();
+    let exists = |table: &str, key: &str| -> Result<bool> {
+        conn.query_row(&format!("SELECT EXISTS (SELECT 1 FROM {table} WHERE id = ?1)"), params![key], |r| r.get(0))
+            .map_err(oops)
+    };
+    let mut wanted: Vec<String> = Vec::new();
+    for label in labels.split(',').map(str::trim).filter(|l| !l.is_empty()) {
+        if exists("labels", label)? {
+            wanted.push(label.to_string());
+        }
+    }
+    if !wanted.is_empty() {
+        let mut all = input.label_ids.take().unwrap_or_default();
+        for label in wanted {
+            if !all.contains(&label) {
+                all.push(label);
+            }
+        }
+        input.label_ids = Some(all);
+    }
     let tx = db::save_transaction(conn, input)?;
+    if !folder.is_empty() && exists("folders", &folder)? {
+        crate::folders::add_postings(conn, &folder, &[tx.id.clone()])?;
+    }
     conn.execute(
         "UPDATE captures SET status = 'posted', transaction_id = ?2, unresolved = ''
          WHERE id = ?1",
@@ -2684,6 +2738,60 @@ mod tests {
     }
 
     #[test]
+    fn a_capture_asked_to_be_held_waits_and_goes_in_with_its_folder_and_labels() {
+        let conn = book();
+        let label = db::save_label(
+            &conn,
+            crate::models::LabelInput { id: None, name: "Trip".into(), color: "blue".into(), silent: false },
+        )
+        .unwrap();
+        let folder = crate::folders::save_folder(
+            &conn,
+            crate::models::FolderInput {
+                id: None, name: "Goa".into(), color: "blue".into(), icon: "folder".into(), note: None,
+            },
+        )
+        .unwrap();
+        let id = save_unread(&conn, "a picture", "share").unwrap();
+        save_asked(
+            &conn,
+            &id,
+            &Asked { hold: true, folder_id: Some(folder.id.clone()), label_ids: vec![label.id.clone(), "gone".into()] },
+        )
+        .unwrap();
+        // Sure, complete and auto on, and still it waits.
+        let done = file_reading(&conn, &id, Ok(claude_read(450.0, true))).unwrap();
+        assert_eq!(done.status, "pending");
+        assert_eq!(done.summary, "₹450 at Third Wave is held for your review.");
+
+        let input = input_from(&resolve(&conn, &Spoken {
+            said: "450 at Third Wave on HDFC".into(),
+            raw: String::new(),
+            at: None,
+            source: "share".into(),
+            hints: Hints {
+                kind: Some("expense".into()),
+                amount: Some(450.0),
+                account: Some("HDFC".into()),
+                category: Some("Food & Drink > Coffee".into()),
+                merchant: Some("Third Wave".into()),
+                ..Default::default()
+            },
+        })
+        .unwrap());
+        let tx = post(&conn, &id, input).unwrap();
+        assert_eq!(tx.labels.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(), [label.id.as_str()]);
+        let in_folder: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM folder_transactions WHERE folder_id = ?1 AND transaction_id = ?2",
+                params![folder.id, tx.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(in_folder, 1);
+    }
+
+    #[test]
     fn a_capture_held_for_review_says_why() {
         let conn = book();
         let id = save_unread(&conn, "a picture", "share").unwrap();
@@ -2786,6 +2894,28 @@ pub struct Ingested {
 /// Saves a capture before anything reads it, so it can't be lost to a
 /// failed call or a closed app. It waits in the Inbox as "reading" until
 /// `file_reading` says what it is.
+/// What the share sheet asked for beyond what Claude reads.
+#[derive(Debug, Clone, Default)]
+pub struct Asked {
+    /// Never posted unseen, however sure Claude is.
+    pub hold: bool,
+    /// The folder it goes into once it is in the ledger.
+    pub folder_id: Option<String>,
+    /// The labels it wears once it is in the ledger.
+    pub label_ids: Vec<String>,
+}
+
+/// Keeps what the share sheet asked for with the capture, for `file_reading`
+/// and for `post` when the capture is finally written.
+pub fn save_asked(conn: &Connection, id: &str, asked: &Asked) -> Result<()> {
+    conn.execute(
+        "UPDATE captures SET hold = ?2, folder_id = ?3, label_ids = ?4 WHERE id = ?1",
+        params![id, asked.hold, asked.folder_id.clone().unwrap_or_default(), asked.label_ids.join(",")],
+    )
+    .map_err(oops)?;
+    Ok(())
+}
+
 pub fn save_unread(conn: &Connection, said: &str, source: &str) -> Result<String> {
     let id = new_id();
     let at = now();
@@ -2805,11 +2935,11 @@ pub fn file_reading(
     id: &str,
     reading: std::result::Result<crate::capture_ai::Reading, String>,
 ) -> Result<Ingested> {
-    let (said, source, captured_at): (String, String, String) = conn
+    let (said, source, captured_at, hold): (String, String, String, bool) = conn
         .query_row(
-            "SELECT said, source, captured_at FROM captures WHERE id = ?1",
+            "SELECT said, source, captured_at, hold FROM captures WHERE id = ?1",
             params![id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .map_err(oops)?;
     let at = chrono::DateTime::parse_from_rfc3339(&captured_at)
@@ -2924,6 +3054,11 @@ pub fn file_reading(
 
     let figure = format!("₹{:.2}", r.amount as f64 / 100.0);
     let figure = figure.strip_suffix(".00").unwrap_or(&figure).to_string();
+    // Asked to be held: it waits for a look however sure Claude is.
+    if hold && r.complete() && failed.is_none() {
+        let what = if r.merchant.is_empty() { String::new() } else { format!(" at {}", r.merchant) };
+        return done("pending", None, "confirm", format!("{figure}{what} is held for your review."));
+    }
     if r.complete() && sure && auto(conn)? {
         match post(conn, id, input_from(&r)) {
             Ok(tx) => {

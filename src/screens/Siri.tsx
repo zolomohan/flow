@@ -584,7 +584,7 @@ function ReviewCard({
     : capture.unresolved.length > 0
       ? `Needs ${capture.unresolved.map((w) => MISSING[w] ?? w).join(', ').replace(/^no /, '')}`
       : 'Ready to add';
-  const source = capture.source === 'siri' ? 'Siri' : capture.source === 'share' ? 'Shared' : capture.source === 'image' ? 'Photo' : 'Shortcut';
+  const source = capture.source === 'siri' ? 'Siri' : capture.source === 'share' ? 'Shared' : capture.source === 'sms' ? 'Bank SMS' : capture.source === 'image' ? 'Photo' : 'Shortcut';
   const filed = [tx.accountName, tx.categoryName].filter(Boolean).join(' · ');
   return (
     <article className="rv-card">

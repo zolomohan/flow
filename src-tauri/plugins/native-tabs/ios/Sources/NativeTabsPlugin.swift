@@ -607,6 +607,9 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
     hideFormAccessoryBar(webview)
     NativeTabsPlugin.letPageFocusFields()
     holdPageStill(webview)
+    // Notification buttons are answered here, so a tap that launched the
+    // app is still heard.
+    NotificationsBridge.start()
   }
 
   private var offsetLock: NSKeyValueObservation?
@@ -2184,6 +2187,26 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate {
   }
 
   /// Whether Contacts can be read, asking the first time when `request`.
+  /// How notifications stand; with `request`, asks the first time.
+  @objc public func notifyAccess(_ invoke: Invoke) {
+    let args = try? invoke.parseArgs(ContactsAccessArgs.self)
+    if args?.request == true {
+      NotificationsBridge.request { status in invoke.resolve(["status": status]) }
+    } else {
+      NotificationsBridge.status { status in invoke.resolve(["status": status]) }
+    }
+  }
+
+  /// The evening reminder: on at `hour:minute` every day, or off.
+  @objc public func setReminder(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ReminderArgs.self) else {
+      invoke.reject("setReminder needs on, hour and minute.")
+      return
+    }
+    NotificationsBridge.setReminder(on: args.on, hour: args.hour, minute: args.minute)
+    invoke.resolve()
+  }
+
   @objc public func contactsAccess(_ invoke: Invoke) {
     let args = try? invoke.parseArgs(ContactsAccessArgs.self)
     if args?.request == true {

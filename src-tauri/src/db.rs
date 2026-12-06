@@ -606,6 +606,12 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "captures", "shares", "shares TEXT NOT NULL DEFAULT ''")?;
     // Why Claude couldn't read it, when it couldn't, so the Inbox can say.
     add_column_if_missing(conn, "captures", "problem", "problem TEXT NOT NULL DEFAULT ''")?;
+    // What the share sheet asked for beyond Claude's reading: hold it for a
+    // look even when Claude is sure, and the folder and labels it goes into
+    // once it is in the ledger (label ids, comma-separated).
+    add_column_if_missing(conn, "captures", "hold", "hold INTEGER NOT NULL DEFAULT 0")?;
+    add_column_if_missing(conn, "captures", "folder_id", "folder_id TEXT NOT NULL DEFAULT ''")?;
+    add_column_if_missing(conn, "captures", "label_ids", "label_ids TEXT NOT NULL DEFAULT ''")?;
     // Why Claude wants it looked at, in its words, for whoever reviews it.
     add_column_if_missing(conn, "captures", "review", "review TEXT NOT NULL DEFAULT ''")?;
     // Every label a book already has is one it shows: silence is asked for,

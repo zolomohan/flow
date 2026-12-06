@@ -13,6 +13,7 @@ import type {
   Capture,
   CaptureSync,
   CaptureImage,
+  CaptureAsked,
   CaptureIngested,
   CompanionApplied,
   CompanionCaughtUp,
@@ -225,8 +226,16 @@ export const api = {
 
   /** Claude reads a typed sentence, an SMS or a picture, and it is posted
    *  (sure, with capture auto mode on) or left in the Inbox. */
-  captureIngest: (text: string | null, image: CaptureImage | null, source?: string, account?: string | null) =>
-    call<CaptureIngested>('capture_ingest', { text, image, source: source ?? null, account: account ?? null }),
+  captureIngest: (
+    text: string | null,
+    image: CaptureImage | null,
+    source?: string,
+    account?: string | null,
+    asked?: CaptureAsked | null,
+  ) =>
+    call<CaptureIngested>('capture_ingest', {
+      text, image, source: source ?? null, account: account ?? null, asked: asked ?? null,
+    }),
   /** What the share extension has left, oldest first. Empty off the phone. */
   sharedList: () => call<SharedItem[]>('shared_list'),
   /** Where the app was asked to open to (`flowapp://quick`), taken once. */
@@ -234,8 +243,8 @@ export const api = {
   /** A chat attachment's picture as a data URL, or null for anything else. */
   filePreview: (path: string) => call<string | null>('file_preview', { path }),
   /** Claude reads one shared picture or PDF as a capture. */
-  sharedLogFile: (path: string, note: string | null, account: string | null = null) =>
-    call<CaptureIngested>('shared_log_file', { path, note, account }),
+  sharedLogFile: (path: string, note: string | null, account: string | null = null, asked: CaptureAsked | null = null) =>
+    call<CaptureIngested>('shared_log_file', { path, note, account, asked }),
   /** Keeps a share's files for a chat in Ask and clears the share. */
   sharedClaim: (id: string) => call<string[]>('shared_claim', { id }),
   /** Clears a share once it has been dealt with. */

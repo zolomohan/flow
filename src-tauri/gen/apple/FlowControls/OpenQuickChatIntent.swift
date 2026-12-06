@@ -32,3 +32,27 @@ struct OpenQuickChatIntent: AppIntent {
     return .result()
   }
 }
+
+/// Opens flow on the Inbox: what is waiting for a look. For Spotlight, the
+/// Shortcuts app and Back Tap. Built into the app, like the one above, so iOS
+/// can run it there once it has opened the app.
+struct OpenInboxIntent: AppIntent {
+  static var title: LocalizedStringResource = "Open flow Inbox"
+  static var description = IntentDescription("Opens flow on what is waiting for you to review.")
+  static var openAppWhenRun: Bool = true
+
+  @MainActor
+  func perform() async throws -> some IntentResult {
+    if let folder = FileManager.default.containerURL(
+      forSecurityApplicationGroupIdentifier: "group.com.mohanraj.midas")?
+      .appendingPathComponent("Siri", isDirectory: true)
+    {
+      try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      let note: [String: Any] = ["to": "inbox", "at": Date().timeIntervalSince1970]
+      if let data = try? JSONSerialization.data(withJSONObject: note) {
+        try? data.write(to: folder.appendingPathComponent("open.json"), options: .atomic)
+      }
+    }
+    return .result()
+  }
+}

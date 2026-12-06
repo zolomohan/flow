@@ -1373,6 +1373,18 @@ export interface CaptureImage {
 }
 
 /** What happened to one capture Claude read. */
+/** What the share sheet's Advanced options asked of a capture. */
+export interface CaptureAsked {
+  /** YYYY-MM-DD: the day the money moved, whatever the picture says. */
+  when?: string | null;
+  /** Wait in the Inbox for a look, however sure Claude is. */
+  hold?: boolean;
+  folderId?: string | null;
+  labelIds?: string[];
+  /** `sms` for a bank message the Shortcuts automation passed on. */
+  source?: string | null;
+}
+
 export interface CaptureIngested {
   id: string;
   status: 'posted' | 'pending' | 'dismissed';
@@ -1393,6 +1405,16 @@ export interface SharedItem {
   account: string;
   /** Split into items, from the sheet's Advanced. Off: Claude decides. */
   split: boolean;
+  /** The day the money moved, YYYY-MM-DD, or empty to read it off the picture. */
+  when: string;
+  /** Hold for review: wait in the Inbox however sure Claude is. */
+  hold: boolean;
+  /** The folder it goes into, by id, or empty. */
+  folderId: string;
+  /** The labels it wears, by id. */
+  labelIds: string[];
+  /** `sms` for a bank message the Shortcuts automation passed on. */
+  source?: string;
   /** Absolute paths in the App Group container. */
   files: string[];
 }

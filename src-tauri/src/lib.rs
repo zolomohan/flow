@@ -669,8 +669,24 @@ async fn capture_ingest(
     image: Option<capture_ai::Image>,
     source: Option<String>,
     account: Option<String>,
+    asked: Option<ShareAsked>,
 ) -> R<capture::Ingested> {
-    ingest(&db, text, image, source, account).await
+    ingest(&db, text, image, source, account, asked.unwrap_or_default()).await
+}
+
+/// What the share sheet's Advanced options asked for, beside the card.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct ShareAsked {
+    /// YYYY-MM-DD: the day the money moved, whatever the picture says.
+    when: Option<String>,
+    /// Wait in the Inbox for a look, however sure Claude is.
+    hold: bool,
+    folder_id: Option<String>,
+    label_ids: Vec<String>,
+    /// Where it came from, when it wasn't typed: `sms` for a bank message
+    /// the Shortcuts automation passed on.
+    source: Option<String>,
 }
 
 /// `account`, when the share sheet named one: the money came out of (or
@@ -681,17 +697,33 @@ async fn ingest(
     image: Option<capture_ai::Image>,
     source: Option<String>,
     account: Option<String>,
+    asked: ShareAsked,
 ) -> R<capture::Ingested> {
     let account = account.map(|a| a.trim().to_string()).filter(|a| !a.is_empty());
+    let source = asked.source.clone().filter(|s| matches!(s.as_str(), "sms")).or(source);
+    let when = asked
+        .when
+        .as_deref()
+        .map(str::trim)
+        .filter(|w| chrono::NaiveDate::parse_from_str(w, "%Y-%m-%d").is_ok())
+        .map(str::to_string);
     let on_account = |r: Result<capture_ai::Reading, String>| {
         r.map(|mut read| {
-            if let Some(a) = &account {
-                if read.is_transaction {
+            if read.is_transaction {
+                if let Some(a) = &account {
                     read.account = Some(a.clone());
+                }
+                if let Some(w) = &when {
+                    read.when = Some(w.clone());
                 }
             }
             read
         })
+    };
+    let kept = capture::Asked {
+        hold: asked.hold,
+        folder_id: asked.folder_id.clone().filter(|f| !f.trim().is_empty()),
+        label_ids: asked.label_ids.iter().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect(),
     };
     let text = text.map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
     if text.is_none() && image.is_none() {
@@ -718,7 +750,11 @@ async fn ingest(
             |_| Err("This device stopped working on a copy partway through.".into()),
         );
     }
-    let (id, ctx) = with_db(db, |c| Ok((capture::save_unread(c, &placeholder, &source)?, capture_ai::context(c)?)))?;
+    let (id, ctx) = with_db(db, |c| {
+        let id = capture::save_unread(c, &placeholder, &source)?;
+        capture::save_asked(c, &id, &kept)?;
+        Ok((id, capture_ai::context(c)?))
+    })?;
     let reading = on_account(capture_ai::read(&ctx, text.as_deref(), image.as_ref()).await);
     with_db(db, |c| capture::file_reading(c, &id, reading))
 }
@@ -740,6 +776,7 @@ async fn shared_log_file(
     path: String,
     note: Option<String>,
     account: Option<String>,
+    asked: Option<ShareAsked>,
 ) -> R<capture::Ingested> {
     use base64::Engine;
     let root = shared::root().ok_or("There is nothing shared to read.")?;
@@ -755,7 +792,7 @@ async fn shared_log_file(
         media_type: media.into(),
         data: base64::engine::general_purpose::STANDARD.encode(bytes),
     };
-    ingest(&db, note, Some(image), Some("share".into()), account).await
+    ingest(&db, note, Some(image), Some("share".into()), account, asked.unwrap_or_default()).await
 }
 
 /// A picture attached to a chat, as a data URL for its preview: only

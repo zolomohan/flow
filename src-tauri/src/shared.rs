@@ -48,6 +48,23 @@ pub struct Share {
     /// Off, Claude decides whether to split it.
     #[serde(default)]
     pub split: bool,
+    /// The day the money moved, YYYY-MM-DD, from Advanced. Empty: Claude
+    /// reads it off the picture.
+    #[serde(default)]
+    pub when: String,
+    /// Hold for review: wait in the Inbox however sure Claude is.
+    #[serde(default)]
+    pub hold: bool,
+    /// The folder it goes into, by id. Empty: none.
+    #[serde(default)]
+    pub folder_id: String,
+    /// The labels it wears, by id.
+    #[serde(default)]
+    pub label_ids: Vec<String>,
+    /// Where it came from when not the share sheet: `sms` for a bank
+    /// message the Shortcuts automation passed on.
+    #[serde(default)]
+    pub source: String,
     /// Absolute paths, filled in on reading: the manifest holds file names.
     #[serde(default)]
     pub files: Vec<String>,
@@ -170,7 +187,7 @@ mod tests {
     fn lists_complete_shares_oldest_first() {
         let root = temp();
         share(&root, "b", r#"{"at":"2026-11-30T10:00:00Z","intent":"ask","files":["s.pdf"]}"#, &["s.pdf"]);
-        share(&root, "a", r#"{"at":"2026-11-30T09:00:00Z","files":["r.jpg"],"note":"lunch","account":"HDFC Card"}"#, &["r.jpg"]);
+        share(&root, "a", r#"{"at":"2026-11-30T09:00:00Z","files":["r.jpg"],"note":"lunch","account":"HDFC Card","when":"2026-11-29","hold":true,"folderId":"f1","labelIds":["l1"]}"#, &["r.jpg"]);
         // Still being written: no manifest yet.
         share(&root, "c", "", &["half.png"]);
         let got = list(&root);
@@ -179,6 +196,9 @@ mod tests {
         assert_eq!(got[0].note, "lunch");
         assert_eq!(got[0].account, "HDFC Card");
         assert_eq!(got[1].account, "");
+        assert_eq!((got[0].when.as_str(), got[0].hold), ("2026-11-29", true));
+        assert_eq!((got[0].folder_id.as_str(), got[0].label_ids.clone()), ("f1", vec!["l1".to_string()]));
+        assert!(!got[1].hold);
         assert_eq!(got[1].files, [root.join("b/s.pdf").to_string_lossy().into_owned()]);
     }
 

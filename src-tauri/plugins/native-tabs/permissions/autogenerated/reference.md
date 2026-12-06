@@ -25,6 +25,8 @@ Everything the page needs to drive the native tab bar.
 - `allow-contacts-access`
 - `allow-search-contacts`
 - `allow-get-contacts`
+- `allow-notify-access`
+- `allow-set-reminder`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -163,6 +165,32 @@ Enables the haptic command without any pre-configured scope.
 <td>
 
 Denies the haptic command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-notify-access`
+
+</td>
+<td>
+
+Enables the notify_access command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-notify-access`
+
+</td>
+<td>
+
+Denies the notify_access command without any pre-configured scope.
 
 </td>
 </tr>
@@ -527,6 +555,32 @@ Enables the set_hidden command without any pre-configured scope.
 <td>
 
 Denies the set_hidden command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-set-reminder`
+
+</td>
+<td>
+
+Enables the set_reminder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-set-reminder`
+
+</td>
+<td>
+
+Denies the set_reminder command without any pre-configured scope.
 
 </td>
 </tr>

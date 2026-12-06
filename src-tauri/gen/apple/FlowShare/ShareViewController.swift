@@ -100,6 +100,33 @@ struct ShareAccount: Decodable, Identifiable, Hashable {
     }
 }
 
+/// The rest of the catalog the share sheet's Advanced options offer: the
+/// folders and labels a capture can go into. Written by
+/// `capture::siri_catalog`.
+struct ShareNamed: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+}
+
+struct ShareCatalog {
+    var folders: [ShareNamed] = []
+    var labels: [ShareNamed] = []
+
+    static func load() -> ShareCatalog {
+        struct Raw: Decodable {
+            var folders: [ShareNamed]?
+            var labels: [ShareNamed]?
+        }
+        guard let url = FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: ShareViewController.group)?
+            .appendingPathComponent("Siri/catalog.json"),
+            let data = try? Data(contentsOf: url),
+            let raw = try? JSONDecoder().decode(Raw.self, from: data)
+        else { return ShareCatalog() }
+        return ShareCatalog(folders: raw.folders ?? [], labels: raw.labels ?? [])
+    }
+}
+
 // MARK: - What was shared
 
 struct SharedThing: Identifiable {
@@ -125,8 +152,26 @@ final class ShareModel: ObservableObject {
     @Published var split = false
     /// Whether there is a bill to split: a picture or a document.
     var canSplit: Bool { things.contains { $0.kind != .words } }
-    var hasAdvanced: Bool { canSplit }
+    /// Wait in the Inbox for a look, however sure Claude is.
+    @Published var hold = false
+    /// The day the money moved, when it isn't the one on the picture.
+    @Published var setsDate = false
+    @Published var date = Date()
+    /// The folder it goes into, by id.
+    @Published var folderId: String?
+    /// The labels it wears, by id.
+    @Published var labelIds: Set<String> = []
+    var hasAdvanced: Bool { true }
     let accounts = ShareAccount.load()
+    let catalog = ShareCatalog.load()
+
+    static let day: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
     @Published var saving = false
     @Published var error: String?
 
@@ -311,6 +356,10 @@ final class ShareModel: ObservableObject {
             "note": note.trimmingCharacters(in: .whitespacesAndNewlines),
             "account": accounts.first { $0.id == accountId }?.name ?? "",
             "split": split && canSplit,
+            "when": setsDate ? Self.day.string(from: date) : "",
+            "hold": hold,
+            "folderId": folderId ?? "",
+            "labelIds": Array(labelIds),
             "text": words,
             "files": files,
         ]
@@ -330,7 +379,13 @@ struct ShareView: View {
 
     /// What is set inside Advanced, said on its row while it is folded.
     private var advancedSummary: String? {
-        model.split && model.canSplit ? "Split into items" : nil
+        var said: [String] = []
+        if model.hold { said.append("Hold") }
+        if model.setsDate { said.append(model.date.formatted(.dateTime.day().month(.abbreviated))) }
+        if model.split && model.canSplit { said.append("Split into items") }
+        if let f = model.catalog.folders.first(where: { $0.id == model.folderId }) { said.append(f.name) }
+        if !model.labelIds.isEmpty { said.append(model.labelIds.count == 1 ? "1 label" : "\(model.labelIds.count) labels") }
+        return said.isEmpty ? nil : said.joined(separator: " · ")
     }
 
     var body: some View {
@@ -369,11 +424,7 @@ struct ShareView: View {
                         if model.hasAdvanced {
                             Section {
                                 DisclosureGroup(isExpanded: $advancedOpen) {
-                                    if model.canSplit {
-                                        Toggle(isOn: $model.split) {
-                                            Label("Split into items", systemImage: "list.bullet.rectangle")
-                                        }
-                                    }
+                                    advanced
                                 } label: {
                                     HStack {
                                         Text("Advanced")
@@ -408,6 +459,52 @@ struct ShareView: View {
             }
             .disabled(model.saving)
         }
+    }
+
+    /// Inside Advanced: what Claude can't tell from a picture.
+    @ViewBuilder
+    private var advanced: some View {
+        Toggle(isOn: $model.hold) {
+            Label("Hold for review", systemImage: "eye")
+        }
+        Toggle(isOn: $model.setsDate.animation()) {
+            Label("Set the date", systemImage: "calendar")
+        }
+        if model.setsDate {
+            DatePicker("Paid on", selection: $model.date, in: ...Date(), displayedComponents: .date)
+        }
+        if model.canSplit {
+            Toggle(isOn: $model.split) {
+                Label("Split into items", systemImage: "list.bullet.rectangle")
+            }
+        }
+        if !model.catalog.folders.isEmpty {
+            Picker(selection: $model.folderId) {
+                Text("None").tag(String?.none)
+                ForEach(model.catalog.folders) { folder in
+                    Text(folder.name).tag(Optional(folder.id))
+                }
+            } label: {
+                Label("Folder", systemImage: "folder")
+            }
+            .pickerStyle(.menu)
+        }
+        if !model.catalog.labels.isEmpty {
+            NavigationLink {
+                LabelsView(model: model)
+            } label: {
+                LabeledContent {
+                    Text(labelSummary).lineLimit(1)
+                } label: {
+                    Label("Labels", systemImage: "tag")
+                }
+            }
+        }
+    }
+
+    private var labelSummary: String {
+        let names = model.catalog.labels.filter { model.labelIds.contains($0.id) }.map(\.name)
+        return names.isEmpty ? "None" : names.joined(separator: ", ")
     }
 
     /// The main button on top, the other under it, both full width: Log it
@@ -474,5 +571,34 @@ struct ShareView: View {
             let ext = (thing.name as NSString).pathExtension.lowercased()
             return ext == "pdf" ? "doc.richtext" : "tablecells"
         }
+    }
+}
+
+// MARK: - Advanced pages
+
+/// The labels a capture wears, ticked from the book's own.
+struct LabelsView: View {
+    @ObservedObject var model: ShareModel
+
+    var body: some View {
+        List(model.catalog.labels) { label in
+            Button {
+                if model.labelIds.contains(label.id) {
+                    model.labelIds.remove(label.id)
+                } else {
+                    model.labelIds.insert(label.id)
+                }
+            } label: {
+                HStack {
+                    Text(label.name).foregroundStyle(.primary)
+                    Spacer()
+                    if model.labelIds.contains(label.id) {
+                        Image(systemName: "checkmark").foregroundStyle(.tint)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Labels")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

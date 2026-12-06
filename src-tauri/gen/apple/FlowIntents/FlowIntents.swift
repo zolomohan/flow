@@ -2,6 +2,7 @@ import AppIntents
 import ExtensionFoundation
 import Foundation
 import SwiftUI
+import UserNotifications
 
 /*
  Flow, spoken to directly: Siri's own "Log a spend in flow".
@@ -364,7 +365,8 @@ struct LogIncomeIntent: AppIntent {
 /// words (`<group>/Shared/<id>/share.json`, written last), which the app
 /// hands to Claude when it next comes to the front. Claude reads it into a
 /// transaction, and files it straight away when it is sure.
-private func leaveForClaude(_ sentence: String) throws {
+@discardableResult
+private func leaveForClaude(_ sentence: String, source: String = "") throws -> String {
   guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
   else { throw FlowIntentError.noGroup }
   let id = UUID().uuidString
@@ -376,9 +378,11 @@ private func leaveForClaude(_ sentence: String) throws {
   iso.timeZone = .current
   let manifest: [String: Any] = [
     "id": id, "at": iso.string(from: Date()), "intent": "log", "note": "", "text": sentence,
+    "source": source,
   ]
   let data = try JSONSerialization.data(withJSONObject: manifest)
   try data.write(to: folder.appendingPathComponent("share.json"), options: .atomic)
+  return id
 }
 
 struct SentenceCard: View {
@@ -424,9 +428,60 @@ struct TellFlowIntent: AppIntent {
   }
 }
 
+// MARK: - A bank message, passed on by a Shortcuts automation
+
+/// For the automation "When I get a message containing *debited* → Log bank
+/// message": the message goes to Claude as it is, which logs a payment and
+/// ignores an OTP or a balance alert. Silent, so the automation can run
+/// without asking; a notification says it was saved, with Log it now and
+/// Not a payment on it.
+struct LogBankMessageIntent: AppIntent {
+  static var title: LocalizedStringResource = "Log bank message"
+  static var description = IntentDescription(
+    "Pass a bank or UPI SMS to flow. Claude logs the payment in it and ignores OTPs and alerts.")
+  static var openAppWhenRun = false
+  static var isDiscoverable = true
+
+  @Parameter(title: "Message", inputOptions: String.IntentInputOptions(multiline: true))
+  var message: String
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("Log bank message \(\.$message)")
+  }
+
+  func perform() async throws -> some IntentResult {
+    let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else { throw $message.needsValueError("Which message?") }
+    let id = try leaveForClaude(text, source: "sms")
+    await sayBankMessageSaved(text, share: id)
+    return .result()
+  }
+}
+
+/// "Saved a bank message", with what it said, so an automation that ran
+/// unseen still says what it did. Log it now opens Flow, which reads it at
+/// once; Not a payment throws it away (`NotificationsBridge.swift`).
+private func sayBankMessageSaved(_ text: String, share: String) async {
+  let center = UNUserNotificationCenter.current()
+  let settings = await center.notificationSettings()
+  guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+  else { return }
+  let content = UNMutableNotificationContent()
+  content.title = "Bank message saved"
+  content.body = String(text.prefix(140))
+  content.categoryIdentifier = "flow.sms"
+  content.threadIdentifier = "flow.sms"
+  content.userInfo = ["share": share]
+  try? await center.add(UNNotificationRequest(identifier: "flow.sms.\(share)", content: content, trigger: nil))
+}
+
 // MARK: - The phrases, there from install with no Shortcut to build
 
+/// Also what Spotlight offers when "flow", "log" or "spend" is searched, and
+/// what Siri Suggestions learns to put forward at the times you log.
 struct FlowShortcuts: AppShortcutsProvider {
+  static var shortcutTileColor: ShortcutTileColor = .purple
+
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
       intent: LogSpendIntent(),
@@ -444,9 +499,20 @@ struct FlowShortcuts: AppShortcutsProvider {
         "Tell \(.applicationName)",
         "Note an expense in \(.applicationName)",
         "Tell \(.applicationName) what I spent",
+        "Log a payment in \(.applicationName)",
+        "Track an expense in \(.applicationName)",
       ],
       shortTitle: "Tell flow",
       systemImageName: "text.bubble"
+    )
+    AppShortcut(
+      intent: LogBankMessageIntent(),
+      phrases: [
+        "Log a bank message in \(.applicationName)",
+        "Log an SMS in \(.applicationName)",
+      ],
+      shortTitle: "Log bank message",
+      systemImageName: "message.badge"
     )
     AppShortcut(
       intent: LogIncomeIntent(),

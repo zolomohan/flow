@@ -433,6 +433,10 @@ function Shell() {
         if (url.startsWith('flowapp://quick')) {
           setDrawer(false);
           setAddChat(true);
+        } else if (url.startsWith('flowapp://inbox')) {
+          // A notification's Open Inbox, or the Open flow Inbox shortcut.
+          setDrawer(false);
+          setRoute('siri');
         }
       }).catch(() => {});
     };
@@ -447,7 +451,7 @@ function Shell() {
       window.removeEventListener('focus', take);
       void off.then((f) => f());
     };
-  }, [phone, setDrawer]);
+  }, [phone, setDrawer, setRoute]);
   /* A long press on + is the manual form. A ref, because the listener is set
      up once and `newTransaction` is declared further down. */
   const newTransactionRef = useRef<() => void>(() => {});

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { api, isDesktop } from './api';
 import { attach, newChat, prefill } from './chat';
 import { useStore } from './store';
-import type { SharedItem } from './types';
+import type { CaptureAsked, SharedItem } from './types';
 
 /** What a capture can read: pictures and PDFs, as themselves. */
 const LOGGABLE = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf'];
@@ -50,8 +50,19 @@ export function useSharedInbox(ready: boolean, openAsk: () => void) {
       // Split into items was turned on: then it is asked for in words. An
       // account picked in the sheet is the account, whatever the picture says.
       const splitAsk = share.split ? 'Split this bill into its line items.' : '';
-      const words = [share.note, share.text, splitAsk].map((w) => w.trim()).filter(Boolean).join('\n\n');
+      const words = [share.note, share.text, splitAsk]
+        .map((w) => w.trim())
+        .filter(Boolean)
+        .join('\n\n');
       const account = share.account?.trim() || null;
+      // Date, Hold for review, Folder and Labels: kept with the capture.
+      const asked: CaptureAsked = {
+        when: share.when?.trim() || null,
+        hold: !!share.hold,
+        folderId: share.folderId?.trim() || null,
+        labelIds: share.labelIds ?? [],
+        source: share.source === 'sms' ? 'sms' : null,
+      };
       // A spreadsheet or a CSV isn't a capture: it goes to Ask, which reads it.
       if (share.files.length > files.length || (files.length === 0 && !words)) {
         return askWith(share);
@@ -64,9 +75,9 @@ export function useSharedInbox(ready: boolean, openAsk: () => void) {
       );
       try {
         if (files.length === 0) {
-          await latest.current.logCapture(words, null, account);
+          await latest.current.logCapture(words, null, account, asked);
         } else {
-          for (const path of files) await latest.current.logSharedFile(path, words || null, account);
+          for (const path of files) await latest.current.logSharedFile(path, words || null, account, asked);
         }
       } finally {
         latest.current.dismissToast(reading);

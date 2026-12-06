@@ -28,6 +28,7 @@ import {
   type Width,
 } from '../lib/display';
 import { onIOS } from '../lib/nativeTabs';
+import { loadReminder, setReminder, type Reminder } from '../lib/notify';
 import { canRead, contactsAccess, contactsAvailable, type ContactsStatus } from '../lib/contacts';
 import { PersonAvatar } from '../components/People';
 import { spring } from '../lib/motion';
@@ -240,7 +241,7 @@ function SectionBody({ section }: { section: Section }) {
     case 'appearance': return <AppearancePanel />;
     case 'accessibility': return <AccessibilityPanel />;
     case 'transactions': return <TransactionsPanel />;
-    case 'captures': return <Siri embedded />;
+    case 'captures': return <><LogAnywhereCard /><Siri embedded /></>;
     case 'privacy': return <PrivacyPanel />;
     case 'contacts': return <ContactsPanel />;
     case 'claude': return <ClaudePanel />;
@@ -742,6 +743,78 @@ function AccessibilityPanel() {
             />
           </div>
         )}
+      </Card>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------ log from anywhere */
+
+/**
+ * The iPhone's own ways in, beside Siri: an evening reminder you can answer
+ * from the notification, and the two set-ups iOS keeps for itself (a
+ * Shortcuts automation for bank messages, and Back Tap), which Flow can only
+ * explain, step by step.
+ */
+function LogAnywhereCard() {
+  const { toast } = useStore();
+  const [reminder, setReminderState] = useState<Reminder>(loadReminder);
+  if (!onIOS) return null;
+
+  const change = async (next: Reminder) => {
+    const was = reminder;
+    setReminderState(next);
+    const ok = await setReminder(next);
+    if (!ok) {
+      setReminderState(was);
+      toast('flow isn’t allowed to send notifications. Turn them on in Settings → Notifications → flow.', 'error');
+    }
+  };
+
+  return (
+    <>
+      <Card className="setting-card">
+        <CardHead title="Notifications" hint="Answer them without opening flow" />
+        <div className="data-actions">
+          <SwitchRow title="Evening reminder" on={reminder.on} onChange={(on) => void change({ ...reminder, on })}>
+            “Anything to log today?” Hold it to type or say what you spent, and Claude
+            logs it. Open Inbox goes to what’s waiting. Bank messages the automation
+            below saves get a notification too, with Log it now and Not a payment.
+          </SwitchRow>
+          {reminder.on && (
+            <ControlRow title="Remind me at">
+              <input
+                type="time"
+                className="input"
+                value={reminder.time}
+                onChange={(e) => e.target.value && void change({ ...reminder, time: e.target.value })}
+              />
+            </ControlRow>
+          )}
+        </div>
+      </Card>
+
+      <Card className="setting-card">
+        <CardHead title="Log bank SMS automatically" hint="Every card and UPI message, logged as it arrives" />
+        <ol className="ai-howto">
+          <li>Open <strong>Shortcuts</strong> → <strong>Automation</strong> → <strong>New Automation</strong> → <strong>Message</strong>.</li>
+          <li><strong>Message Contains</strong>: <code>debited</code>. Choose <strong>Run Immediately</strong>, then <strong>Next</strong>.</li>
+          <li>Add the action <strong>Log bank message</strong> from flow, and set its Message to <strong>Shortcut Input</strong>.</li>
+          <li>Repeat for <code>spent</code> and <code>sent</code> (UPI), and <code>credited</code> for money in.</li>
+        </ol>
+        <p className="setting-foot">
+          Claude logs the payment in each message and ignores OTPs and balance alerts. Messages
+          are read when flow next opens; tap the notification to read one now.
+        </p>
+      </Card>
+
+      <Card className="setting-card">
+        <CardHead title="Back Tap" hint="Double-tap the back of the iPhone to log" />
+        <ol className="ai-howto">
+          <li>In <strong>Shortcuts</strong>, tap <strong>+</strong>, add the action <strong>Tell flow</strong> from flow, and name it “Tell flow”.</li>
+          <li>Open <strong>Settings</strong> → <strong>Accessibility</strong> → <strong>Touch</strong> → <strong>Back Tap</strong> → <strong>Double Tap</strong>.</li>
+          <li>Under Shortcuts, choose <strong>Tell flow</strong>. Now a double tap asks what you spent.</li>
+        </ol>
       </Card>
     </>
   );
