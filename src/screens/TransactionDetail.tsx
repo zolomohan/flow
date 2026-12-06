@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { PageTitle } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
-import { MerchantLogo } from '../components/MerchantLogo';
+import { AccountMark, MerchantLogo } from '../components/MerchantLogo';
+import { PersonAvatar } from '../components/People';
 import { BigMoney } from '../components/Money';
-import { Button, Card, Confirm, Empty, GlassMenu, type MenuItem } from '../components/ui';
+import { Button, Confirm, Empty, GlassMenu, type MenuItem } from '../components/ui';
 import { api } from '../lib/api';
 import { usePhone } from '../lib/media';
 import { useStore } from '../lib/store';
@@ -37,7 +38,7 @@ export function TransactionDetail({
   onDeleted: () => void;
 }) {
   const phone = usePhone();
-  const { revision, deleteTransaction, toast } = useStore();
+  const { revision, deleteTransaction, toast, accounts } = useStore();
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [tx, setTx] = useState<Transaction | null | undefined>(undefined);
@@ -103,29 +104,51 @@ export function TransactionDetail({
     }
   };
 
-  const rows: { label: string; value: string; icon?: string; onClick?: () => void }[] = [
-    { label: 'When', value: `${dayLabel(tx.occurredAt)} · ${timeLabel(tx.occurredAt)}` },
-    tx.kind === 'transfer'
-      ? { label: 'From', value: tx.accountName }
-      : { label: tx.kind === 'income' ? 'Into' : 'Paid from', value: tx.accountName },
-    ...(tx.kind === 'transfer' && tx.toAccountName ? [{ label: 'To', value: tx.toAccountName }] : []),
-    ...(category && tx.kind !== 'transfer' ? [{ label: 'Category', value: category }] : []),
-    ...(tx.cashback > 0 ? [{ label: 'Cashback', value: money(tx.cashback) }] : []),
-    ...(tx.refunded > 0 ? [{ label: 'Refunded', value: money(tx.refunded) }] : []),
+  const account = accounts.find((a) => a.id === tx.accountId);
+  const toAccount = tx.toAccountId ? accounts.find((a) => a.id === tx.toAccountId) : undefined;
+  const when = new Date(tx.occurredAt);
+  const day = Number.isNaN(when.getTime())
+    ? dayLabel(tx.occurredAt)
+    : when.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const time = timeLabel(tx.occurredAt);
+
+  // The rest of what there is to know, one line each, with a mark of its own.
+  const rows: { label: string; value: string; icon: string; mark?: ReactNode; onClick?: () => void }[] = [
+    {
+      label: tx.kind === 'transfer' ? 'From' : tx.kind === 'income' ? 'Into' : 'Paid from',
+      value: tx.accountName,
+      icon: 'credit-card',
+      mark: account ? <AccountMark account={account} size={15} /> : undefined,
+    },
+    ...(tx.kind === 'transfer' && tx.toAccountName
+      ? [{
+          label: 'To',
+          value: tx.toAccountName,
+          icon: 'arrow-right',
+          mark: toAccount ? <AccountMark account={toAccount} size={15} /> : undefined,
+        }]
+      : []),
+    ...(tx.cashback > 0 ? [{ label: 'Cashback', value: money(tx.cashback), icon: 'gift' }] : []),
+    ...(tx.refunded > 0 ? [{ label: 'Refunded', value: money(tx.refunded), icon: 'corner-up-left' }] : []),
     ...(tx.refundOf
       ? [{
           label: 'Refund of',
           value: [tx.refundOfMerchant, tx.refundOfAmount != null ? money(tx.refundOfAmount) : null]
             .filter(Boolean)
             .join(' · ') || 'A purchase',
+          icon: 'receipt',
           onClick: () => onOpen(tx.refundOf!),
         }]
       : []),
-    ...(tx.folders.length ? [{ label: tx.folders.length > 1 ? 'Folders' : 'Folder', value: tx.folders.map((f) => f.name).join(', ') }] : []),
+    ...(tx.folders.length
+      ? [{ label: tx.folders.length > 1 ? 'Folders' : 'Folder', value: tx.folders.map((f) => f.name).join(', '), icon: 'folder' }]
+      : []),
   ];
+  const settled = tx.shares.reduce((sum, x) => sum + (x.settled ? x.amount : Math.min(x.paid, x.amount)), 0);
+  const items = [...tx.splits].sort((a, b) => a.sortOrder - b.sortOrder);
 
   return (
-    <div className="screen tx-detail">
+    <div className="screen tx-detail txd">
       <header className="screen-head detail-head">
         <PageTitle>Transaction</PageTitle>
         {phone ? (
@@ -156,100 +179,116 @@ export function TransactionDetail({
         {tx.merchant ? ` at ${tx.merchant}` : ''} goes from the ledger. This can’t be undone.
       </Confirm>
 
-      <Card className="tx-detail-hero">
-        <MerchantLogo merchant={tx.merchant} icon={icon} tint={tint} size={52} glyphSize={24} />
-        <div className="tx-detail-what">
-          <h2>{title}</h2>
-          <span className={`tx-detail-kind is-${tx.kind}`}>{KIND_LABEL[tx.kind]}</span>
+      <section className="txd-hero" style={{ ['--tint' as any]: tint }}>
+        <span className="txd-glow" aria-hidden />
+        <MerchantLogo merchant={tx.merchant} icon={icon} tint={tint} size={68} glyphSize={30} className="txd-logo" />
+        <h1 className="txd-name">{title}</h1>
+        {category && tx.kind !== 'transfer' ? (
+          <span className="txd-chip">
+            <Icon name={icon} size={13} />
+            {category}
+          </span>
+        ) : (
+          <span className={`txd-chip is-${tx.kind}`}>{KIND_LABEL[tx.kind]}</span>
+        )}
+        <div className={`txd-amount is-${tx.kind}`}>
+          <span className="txd-sign">{tx.kind === 'income' ? '+' : tx.kind === 'expense' ? '−' : ''}</span>
+          <BigMoney value={tx.amount} className="hero-amount" />
         </div>
-        <BigMoney value={tx.amount} className={`hero-amount tx-detail-amount is-${tx.kind}`} />
-        {tx.note && <p className="tx-detail-note">{tx.note}</p>}
+        <p className="txd-when">
+          {day} · {time}
+        </p>
+        {tx.note && <p className="txd-note">{tx.note}</p>}
         {visibleLabels.length > 0 && (
-          <div className="tx-detail-labels">
+          <div className="txd-labels">
             {visibleLabels.map((l) => (
-              <span key={l.id} className="tx-detail-label" style={{ ['--tint' as any]: l.color }}>
+              <span key={l.id} className="txd-label" style={{ ['--tint' as any]: l.color }}>
                 {l.name}
               </span>
             ))}
           </div>
         )}
-        {phone && (
-          <Button tone="primary" icon="pencil" block onClick={() => onEdit(tx)} className="tx-detail-edit">
-            Edit
-          </Button>
-        )}
-      </Card>
+      </section>
 
-      <Card padded={false} className="tx-detail-card">
-        <ul className="tx-detail-rows">
-          {rows.map((r) => (
-            <li key={r.label}>
+      <motion.section className="txd-group" variants={listVariants} initial="initial" animate="animate">
+        {rows.map((r) => {
+          const inner = (
+            <>
+              <span className="txd-row-mark">{r.mark ?? <Icon name={r.icon} size={15} />}</span>
+              <span className="txd-row-label">{r.label}</span>
+              <strong className="txd-row-value">{r.value}</strong>
+              {r.onClick && <Icon name="chevron-right" size={14} className="txd-row-go" />}
+            </>
+          );
+          return (
+            <motion.div key={r.label} variants={itemVariants}>
               {r.onClick ? (
-                <button type="button" className="tx-detail-row is-link" onClick={r.onClick}>
-                  <span>{r.label}</span>
-                  <strong>{r.value}</strong>
-                  <Icon name="chevron-right" size={14} />
-                </button>
+                <button type="button" className="txd-row is-link" onClick={r.onClick}>{inner}</button>
               ) : (
-                <div className="tx-detail-row">
-                  <span>{r.label}</span>
-                  <strong>{r.value}</strong>
-                </div>
+                <div className="txd-row">{inner}</div>
               )}
-            </li>
-          ))}
-        </ul>
-      </Card>
+            </motion.div>
+          );
+        })}
+      </motion.section>
 
-      {tx.splits.length > 0 && (
-        <Card padded={false} className="tx-detail-card">
-          <header className="tx-detail-section">
+      {items.length > 0 && (
+        <section className="txd-receipt">
+          <header className="txd-head">
             <span>Items</span>
-            <span>{tx.splits.length} parts</span>
+            <span>{items.length}</span>
           </header>
-          <motion.ul className="tx-detail-parts" variants={listVariants} initial="initial" animate="animate">
-            {[...tx.splits].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => (
-              <motion.li key={s.id} variants={itemVariants} className="tx-detail-part">
-                <MerchantLogo
-                  icon={s.categoryIcon ?? 'receipt'}
-                  tint={s.categoryColor ?? 'var(--ink-3)'}
-                  size={32}
-                  glyphSize={15}
-                />
-                <span className="tx-detail-part-what">
-                  <strong>{s.note || s.categoryName || 'Uncategorised'}</strong>
-                  {s.note && <span>{s.categoryName ?? 'Uncategorised'}</span>}
+          <ul className="txd-items">
+            {items.map((x) => (
+              <li key={x.id}>
+                <span className="txd-item-dot" style={{ ['--tint' as any]: x.categoryColor ?? 'var(--ink-3)' }}>
+                  <Icon name={x.categoryIcon ?? 'receipt'} size={13} />
                 </span>
-                <span className="tx-detail-part-amount">{money(s.amount)}</span>
-              </motion.li>
-            ))}
-          </motion.ul>
-        </Card>
-      )}
-
-      {tx.shares.length > 0 && (
-        <Card padded={false} className="tx-detail-card">
-          <header className="tx-detail-section">
-            <span>Shared with</span>
-            <span>{money(shared)} of {money(tx.amount)}</span>
-          </header>
-          <ul className="tx-detail-parts">
-            {tx.shares.map((s) => (
-              <li key={s.debtId} className="tx-detail-part">
-                <span className="tx-detail-person">{s.counterparty.slice(0, 1).toUpperCase()}</span>
-                <span className="tx-detail-part-what">
-                  <strong>{s.counterparty}</strong>
-                  <span>
-                    {s.direction === 'lent' ? 'Owes you' : 'You owe'}
-                    {s.settled ? ' · settled' : s.paid > 0 ? ` · ${money(s.outstanding)} left` : ''}
-                  </span>
+                <span className="txd-item-what">
+                  <strong>{x.note || x.categoryName || 'Uncategorised'}</strong>
+                  {x.note && <span>{x.categoryName ?? 'Uncategorised'}</span>}
                 </span>
-                <span className="tx-detail-part-amount">{money(s.amount)}</span>
+                <span className="txd-item-amount">{money(x.amount)}</span>
               </li>
             ))}
           </ul>
-        </Card>
+          <div className="txd-total">
+            <span>Total</span>
+            <strong>{money(tx.amount)}</strong>
+          </div>
+        </section>
       )}
+
+      {tx.shares.length > 0 && (
+        <section className="txd-group">
+          <header className="txd-head">
+            <span>Shared with</span>
+            <span>{money(shared)} of {money(tx.amount)}</span>
+          </header>
+          {tx.shares.map((x) => (
+            <div key={x.debtId} className="txd-row txd-person">
+              <PersonAvatar name={x.counterparty} className="txd-avatar" />
+              <span className="txd-item-what">
+                <strong>{x.counterparty}</strong>
+                <span>
+                  {x.direction === 'lent' ? 'Owes you' : 'You owe'}
+                  {x.settled ? ' · settled' : x.paid > 0 ? ` · ${money(x.outstanding)} left` : ''}
+                </span>
+              </span>
+              <span className={`txd-item-amount ${x.settled ? 'is-settled' : ''}`}>{money(x.amount)}</span>
+            </div>
+          ))}
+          {shared > 0 && (
+            <div className="txd-progress" aria-label={`${money(settled)} of ${money(shared)} settled`}>
+              <span style={{ width: `${Math.min(100, Math.round((settled / shared) * 100))}%` }} />
+            </div>
+          )}
+        </section>
+      )}
+
+      <p className="txd-foot">
+        Added {dayLabel(tx.createdAt)} at {timeLabel(tx.createdAt)}
+      </p>
     </div>
   );
 }
