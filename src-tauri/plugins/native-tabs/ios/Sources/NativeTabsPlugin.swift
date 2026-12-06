@@ -1195,6 +1195,62 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     return controller.tabBar.isHidden
   }
 
+  /// The bar and the accessory's glass, the views that slide off the bottom
+  /// edge and back for a sheet or the drawer (UIKit's own hide only fades).
+  private func slidingViews() -> [UIView] {
+    guard let controller = controller else { return [] }
+    let bar = controller.tabBar
+    var views: [UIView] = [bar]
+    if let parent = bar.superview, let content = accessorySwitch {
+      var view: UIView? = content
+      while let current = view, let up = current.superview, up !== parent { view = up }
+      if let found = view, found.superview === parent, found !== bar { views.append(found) }
+    }
+    return views
+  }
+
+  /// How far down the sliding views go to be wholly off the screen.
+  private func slideAway(_ views: [UIView]) -> CGAffineTransform {
+    guard let host = host else { return .identity }
+    let top = views.map { $0.convert($0.bounds, to: host).minY }.min() ?? host.bounds.height
+    return CGAffineTransform(translationX: 0, y: max(0, host.bounds.height - top) + 24)
+  }
+
+  /// Slides the bar (and accessory) down and off, or up and back.
+  private var slideTurn = 0
+  private func slideBar(hidden: Bool) {
+    guard let controller = controller else { return }
+    slideTurn += 1
+    let turn = slideTurn
+    if hidden {
+      let views = slidingViews()
+      let away = slideAway(views)
+      UIView.animate(
+        withDuration: 0.3, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,
+        options: [.beginFromCurrentState, .allowUserInteraction],
+        animations: { for view in views { view.transform = away } }
+      ) { _ in
+        guard turn == self.slideTurn else { return }
+        for view in views { view.transform = .identity }
+        self.setBarHidden(true, animated: false)
+      }
+    } else {
+      let wasDown = chromeHidden
+      setBarHidden(false, animated: false)
+      controller.view.layoutIfNeeded()
+      let views = slidingViews()
+      if wasDown {
+        let away = slideAway(views)
+        for view in views { view.transform = away }
+      }
+      UIView.animate(
+        withDuration: 0.46, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0,
+        options: [.beginFromCurrentState, .allowUserInteraction],
+        animations: { for view in views { view.transform = .identity } }
+      )
+    }
+  }
+
   /// The accessory taken down with the bar (UIKit leaves it standing when
   /// only the bar is hidden), put back when the bar comes up.
   private var parkedAccessory: AnyObject?
@@ -1337,7 +1393,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       self.barDown = false
       container.isHidden = false
       container.alpha = 1
-      self.setBarHidden(false, animated: arriving)
+      if arriving { self.slideBar(hidden: false) } else { self.setBarHidden(false, animated: false) }
       // Up again means nothing is covering the page: a reload puts the bar
       // down first (`set_hidden`), and the glass buttons must not stay down
       // with it once the bar is back.
@@ -1458,7 +1514,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       }
       self.barDown = args.hidden
       container.alpha = 1
-      self.setBarHidden(args.hidden, animated: true)
+      self.slideBar(hidden: args.hidden)
       self.followBarWithToasts()
       invoke.resolve()
     }
