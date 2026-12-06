@@ -44,6 +44,10 @@ pub struct Share {
     /// The account picked in the sheet, by name. Empty: Claude picks.
     #[serde(default)]
     pub account: String,
+    /// Split the bill into its line items, from the sheet's Advanced
+    /// options. Off: Claude decides.
+    #[serde(default)]
+    pub split: bool,
     /// Absolute paths, filled in on reading: the manifest holds file names.
     #[serde(default)]
     pub files: Vec<String>,
@@ -166,7 +170,7 @@ mod tests {
     fn lists_complete_shares_oldest_first() {
         let root = temp();
         share(&root, "b", r#"{"at":"2026-11-30T10:00:00Z","intent":"ask","files":["s.pdf"]}"#, &["s.pdf"]);
-        share(&root, "a", r#"{"at":"2026-11-30T09:00:00Z","files":["r.jpg"],"note":"lunch","account":"HDFC Card"}"#, &["r.jpg"]);
+        share(&root, "a", r#"{"at":"2026-11-30T09:00:00Z","files":["r.jpg"],"note":"lunch","account":"HDFC Card","split":true}"#, &["r.jpg"]);
         // Still being written: no manifest yet.
         share(&root, "c", "", &["half.png"]);
         let got = list(&root);
@@ -175,6 +179,7 @@ mod tests {
         assert_eq!(got[0].note, "lunch");
         assert_eq!(got[0].account, "HDFC Card");
         assert_eq!(got[1].account, "");
+        assert!(got[0].split && !got[1].split);
         assert_eq!(got[1].files, [root.join("b/s.pdf").to_string_lossy().into_owned()]);
     }
 

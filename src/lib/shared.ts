@@ -46,9 +46,12 @@ export function useSharedInbox(ready: boolean, openAsk: () => void) {
 
     const logIt = async (share: SharedItem) => {
       const files = share.files.filter(loggable);
-      // Whether to split it into its line items is Claude's call. An
-      // account picked in the sheet is the account, whatever the picture says.
-      const words = [share.note, share.text].map((w) => w.trim()).filter(Boolean).join('\n\n');
+      // Whether to split it into its line items is Claude's call, unless the
+      // sheet's Split into items was turned on: that is said to Claude in
+      // words, the way a note asking for it would be. An account picked in
+      // the sheet is the account, whatever the picture says.
+      const splitAsk = share.split ? 'Split this bill into its line items.' : '';
+      const words = [share.note, share.text, splitAsk].map((w) => w.trim()).filter(Boolean).join('\n\n');
       const account = share.account?.trim() || null;
       // A spreadsheet or a CSV isn't a capture: it goes to Ask, which reads it.
       if (share.files.length > files.length || (files.length === 0 && !words)) {

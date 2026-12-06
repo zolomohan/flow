@@ -1391,6 +1391,8 @@ export interface SharedItem {
   text: string;
   /** The account picked in the sheet, by name, or empty to let Claude pick. */
   account: string;
+  /** Split into items, from the sheet's Advanced options. Off: Claude decides. */
+  split: boolean;
   /** Absolute paths in the App Group container. */
   files: string[];
 }

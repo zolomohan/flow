@@ -13,11 +13,13 @@ import UniformTypeIdentifiers
 /// Two things a share can ask for, as the two buttons at the bottom:
 /// - **Log it**: Claude reads it as a capture and it lands in the ledger or
 ///   the Inbox, as the Inbox's Attach does. The main button for pictures and
-///   words. Claude decides whether an itemised bill is split into its items.
+///   words. Claude decides whether an itemised bill is split into its items,
+///   unless Split into items is turned on under Advanced options.
 /// - **Ask Claude**: the files are attached to a new chat in Ask, which can
 ///   read a statement and offer what to import. The main button for documents.
 ///
-/// An account can be picked for Log it; left alone, Claude picks one.
+/// A card can be picked for Log it (only the accounts the app lists under
+/// Liabilities); left alone, Claude picks the account.
 final class ShareViewController: UIViewController {
     static let group = "group.com.mohanraj.midas"
     static let scheme = "flowapp"
@@ -117,7 +119,15 @@ final class ShareModel: ObservableObject {
     @Published var note = ""
     /// The account it was paid from, by id. Nil: Claude picks.
     @Published var accountId: String?
-    let accounts = ShareAccount.load()
+    /// Only the cards: the accounts the app lists under Liabilities.
+    let accounts = ShareAccount.load().filter { $0.kind == "credit" }
+    /// Split the bill into its line items, one part per item. Off: Claude
+    /// decides for itself, as it does for any capture.
+    @Published var split = false
+    /// Whether there is a bill to split: a picture or a document.
+    var canSplit: Bool { things.contains { $0.kind != .words } }
+    /// The Advanced options section, folded away until asked for.
+    @Published var advancedOpen = false
     @Published var saving = false
     @Published var error: String?
 
@@ -301,6 +311,7 @@ final class ShareModel: ObservableObject {
             "intent": intent,
             "note": note.trimmingCharacters(in: .whitespacesAndNewlines),
             "account": accounts.first { $0.id == accountId }?.name ?? "",
+            "split": split && canSplit,
             "text": words,
             "files": files,
         ]
@@ -349,6 +360,21 @@ struct ShareView: View {
                             }
                         } footer: {
                             Text("Anything Claude should know: who it was with, what it was for.")
+                        }
+                        if model.canSplit {
+                            Section {
+                                DisclosureGroup(isExpanded: $model.advancedOpen) {
+                                    Toggle(isOn: $model.split) {
+                                        Label("Split into items", systemImage: "list.bullet.rectangle")
+                                    }
+                                } label: {
+                                    Label("Advanced options", systemImage: "slider.horizontal.3")
+                                }
+                            } footer: {
+                                if model.advancedOpen {
+                                    Text("Split into items files every line on the bill as a part of its own. Left off, Claude decides.")
+                                }
+                            }
                         }
                     }
                     if let error = model.error {
