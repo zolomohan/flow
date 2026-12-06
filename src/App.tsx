@@ -50,6 +50,7 @@ import { Folders } from './screens/Folders';
 import { Labels } from './screens/Labels';
 import { Templates } from './screens/Templates';
 import { Settings } from './screens/Settings';
+import { TransactionDetail } from './screens/TransactionDetail';
 import { StoreProvider, useStore } from './lib/store';
 import { useSharedInbox } from './lib/shared';
 import { PHONE, usePhone } from './lib/media';
@@ -602,12 +603,20 @@ function Shell() {
     }
   }, []);
 
-  // A toast's View button: the logged transaction opens in its sheet.
+  // A transaction on a page of its own, to look at before anything is
+  // changed: what was logged, its items, who was in on it. Edit is on it.
+  const [viewingTx, setViewingTx] = useState<string | null>(null);
+  const viewTransactionPage = useCallback((id: string) => {
+    setViewingTx(id);
+    setRoute('transaction');
+  }, [setRoute]);
+
+  // A toast's View button: the logged transaction opens on its page.
   useEffect(() => {
     if (!viewTransaction) return;
     setViewTransaction(null);
-    void openTransactionById(viewTransaction);
-  }, [viewTransaction, setViewTransaction, openTransactionById]);
+    viewTransactionPage(viewTransaction);
+  }, [viewTransaction, setViewTransaction, viewTransactionPage]);
 
   const openTransaction = useCallback((tx: Transaction) => {
     setDraft(undefined);
@@ -1009,7 +1018,7 @@ function Shell() {
     ) : route === 'ask' ? (
       <Ask onOpenSettings={() => setRoute('settings')} />
     ) : route === 'siri' ? (
-      <Siri onOpenTransaction={openTransactionById} />
+      <Siri onOpenTransaction={viewTransactionPage} />
     ) : route === 'categories' ? (
       <Categories onOpenCategory={openCategoryTransactions} />
     ) : route === 'labels' ? (
@@ -1023,6 +1032,15 @@ function Shell() {
       />
     ) : route === 'templates' ? (
       <Templates onUseTemplate={useTemplate} />
+    ) : route === 'transaction' ? (
+      <TransactionDetail
+        id={viewingTx}
+        onEdit={openTransaction}
+        onSplit={splitTransaction}
+        onOwe={oweTransaction}
+        onRefund={refundTransaction}
+        onOpen={setViewingTx}
+      />
     ) : (
       <Settings />
     );

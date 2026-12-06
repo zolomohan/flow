@@ -10,11 +10,14 @@ import UniformTypeIdentifiers
 /// and never calls Claude: the app picks the folder up the next time it comes
 /// to the front (see `src-tauri/src/shared.rs` and `src/lib/shared.ts`).
 ///
-/// Two things a share can ask for:
+/// Two things a share can ask for, as the two buttons at the bottom:
 /// - **Log it**: Claude reads it as a capture and it lands in the ledger or
-///   the Inbox, as the Inbox's Attach does. The default for pictures and words.
-/// - **Ask about it**: the files are attached to a new chat in Ask, which can
-///   read a statement and offer what to import. The default for documents.
+///   the Inbox, as the Inbox's Attach does. The main button for pictures and
+///   words. Claude decides whether an itemised bill is split into its items.
+/// - **Ask Claude**: the files are attached to a new chat in Ask, which can
+///   read a statement and offer what to import. The main button for documents.
+///
+/// An account can be picked for Log it; left alone, Claude picks one.
 final class ShareViewController: UIViewController {
     static let group = "group.com.mohanraj.midas"
     static let scheme = "flowapp"
@@ -72,6 +75,27 @@ final class ShareViewController: UIViewController {
     }
 }
 
+// MARK: - The accounts the app offers
+
+/// The accounts in the catalog the app keeps for Siri in the App Group
+/// container (`capture::write_siri_catalog`): open accounts, in the book's order.
+struct ShareAccount: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let kind: String
+
+    static func load() -> [ShareAccount] {
+        struct Catalog: Decodable { let accounts: [ShareAccount] }
+        guard let url = FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: ShareViewController.group)?
+            .appendingPathComponent("Siri/catalog.json"),
+            let data = try? Data(contentsOf: url),
+            let catalog = try? JSONDecoder().decode(Catalog.self, from: data)
+        else { return [] }
+        return catalog.accounts
+    }
+}
+
 // MARK: - What was shared
 
 struct SharedThing: Identifiable {
@@ -91,10 +115,9 @@ final class ShareModel: ObservableObject {
     @Published var things: [SharedThing] = []
     @Published var loading = true
     @Published var note = ""
-    /// Split the bill into its line items, one part per item.
-    @Published var split = false
-    /// Whether there is a bill to split: a picture or a document.
-    var canSplit: Bool { things.contains { $0.kind != .words } }
+    /// The account it was paid from, by id. Nil: Claude picks.
+    @Published var accountId: String?
+    let accounts = ShareAccount.load()
     @Published var saving = false
     @Published var error: String?
 
@@ -277,7 +300,7 @@ final class ShareModel: ObservableObject {
             "at": ISO8601DateFormatter().string(from: Date()),
             "intent": intent,
             "note": note.trimmingCharacters(in: .whitespacesAndNewlines),
-            "split": split && canSplit,
+            "account": accounts.first { $0.id == accountId }?.name ?? "",
             "text": words,
             "files": files,
         ]
@@ -313,22 +336,19 @@ struct ShareView: View {
                             TextField("Add a note (optional)", text: $model.note, axis: .vertical)
                                 .lineLimit(1...4)
                                 .focused($noteFocused)
-                            if model.canSplit {
-                                Toggle(isOn: $model.split) {
-                                    Label("Split into items", systemImage: "list.bullet.rectangle")
+                            if !model.accounts.isEmpty {
+                                Picker(selection: $model.accountId) {
+                                    Text("Let Claude pick").tag(String?.none)
+                                    ForEach(model.accounts) { account in
+                                        Text(account.name).tag(Optional(account.id))
+                                    }
+                                } label: {
+                                    Label("Account", systemImage: "creditcard")
                                 }
+                                .pickerStyle(.menu)
                             }
                         } footer: {
                             Text("Anything Claude should know: who it was with, what it was for.")
-                        }
-                        Section {
-                            if model.suggestsAsk {
-                                askButton
-                                logButton
-                            } else {
-                                logButton
-                                askButton
-                            }
                         }
                     }
                     if let error = model.error {
@@ -346,29 +366,46 @@ struct ShareView: View {
                     Button("Cancel") { model.cancel() }
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !model.loading && !model.things.isEmpty {
+                    actions
+                }
+            }
             .disabled(model.saving)
         }
     }
 
-    private var logButton: some View {
-        choice(title: "Log it", symbol: "sparkles", intent: "log")
+    /// The main button on top, the other under it, both full width: Log it
+    /// leads for pictures and words, Ask Claude for documents.
+    private var actions: some View {
+        let log = (title: "Log it", symbol: "sparkles", intent: "log")
+        let ask = (title: "Ask Claude", symbol: "bubble.left.and.text.bubble.right", intent: "ask")
+        let (primary, secondary) = model.suggestsAsk ? (ask, log) : (log, ask)
+        return VStack(spacing: 10) {
+            button(primary.title, primary.symbol, primary.intent, primary: true)
+            button(secondary.title, secondary.symbol, secondary.intent, primary: false)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
     }
 
-    private var askButton: some View {
-        choice(title: "Ask Claude about it", symbol: "bubble.left.and.text.bubble.right", intent: "ask")
-    }
-
-    private func choice(title: String, symbol: String, intent: String) -> some View {
-        Button {
+    @ViewBuilder
+    private func button(_ title: String, _ symbol: String, _ intent: String, primary: Bool) -> some View {
+        let b = Button {
             noteFocused = false
             model.send(intent: intent)
         } label: {
-            Label {
-                Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary)
-            } icon: {
-                Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
-            }
-            .padding(.vertical, 2)
+            Label(title, systemImage: symbol)
+            .font(.body.weight(.semibold))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .controlSize(.large)
+        if #available(iOS 26, *) {
+            if primary { b.buttonStyle(.glassProminent) } else { b.buttonStyle(.glass) }
+        } else {
+            if primary { b.buttonStyle(.borderedProminent) } else { b.buttonStyle(.bordered) }
         }
     }
 

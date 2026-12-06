@@ -375,7 +375,7 @@ private func leaveForClaude(_ sentence: String) throws {
   iso.formatOptions = [.withInternetDateTime]
   iso.timeZone = .current
   let manifest: [String: Any] = [
-    "id": id, "at": iso.string(from: Date()), "intent": "log", "note": "", "text": sentence, "split": false,
+    "id": id, "at": iso.string(from: Date()), "intent": "log", "note": "", "text": sentence,
   ]
   let data = try JSONSerialization.data(withJSONObject: manifest)
   try data.write(to: folder.appendingPathComponent("share.json"), options: .atomic)

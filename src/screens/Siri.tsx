@@ -333,7 +333,7 @@ function History({
                 onOpenTransaction(id);
               }}
             >
-              Open the transaction
+              View transaction
             </Button>
           ) : undefined
         }

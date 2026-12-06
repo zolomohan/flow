@@ -668,16 +668,31 @@ async fn capture_ingest(
     text: Option<String>,
     image: Option<capture_ai::Image>,
     source: Option<String>,
+    account: Option<String>,
 ) -> R<capture::Ingested> {
-    ingest(&db, text, image, source).await
+    ingest(&db, text, image, source, account).await
 }
 
+/// `account`, when the share sheet named one: the money came out of (or
+/// went into) that account, whatever Claude makes of the picture.
 async fn ingest(
     db: &State<'_, Db>,
     text: Option<String>,
     image: Option<capture_ai::Image>,
     source: Option<String>,
+    account: Option<String>,
 ) -> R<capture::Ingested> {
+    let account = account.map(|a| a.trim().to_string()).filter(|a| !a.is_empty());
+    let on_account = |r: Result<capture_ai::Reading, String>| {
+        r.map(|mut read| {
+            if let Some(a) = &account {
+                if read.is_transaction {
+                    read.account = Some(a.clone());
+                }
+            }
+            read
+        })
+    };
     let text = text.map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
     if text.is_none() && image.is_none() {
         return Err("Nothing to log: type something or attach a picture.".into());
@@ -691,7 +706,7 @@ async fn ingest(
     let queued = with_db(db, |c| Ok(companion::queue(c)?.is_some()))?;
     if queued {
         let ctx = with_db(db, capture_ai::context)?;
-        let reading = capture_ai::read(&ctx, text.as_deref(), image.as_ref()).await;
+        let reading = on_account(capture_ai::read(&ctx, text.as_deref(), image.as_ref()).await);
         let (reading, error) = match reading {
             Ok(r) => (Some(r), None),
             Err(e) => (None, Some(e)),
@@ -704,7 +719,7 @@ async fn ingest(
         );
     }
     let (id, ctx) = with_db(db, |c| Ok((capture::save_unread(c, &placeholder, &source)?, capture_ai::context(c)?)))?;
-    let reading = capture_ai::read(&ctx, text.as_deref(), image.as_ref()).await;
+    let reading = on_account(capture_ai::read(&ctx, text.as_deref(), image.as_ref()).await);
     with_db(db, |c| capture::file_reading(c, &id, reading))
 }
 
@@ -720,7 +735,12 @@ fn shared_list() -> Vec<shared::Share> {
 /// Reads one shared file (a picture or a PDF) as a capture, the way the
 /// Inbox's Attach does, with whatever was typed in the share sheet beside it.
 #[tauri::command]
-async fn shared_log_file(db: State<'_, Db>, path: String, note: Option<String>) -> R<capture::Ingested> {
+async fn shared_log_file(
+    db: State<'_, Db>,
+    path: String,
+    note: Option<String>,
+    account: Option<String>,
+) -> R<capture::Ingested> {
     use base64::Engine;
     let root = shared::root().ok_or("There is nothing shared to read.")?;
     let file = std::path::PathBuf::from(&path);
@@ -735,7 +755,7 @@ async fn shared_log_file(db: State<'_, Db>, path: String, note: Option<String>) 
         media_type: media.into(),
         data: base64::engine::general_purpose::STANDARD.encode(bytes),
     };
-    ingest(&db, note, Some(image), Some("share".into())).await
+    ingest(&db, note, Some(image), Some("share".into()), account).await
 }
 
 /// A picture attached to a chat, as a data URL for its preview: only

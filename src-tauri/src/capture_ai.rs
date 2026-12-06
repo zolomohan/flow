@@ -244,9 +244,13 @@ to_account is only for transfers.\n\
 Biryani\") or who it was for, in a few words. Never order or reference numbers, delivery \
 or order status, delivery partners, addresses, distances, ratings, fees waived, offers or \
 app labels. Null when there is nothing about the purchase to say.\n\
-- splits: only when the capture or what was added asks for it to be split, or says to file \
-parts of it under different categories. The parts, in rupees, add up to the amount exactly, \
-each with a category listed for that kind. Otherwise an empty list.\n\
+- splits: decide for yourself whether the capture is worth splitting. Split an itemised \
+bill, invoice or order that lists two or more different things bought. Never split when one \
+thing was bought (its taxes, fees and delivery are simply part of the total), when only a \
+total is shown, as on a payment screen or a bank SMS, or when the person said not to. Split \
+whenever the person asks for it, or to file parts under different categories. The parts, in \
+rupees, add up to the amount exactly, each with a category listed for that kind. Otherwise \
+an empty list.\n\
 - When splitting an itemised bill, invoice or order, every line item is a part of its own, \
 with the item's name as its note (\"Chicken 65 Biryani x1\"), even when two items share a \
 category: never group items together. Taxes, fees and delivery charges are parts of their \

@@ -233,10 +233,10 @@ interface Store {
   dismissCapture: (id: string) => Promise<void>;
   /** Claude reads one capture; it is posted or left in the Inbox, and the
    *  outcome is said in a toast. */
-  logCapture: (text: string | null, image: CaptureImage | null) => Promise<CaptureIngested>;
+  logCapture: (text: string | null, image: CaptureImage | null, account?: string | null) => Promise<CaptureIngested>;
   /** Claude reads a picture or PDF shared to Flow from another app, the
    *  same way; the outcome is said in a toast. */
-  logSharedFile: (path: string, note: string | null) => Promise<CaptureIngested>;
+  logSharedFile: (path: string, note: string | null, account?: string | null) => Promise<CaptureIngested>;
   saveLabel: (input: LabelInput) => Promise<Label>;
   deleteLabel: (id: string) => Promise<void>;
   saveFolder: (input: FolderInput) => Promise<Folder>;
@@ -756,13 +756,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       syncCaptures,
       postCapture: (id, input) => mutate(() => api.postCapture(id, input), 'Added to the ledger'),
       dismissCapture: (id) => mutate(() => api.dismissCapture(id), 'Capture dismissed'),
-      logCapture: async (text, image) => {
-        const done = await mutate(() => api.captureIngest(text, image));
+      logCapture: async (text, image, account) => {
+        const done = await mutate(() => api.captureIngest(text, image, undefined, account ?? null));
         sayIngested(done);
         return done;
       },
-      logSharedFile: async (path, note) => {
-        const done = await mutate(() => api.sharedLogFile(path, note));
+      logSharedFile: async (path, note, account) => {
+        const done = await mutate(() => api.sharedLogFile(path, note, account ?? null));
         sayIngested(done);
         return done;
       },

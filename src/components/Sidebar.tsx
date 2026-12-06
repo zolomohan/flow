@@ -24,6 +24,7 @@ export type Route =
   | 'labels'
   | 'folders'
   | 'templates'
+  | 'transaction'
   | 'settings';
 
 /**
