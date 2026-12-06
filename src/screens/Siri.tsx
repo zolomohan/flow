@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon, SiriMark } from '../components/Icon';
 import { Button, Card, Empty, GlassAction, Sheet, Switch } from '../components/ui';
+import { MerchantLogo } from '../components/MerchantLogo';
 import { TransactionRow } from '../components/TransactionRow';
 import { TransactionSheet } from '../components/TransactionSheet';
 import { pendingTransaction } from '../lib/pending';
@@ -604,42 +605,76 @@ function ReviewCard({
     () => pendingTransaction(captureInput(capture), accounts, categories),
     [capture, accounts, categories],
   );
-  const waiting = capture.problem
-    ? `Couldn't read it`
-    : capture.unresolved.length > 0
-      ? `Needs ${capture.unresolved.map((w) => MISSING[w] ?? w).join(', ').replace(/^no /, '')}`
-      : 'Ready to add';
   const source = capture.source === 'siri' ? 'Siri' : capture.source === 'share' ? 'Shared' : capture.source === 'sms' ? 'Bank SMS' : capture.source === 'image' ? 'Photo' : 'Shortcut';
-  const filed = [tx.accountName, tx.categoryName].filter(Boolean).join(' · ');
+  const missing = (field: string) => capture.unresolved.includes(field);
+  const tint = tx.categoryColor ?? (tx.kind === 'income' ? 'var(--green)' : tx.kind === 'transfer' ? 'var(--transfer)' : 'var(--ink-3)');
+  const icon = tx.categoryIcon ?? (tx.kind === 'transfer' ? 'arrow-left-right' : tx.kind === 'income' ? 'arrow-down-left' : 'receipt');
+  const category = capture.splits.length
+    ? `${capture.splits.length} items`
+    : tx.categoryGroupName && tx.categoryGroupName !== tx.categoryName
+      ? `${tx.categoryGroupName} › ${tx.categoryName}`
+      : tx.categoryName;
+  // What it would go in as, one line each, with what Claude couldn't fill
+  // marked rather than left blank.
+  const fields: { label: string; value: string | null | undefined; gap: boolean }[] = [
+    tx.kind === 'transfer'
+      ? { label: 'From', value: tx.accountName, gap: missing('account') }
+      : { label: tx.kind === 'income' ? 'Into' : 'Paid from', value: tx.accountName, gap: missing('account') },
+    tx.kind === 'transfer'
+      ? { label: 'To', value: tx.toAccountName, gap: missing('destination') }
+      : { label: 'Category', value: category, gap: missing('category') },
+    { label: 'When', value: tx.occurredAt ? dayLabel(tx.occurredAt) : null, gap: false },
+    ...(capture.shares.length
+      ? [{ label: 'With', value: capture.shares.map((x) => x.counterparty).join(', '), gap: false }]
+      : []),
+  ];
   return (
     <article className="rv-card">
-      <header className="rv-top">
-        <span className="rv-source">
-          {capture.source === 'siri' ? <SiriMark size={13} /> : <Icon name={SOURCE_ICON[capture.source] ?? 'pencil'} size={13} />}
-          {source} · {dayLabel(capture.capturedAt)}, {timeLabel(capture.capturedAt)}
+      <header className="rv-head">
+        <MerchantLogo merchant={tx.merchant} icon={icon} tint={tint} size={40} glyphSize={19} />
+        <span className="rv-title">
+          <strong>{tx.merchant || (capture.problem ? 'Couldn’t read it' : 'Nothing read yet')}</strong>
+          <span>
+            {capture.source === 'siri' ? <SiriMark size={11} /> : <Icon name={SOURCE_ICON[capture.source] ?? 'pencil'} size={11} />}
+            {source} · {timeLabel(capture.capturedAt)}
+          </span>
         </span>
-        <span className={`rv-state ${capture.problem || capture.unresolved.length ? 'is-waiting' : 'is-ready'}`}>
-          {waiting}
+        <span className={`rv-amount ${tx.kind === 'income' ? 'is-in' : ''} ${missing('amount') ? 'is-gap' : ''}`}>
+          {tx.amount ? money(tx.amount) : '₹ ?'}
         </span>
+        <button type="button" className="rv-x" onClick={onDismiss} aria-label="Dismiss" title="Dismiss">
+          <Icon name="x" size={15} />
+        </button>
       </header>
-      {capture.said && <p className="rv-said">“{capture.said}”</p>}
-      <div className="rv-read">
-        <span className="rv-what">
-          <strong>{tx.merchant || capture.categoryName || 'Nothing read yet'}</strong>
-          <span>{filed || 'No account or category yet'}</span>
-        </span>
-        <span className={`rv-amount ${tx.kind === 'income' ? 'is-in' : ''}`}>
-          {tx.amount ? money(tx.amount) : '—'}
-        </span>
-      </div>
+
+      <dl className="rv-fields">
+        {fields.map((f) => (
+          <div key={f.label} className={f.gap || !f.value ? 'is-gap' : undefined}>
+            <dt>{f.label}</dt>
+            <dd>{f.value || 'Missing'}</dd>
+          </div>
+        ))}
+      </dl>
+
       {capture.problem ? (
-        <p className="rv-problem">{capture.problem}</p>
+        <p className="rv-reason is-problem">
+          <Icon name="alert-circle" size={14} />
+          <span>{capture.problem}</span>
+        </p>
       ) : capture.review ? (
         <p className="rv-reason">
-          <Icon name="sparkles" size={13} />
+          <Icon name="sparkles" size={14} />
           <span>{capture.review}</span>
         </p>
+      ) : canAccept ? (
+        <p className="rv-reason is-ready">
+          <Icon name="check" size={14} />
+          <span>Looks complete. Accept to log it.</span>
+        </p>
       ) : null}
+
+      {capture.said && capture.said !== tx.merchant && <p className="rv-said">“{capture.said}”</p>}
+
       <div className={`rv-actions${onReview ? ' has-three' : ''}`}>
         <button
           type="button"
@@ -669,7 +704,6 @@ function ReviewCard({
           Edit
         </button>
       </div>
-      <button type="button" className="rv-dismiss" onClick={onDismiss}>Dismiss</button>
     </article>
   );
 }

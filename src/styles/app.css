@@ -10218,54 +10218,101 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
 .rv { display: grid; gap: 12px; padding-bottom: 12px; }
 .rv-card {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   padding: 14px;
   border-radius: var(--r-lg);
   background: var(--surface);
   border: 1px solid var(--line-soft);
 }
-.rv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rv-source {
+/* What it would go in as, the way a ledger row reads: who, from where, how
+   much, and a quiet way to throw it away. */
+.rv-head { display: flex; align-items: center; gap: 12px; }
+.rv-title { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.rv-title strong {
+  font-size: 15.5px;
+  font-weight: 650;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-title span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: 5px;
   font-size: 12px;
   font-weight: 500;
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-.rv-state {
+.rv-title span svg { flex: none; }
+.rv-amount {
   flex: none;
-  height: 22px;
-  padding: 0 9px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 99px;
-  font-size: 11.5px;
-  font-weight: 650;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
-.rv-state.is-waiting { color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); }
-.rv-state.is-ready { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
-.rv-said { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.35; color: var(--ink); }
-.rv-read {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+.rv-amount.is-in { color: var(--green); }
+.rv-amount.is-gap { color: var(--amber); }
+.rv-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -6px -6px 0 -4px;
+  align-self: flex-start;
+  border-radius: var(--r-full);
+  color: var(--ink-3);
+}
+.rv-x:active { background: var(--surface-inset); }
+
+/* Account, category and day, one per line; what Claude couldn't fill is
+   said, in amber, rather than left blank. */
+.rv-fields {
+  display: grid;
+  margin: 0;
   border-radius: 12px;
   background: var(--surface-inset);
+  overflow: hidden;
 }
-.rv-what { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.rv-what strong,
-.rv-what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rv-what strong { font-size: 14px; font-weight: 600; color: var(--ink); }
-.rv-what span { font-size: 12.5px; color: var(--ink-3); }
-.rv-amount { flex: none; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); }
-.rv-amount.is-in { color: var(--green); }
-.rv-problem { margin: 0; font-size: 12.5px; color: var(--red); }
+.rv-fields > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+}
+.rv-fields > div + div { border-top: 1px solid var(--line-soft); }
+.rv-fields dt { flex: none; font-size: 13px; color: var(--ink-3); }
+.rv-fields dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-fields > div.is-gap dd { color: var(--amber); }
+
+/* What was sent in, quietly, under the reading. */
+.rv-said {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-3);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* Accept as Claude read it, Review it with Claude, or Edit it yourself;
    Dismiss is the quiet way out under them. */
 .rv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -10289,14 +10336,6 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
 .rv-accept:not(:disabled):active,
 .rv-review:active,
 .rv-edit:active { transform: scale(0.97); }
-.rv-dismiss {
-  justify-self: center;
-  margin-top: -2px;
-  padding: 4px 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-3);
-}
 
 /* The review toast on the Mac: amber, waiting on you. */
 .toast-review > svg { color: var(--amber); }
@@ -10599,6 +10638,10 @@ html:not(#_) .tx-detail-amount.is-income { color: var(--income); }
   background: color-mix(in srgb, var(--amber) 10%, transparent);
 }
 .rv-reason svg { flex: none; margin-top: 2px; color: var(--amber); }
+.rv-reason.is-problem { background: color-mix(in srgb, var(--red) 10%, transparent); }
+.rv-reason.is-problem svg { color: var(--red); }
+.rv-reason.is-ready { background: color-mix(in srgb, var(--green) 10%, transparent); }
+.rv-reason.is-ready svg { color: var(--green); }
 
 /* Under a set-up's steps: what it does once it is set up. */
 .setting-foot {
