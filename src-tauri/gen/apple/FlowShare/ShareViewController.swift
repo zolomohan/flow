@@ -17,10 +17,10 @@ import UniformTypeIdentifiers
 /// - **Ask Claude**: the files are attached to a new chat in Ask, which can
 ///   read a statement and offer what to import. The main button for documents.
 ///
-/// Advanced, folded away until it is opened: a card to pin it to (only
-/// the liabilities, the credit cards, are offered; left alone, Claude picks
-/// the account), and Split into items, which makes Claude split the bill one
-/// part per line item. Off, Claude decides whether a bill is worth splitting.
+/// A card can be picked for it: only the liabilities, the credit cards, are
+/// offered, and left alone Claude picks the account. Advanced, folded away
+/// until it is opened, holds Split into items, which makes Claude split the
+/// bill one part per line item. Off, Claude decides whether to split it.
 final class ShareViewController: UIViewController {
     static let group = "group.com.mohanraj.midas"
     static let scheme = "flowapp"
@@ -125,7 +125,7 @@ final class ShareModel: ObservableObject {
     @Published var split = false
     /// Whether there is a bill to split: a picture or a document.
     var canSplit: Bool { things.contains { $0.kind != .words } }
-    var hasAdvanced: Bool { !accounts.isEmpty || canSplit }
+    var hasAdvanced: Bool { canSplit }
     let accounts = ShareAccount.load()
     @Published var saving = false
     @Published var error: String?
@@ -330,9 +330,7 @@ struct ShareView: View {
 
     /// What is set inside Advanced, said on its row while it is folded.
     private var advancedSummary: String? {
-        let card = model.accounts.first { $0.id == model.accountId }?.name
-        let parts = [card, model.split && model.canSplit ? "Split" : nil].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        model.split && model.canSplit ? "Split into items" : nil
     }
 
     var body: some View {
@@ -354,23 +352,23 @@ struct ShareView: View {
                             TextField("Add a note (optional)", text: $model.note, axis: .vertical)
                                 .lineLimit(1...4)
                                 .focused($noteFocused)
+                            if !model.accounts.isEmpty {
+                                Picker(selection: $model.accountId) {
+                                    Text("Let Claude pick").tag(String?.none)
+                                    ForEach(model.accounts) { account in
+                                        Text(account.name).tag(Optional(account.id))
+                                    }
+                                } label: {
+                                    Label("Card", systemImage: "creditcard")
+                                }
+                                .pickerStyle(.menu)
+                            }
                         } footer: {
                             Text("Anything Claude should know: who it was with, what it was for.")
                         }
                         if model.hasAdvanced {
                             Section {
                                 DisclosureGroup(isExpanded: $advancedOpen) {
-                                    if !model.accounts.isEmpty {
-                                        Picker(selection: $model.accountId) {
-                                            Text("Let Claude pick").tag(String?.none)
-                                            ForEach(model.accounts) { account in
-                                                Text(account.name).tag(Optional(account.id))
-                                            }
-                                        } label: {
-                                            Label("Card", systemImage: "creditcard")
-                                        }
-                                        .pickerStyle(.menu)
-                                    }
                                     if model.canSplit {
                                         Toggle(isOn: $model.split) {
                                             Label("Split into items", systemImage: "list.bullet.rectangle")
