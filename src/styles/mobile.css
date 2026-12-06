@@ -1719,22 +1719,27 @@
   font-weight: 650;
   color: var(--ink);
 }
-/* At full screen the title is the chat's own name, and opens the kept chats. */
+/* At full screen the title is the chat's own name, and opens the kept chats.
+   It sits where "Quick chat" did: at the left, at the same size, the chevron
+   right after the name rather than out at the far edge. */
 .add-chat-title.is-picker {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  justify-self: center;
-  gap: 4px;
-  max-width: 100%;
-  padding: 6px 10px;
-  border-radius: 99px;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
   background: none;
+  font-family: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
 }
 .add-chat-title.is-picker span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .add-chat-title.is-picker svg { flex-shrink: 0; color: var(--ink-3); transition: transform 0.18s ease; }
 .add-chat-title.is-picker[aria-expanded='true'] svg { transform: rotate(180deg); }
-.add-chat-title.is-picker:active { background: var(--surface-inset); }
+.add-chat-title.is-picker:active { opacity: 0.6; }
 .add-chat-manual,
 .add-chat-close {
   display: grid;
