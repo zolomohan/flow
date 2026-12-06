@@ -601,18 +601,43 @@ private final class TabPage: UIViewController {
 final class AccessorySwitch: UIControl {
   private var labels: [UILabel] = []
   private let lit = UIView()
+  /// The soft fill the chosen one rests on.
+  private let fill = UIView()
+  /// Held, the pill lifts into a lens of Liquid Glass, as the tab bar's
+  /// own selection does, and follows the finger.
+  private var lens: UIVisualEffectView?
   private(set) var selectedIndex = -1
+  private var holding = false
 
   override init(frame: CGRect) {
     super.init(frame: frame)
     backgroundColor = .clear
     lit.isUserInteractionEnabled = false
-    lit.backgroundColor = UIColor { traits in
+    fill.isUserInteractionEnabled = false
+    fill.backgroundColor = UIColor { traits in
       traits.userInterfaceStyle == .dark
         ? UIColor.white.withAlphaComponent(0.14) : UIColor.black.withAlphaComponent(0.07)
     }
+    fill.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    lit.addSubview(fill)
+    if #available(iOS 26.0, *) {
+      let glass = UIGlassEffect(style: .clear)
+      glass.isInteractive = true
+      let lens = UIVisualEffectView(effect: glass)
+      lens.isUserInteractionEnabled = false
+      lens.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      lens.alpha = 0
+      lens.clipsToBounds = true
+      lit.addSubview(lens)
+      self.lens = lens
+    }
     addSubview(lit)
-    addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+    // Down, drag and up as one: a touch that lifts where it went down is a
+    // tap, one that moves carries the pill with it.
+    let hold = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
+    hold.minimumPressDuration = 0
+    hold.allowableMovement = .greatestFiniteMagnitude
+    addGestureRecognizer(hold)
     isAccessibilityElement = false
   }
 
@@ -665,9 +690,8 @@ final class AccessorySwitch: UIControl {
   override func layoutSubviews() {
     super.layoutSubviews()
     for (place, label) in labels.enumerated() { label.frame = slot(place) }
-    if selectedIndex >= 0 {
-      lit.frame = slot(selectedIndex)
-      lit.layer.cornerRadius = lit.bounds.height / 2
+    if selectedIndex >= 0, !holding {
+      rest(on: slot(selectedIndex))
     }
     lit.isHidden = selectedIndex < 0
     paint()
@@ -682,10 +706,8 @@ final class AccessorySwitch: UIControl {
     guard place != selectedIndex, place >= 0, place < labels.count else { return }
     let first = selectedIndex < 0
     selectedIndex = place
-    let move = {
-      self.lit.frame = self.slot(place)
-      self.lit.layer.cornerRadius = self.lit.bounds.height / 2
-    }
+    committed = place
+    let move = { self.rest(on: self.slot(place)) }
     lit.isHidden = false
     if animated && !first {
       UIView.animate(
@@ -697,15 +719,78 @@ final class AccessorySwitch: UIControl {
     paint()
   }
 
-  @objc private func tapped(_ tap: UITapGestureRecognizer) {
-    let x = tap.location(in: self).x
-    guard let place = labels.indices.first(where: { slot($0).minX <= x && x < slot($0).maxX }) ??
-      (x < bounds.midX ? labels.indices.first : labels.indices.last)
-    else { return }
-    guard place != selectedIndex else { return }
-    select(place, animated: true)
-    sendActions(for: .valueChanged)
+  /// The pill at rest on a slot, with its corners round.
+  private func rest(on frame: CGRect) {
+    lit.transform = .identity
+    lit.frame = frame
+    let radius = frame.height / 2
+    lit.layer.cornerRadius = radius
+    fill.frame = lit.bounds
+    fill.layer.cornerRadius = radius
+    lens?.frame = lit.bounds
+    lens?.layer.cornerRadius = radius
   }
+
+  private func place(at x: CGFloat) -> Int {
+    labels.indices.first(where: { slot($0).minX <= x && x < slot($0).maxX })
+      ?? (x < bounds.midX ? 0 : max(0, labels.count - 1))
+  }
+
+  private func spring(_ moves: @escaping () -> Void) {
+    UIView.animate(
+      withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.74, initialSpringVelocity: 0,
+      options: [.allowUserInteraction, .beginFromCurrentState], animations: moves)
+  }
+
+  /// Lifted: the fill gives way to glass and the pill swells past its slot,
+  /// as the tab bar's does under a finger.
+  private func lift(_ up: Bool) {
+    spring {
+      self.lit.transform = up ? CGAffineTransform(scaleX: 1.12, y: 1.28) : .identity
+      self.fill.alpha = up && self.lens != nil ? 0 : 1
+      self.lens?.alpha = up ? 1 : 0
+    }
+  }
+
+  @objc private func held(_ hold: UILongPressGestureRecognizer) {
+    guard !labels.isEmpty, selectedIndex >= 0 else { return }
+    let home = slot(selectedIndex)
+    let half = home.width / 2
+    let x = min(max(hold.location(in: self).x, slot(0).minX + half), slot(labels.count - 1).maxX - half)
+    switch hold.state {
+    case .began:
+      holding = true
+      lift(true)
+      spring { self.lit.center = CGPoint(x: x, y: home.midY) }
+    case .changed:
+      lit.center = CGPoint(x: x, y: home.midY)
+      let over = place(at: x)
+      if over != selectedIndex {
+        selectedIndex = over
+        paint()
+        UISelectionFeedbackGenerator().selectionChanged()
+      }
+    case .ended:
+      holding = false
+      let target = place(at: hold.location(in: self).x)
+      let changed = target != committed
+      selectedIndex = target
+      committed = target
+      lift(false)
+      spring { self.rest(on: self.slot(target)) }
+      paint()
+      if changed { sendActions(for: .valueChanged) }
+    default:
+      holding = false
+      selectedIndex = committed
+      lift(false)
+      spring { self.rest(on: self.slot(self.committed)) }
+      paint()
+    }
+  }
+
+  /// The choice as last sent, which a cancelled drag goes back to.
+  private var committed = 0
 }
 
 /// The phone's tab bar, as iOS draws it for a real `UITabBarController`: four
