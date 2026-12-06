@@ -8,6 +8,7 @@ Everything the page needs to drive the native tab bar.
 - `allow-set-selected`
 - `allow-set-hidden`
 - `allow-set-badge`
+- `allow-set-accessory`
 - `allow-set-tint`
 - `allow-set-ground`
 - `allow-place-button`
@@ -452,6 +453,32 @@ Enables the search_contacts command without any pre-configured scope.
 <td>
 
 Denies the search_contacts command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:allow-set-accessory`
+
+</td>
+<td>
+
+Enables the set_accessory command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-tabs:deny-set-accessory`
+
+</td>
+<td>
+
+Denies the set_accessory command without any pre-configured scope.
 
 </td>
 </tr>

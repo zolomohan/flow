@@ -551,60 +551,44 @@ private final class PassThroughView: UIView {
   /// The bottom accessory's content (the Dashboard's switch), which UIKit
   /// lays out beside the bar rather than inside it.
   weak var accessory: UIView?
+  /// The glass the page places over itself (`StageView`), and the web view,
+  /// which sits in the selected tab's page beneath it.
+  weak var stage: UIView?
+  weak var web: UIView?
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
     guard let hit = super.hitTest(point, with: event), let bar = bar else { return nil }
     if hit.isDescendant(of: bar) { return hit }
     if let accessory = accessory, hit.isDescendant(of: accessory) { return hit }
+    // The tab bar's own full-screen layers take nothing: what is under the
+    // finger is the glass over the page, or else the page.
+    if let stage = stage, let found = stage.hitTest(convert(point, to: stage), with: event) { return found }
+    if let web = web, web.window != nil, let found = web.hitTest(convert(point, to: web), with: event) {
+      return found
+    }
     return nil
   }
 }
 
-/// A scroll view the user never sees or touches, standing in for a pane of
-/// the page inside a tab's own (empty) page, where UIKit looks for the
-/// scroll view whose scrolling shrinks the tab bar. It keeps the pane's
-/// size, insets and offset, and reports the pane's dragging as its own, so
-/// UIKit reads a finger's scroll on the page as a scroll of the tab.
-final class ScrollMirror: UIScrollView {
-  private(set) weak var source: UIScrollView?
-  private var watches: [NSKeyValueObservation] = []
-
-  override init(frame: CGRect) {
-    super.init(frame: frame)
-    isUserInteractionEnabled = false
-    backgroundColor = .clear
-    showsVerticalScrollIndicator = false
-    showsHorizontalScrollIndicator = false
-    contentInsetAdjustmentBehavior = .never
-    scrollsToTop = false
+/// The layer the page's glass is drawn in (buttons, fields, the head's
+/// glass): over the web view in the tab's page, under the tab bar. It takes
+/// no touch itself, only its glass does.
+private final class StageView: UIView {
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    let hit = super.hitTest(point, with: event)
+    return hit === self ? nil : hit
   }
+}
 
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+/// A tab's page. Empty and clear: the web view is put in the selected one.
+/// It tells when its safe area changes, so the web view's can be kept the
+/// screen's (`matchSafeArea`) rather than taking the tab bar's in too.
+private final class TabPage: UIViewController {
+  var safeAreaChanged: ((TabPage) -> Void)?
 
-  override var isTracking: Bool { source?.isTracking ?? false }
-  override var isDragging: Bool { source?.isDragging ?? false }
-  override var isDecelerating: Bool { source?.isDecelerating ?? false }
-
-  func follow(_ pane: UIScrollView, in host: UIView) {
-    watches = []
-    source = pane
-    frame = host.bounds
-    autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    copy(from: pane)
-    let mirror = { [weak self] (view: UIScrollView) in self?.copy(from: view) }
-    watches = [
-      pane.observe(\.contentOffset, options: [.new]) { view, _ in mirror(view) },
-      pane.observe(\.contentSize, options: [.new]) { view, _ in mirror(view) },
-      pane.observe(\.bounds, options: [.new]) { view, _ in mirror(view) },
-    ]
-  }
-
-  private func copy(from pane: UIScrollView) {
-    // As tall as the pane, so "near the end" means the same to UIKit.
-    if bounds.size != pane.bounds.size { bounds.size = pane.bounds.size }
-    if contentInset != pane.contentInset { contentInset = pane.contentInset }
-    if contentSize != pane.contentSize { contentSize = pane.contentSize }
-    if contentOffset != pane.contentOffset { contentOffset = pane.contentOffset }
+  override func viewSafeAreaInsetsDidChange() {
+    super.viewSafeAreaInsetsDidChange()
+    safeAreaChanged?(self)
   }
 }
 
@@ -737,6 +721,14 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
   private weak var webview: WKWebView?
   private var controller: UITabBarController?
   private var container: PassThroughView?
+  /// The view the web view first sat in (Tauri's), which the glass and the
+  /// tab bar are placed against. The web view itself moves into the
+  /// selected tab's page (`seatWebview`), so its superview is no longer it.
+  private weak var savedHost: UIView?
+  private var host: UIView? { savedHost ?? webview?.superview }
+  /// Where the page's glass is drawn: over the web view, under the tab bar.
+  private var stage: StageView?
+  private weak var holdGesture: UIGestureRecognizer?
   /// Glass buttons the page has placed over itself, by id (`placeButton`).
   private var buttons: [String: UIButton] = [:]
   /// While a sheet or the drawer is up, the glass steps down with the bar.
@@ -826,7 +818,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     // The composers ride the keyboard themselves, on its own curve.
     keyboardCover = covered
     let curve = (note.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt) ?? 7
-    if let host = webview.superview {
+    if let host = self.host {
       UIView.animate(
         withDuration: duration, delay: 0,
         options: [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState, .allowUserInteraction]
@@ -933,7 +925,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
         webview.backgroundColor = color
         webview.scrollView.backgroundColor = color
         if #available(iOS 15.0, *) { webview.underPageBackgroundColor = color }
-        webview.superview?.backgroundColor = color
+        self.host?.backgroundColor = color
         webview.window?.backgroundColor = color
       }
       invoke.resolve()
@@ -964,7 +956,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       webview.backgroundColor = color
       webview.scrollView.backgroundColor = color
       if #available(iOS 15.0, *) { webview.underPageBackgroundColor = color }
-      webview.superview?.backgroundColor = color
+      (self?.host ?? webview.superview)?.backgroundColor = color
       webview.window?.backgroundColor = color
       self?.applyAppearance()
     }
@@ -1056,8 +1048,9 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
   }
 
   private func emptyPage() -> UIViewController {
-    let page = UIViewController()
+    let page = TabPage()
     page.view.backgroundColor = .clear
+    page.safeAreaChanged = { [weak self] page in self?.matchSafeArea(page) }
     return page
   }
 
@@ -1066,7 +1059,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
   private func install() -> UITabBarController? {
     if let controller = controller { return controller }
     guard #available(iOS 18.0, *) else { return nil }
-    guard let webview = webview, let host = webview.superview,
+    guard let webview = webview, let host = host,
       let parent = manager.viewController
     else { return nil }
 
@@ -1076,7 +1069,12 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     // A long press on the add circle is the manual form, straight away.
     let hold = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
     hold.minimumPressDuration = 0.45
+    // The page is under this view too now: only a press on the add circle
+    // is its business, and it never takes a touch from the page.
+    hold.cancelsTouchesInView = false
+    hold.delegate = self
     controller.view.addGestureRecognizer(hold)
+    holdGesture = hold
     controller.view.backgroundColor = .clear
     controller.view.tintColor = tint
     controller.tabBar.tintColor = tint
@@ -1108,13 +1106,125 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
 
     self.controller = controller
     self.container = container
+    self.savedHost = host
+    // Down until the page first asks for it, so it slides in (`show`).
+    if #available(iOS 18.0, *) { controller.isTabBarHidden = true }
+    let stage = StageView()
+    stage.backgroundColor = .clear
+    stage.frame = controller.view.bounds
+    stage.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    self.stage = stage
+    container.stage = stage
+    container.web = webview
+    // Glass placed before the bar was up moves onto the stage.
+    for view in host.subviews where view !== container && view !== webview && !(view is GlassToast) {
+      if buttons.values.contains(where: { $0 === view }) || groups.values.contains(where: { $0 === view })
+        || fields.values.contains(where: { $0 === view }) || view === barClip || view === barWash
+        || view === barTitle
+      {
+        stage.addSubview(view)
+      }
+    }
     // iOS 26's tab bar shrinks to a pill as the page scrolls down and comes
     // back as it scrolls up, the bottom accessory taking the room it leaves.
     if #available(iOS 26.0, *) {
       controller.tabBarMinimizeBehavior = .onScrollDown
     }
     watchScrolling(webview)
+    seatWebview()
     return controller
+  }
+
+  /// The web view lives in the selected tab's page, the stage just above
+  /// that page, so that UIKit finds the page's scrolling where it looks for
+  /// it (inside the tab's own view controller) and shrinks the bar with it.
+  /// Called whenever the selected page may have changed.
+  private func seatWebview() {
+    guard let controller = controller, let webview = webview,
+      let page = controller.selectedViewController
+    else { return }
+    page.loadViewIfNeeded()
+    if webview.superview !== page.view {
+      let responder = webview.firstResponderDescendant
+      webview.removeFromSuperview()
+      webview.frame = page.view.bounds
+      webview.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      page.view.insertSubview(webview, at: 0)
+      responder?.becomeFirstResponder()
+      trackedScroll = nil
+    }
+    if let page = page as? TabPage { matchSafeArea(page) }
+    if let stage = stage {
+      controller.view.layoutIfNeeded()
+      let under = controller.view.subviews.first { page.view.isDescendant(of: $0) }
+      if let under = under {
+        if stage.superview !== controller.view
+          || controller.view.subviews.firstIndex(of: stage) != controller.view.subviews.firstIndex(of: under)! + 1
+        {
+          controller.view.insertSubview(stage, aboveSubview: under)
+        }
+      } else if stage.superview !== controller.view {
+        controller.view.insertSubview(stage, at: 0)
+      }
+      stage.frame = controller.view.bounds
+    }
+  }
+
+  /// The tab bar controller counts its bar into its pages' safe area; the
+  /// page in the web view lays itself out against the screen's and makes
+  /// room for the bar itself (`show` answers how much), so the web view is
+  /// given the screen's back.
+  private func matchSafeArea(_ page: TabPage) {
+    guard let host = host, page.isViewLoaded else { return }
+    var extra = page.additionalSafeAreaInsets
+    let natural = page.view.safeAreaInsets
+    let wantTop = extra.top + host.safeAreaInsets.top - natural.top
+    let wantBottom = extra.bottom + host.safeAreaInsets.bottom - natural.bottom
+    guard abs(wantTop - extra.top) > 0.5 || abs(wantBottom - extra.bottom) > 0.5 else { return }
+    extra.top = wantTop
+    extra.bottom = wantBottom
+    page.additionalSafeAreaInsets = extra
+  }
+
+  /// Whether UIKit has the bar (and its accessory) down: sheets and the
+  /// drawer put it down with UIKit's own slide (`setTabBarHidden`), which
+  /// moves only the bar, never the page that now shares its controller.
+  private var chromeHidden: Bool {
+    guard let controller = controller else { return true }
+    if #available(iOS 18.0, *) { return controller.isTabBarHidden }
+    return controller.tabBar.isHidden
+  }
+
+  /// The accessory taken down with the bar (UIKit leaves it standing when
+  /// only the bar is hidden), put back when the bar comes up.
+  private var parkedAccessory: AnyObject?
+
+  private func setBarHidden(_ hidden: Bool, animated: Bool) {
+    guard let controller = controller else { return }
+    if #available(iOS 26.0, *) {
+      if hidden, let accessory = controller.bottomAccessory {
+        parkedAccessory = accessory
+        controller.setBottomAccessory(nil, animated: animated)
+      } else if !hidden, let accessory = parkedAccessory as? UITabAccessory {
+        parkedAccessory = nil
+        controller.setBottomAccessory(accessory, animated: animated)
+      }
+    }
+    if #available(iOS 18.0, *) {
+      controller.setTabBarHidden(hidden, animated: animated)
+    } else {
+      controller.tabBar.isHidden = hidden
+    }
+  }
+
+  /// Puts a piece of the page's glass on the stage (over the page, under
+  /// the tab bar), or in the host while there is no bar yet.
+  private func stageAdd(_ view: UIView) {
+    if let stage = stage {
+      if view.superview !== stage { stage.addSubview(view) }
+    } else if let host = host, view.superview !== host {
+      host.addSubview(view)
+    }
   }
 
   @available(iOS 18.0, *)
@@ -1190,6 +1300,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     _ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?
   ) {
     guard !(selectedTab is UISearchTab) else { return }
+    seatWebview()
     trigger("select", data: ["id": selectedTab.identifier])
     tintTabBar()
     expandBar()
@@ -1211,8 +1322,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       }
       // Coming up from nothing (the app opening, a reload): it rises into
       // place rather than appearing, once its height is known.
-      let arriving = self.controller == nil || self.container?.isHidden != false
-        || (self.container?.alpha ?? 0) < 0.01 || self.barDown
+      let arriving = self.controller == nil || self.chromeHidden || self.barDown
       guard let controller = self.install(), let container = self.container,
         let host = container.superview
       else {
@@ -1223,11 +1333,11 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
         controller.setTabs(self.makeTabs(), animated: false)
         self.markProminent(controller)
       }
+      self.seatWebview()
       self.barDown = false
-      container.layer.removeAllAnimations()
-      container.transform = .identity
       container.isHidden = false
       container.alpha = 1
+      self.setBarHidden(false, animated: arriving)
       // Up again means nothing is covering the page: a reload puts the bar
       // down first (`set_hidden`), and the glass buttons must not stay down
       // with it once the bar is back.
@@ -1249,15 +1359,6 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
         answer["left"] = Double(span.minX)
         answer["width"] = Double(span.width)
       }
-      if arriving {
-        container.transform = CGAffineTransform(translationX: 0, y: covered + 24)
-        UIView.animate(
-          withDuration: 0.6, delay: 0.05, usingSpringWithDamping: 0.86, initialSpringVelocity: 0,
-          options: [.allowUserInteraction, .beginFromCurrentState]
-        ) {
-          container.transform = .identity
-        }
-      }
       invoke.resolve(answer)
     }
   }
@@ -1268,8 +1369,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
   /// inset.
   /// The tab bar's glass as it stands now, when the bar is up.
   private func barGlassSpan(in host: UIView) -> CGRect? {
-    guard let controller = controller, let container = container, !container.isHidden,
-      container.alpha > 0.01, !barDown
+    guard let controller = controller, container != nil, !chromeHidden, !barDown
     else { return nil }
     let bar = controller.tabBar
     bar.layoutIfNeeded()
@@ -1319,6 +1419,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       {
         if controller.selectedTab !== tab { self.expandBar() }
         controller.selectedTab = tab
+        self.seatWebview()
       } else {
         // A page from the drawer: it starts at its top, so the bar is whole.
         self.expandBar()
@@ -1357,42 +1458,10 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       }
       self.barDown = args.hidden
       container.alpha = 1
-      if args.hidden {
-        UIView.animate(
-          withDuration: 0.3, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,
-          options: [.beginFromCurrentState, .allowUserInteraction],
-          animations: { container.transform = self.barOffscreen(container) }
-        ) { _ in
-          if self.barDown { container.isHidden = true }
-        }
-      } else {
-        if container.isHidden {
-          container.transform = self.barOffscreen(container)
-          container.isHidden = false
-        }
-        UIView.animate(
-          withDuration: 0.46, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0,
-          options: [.beginFromCurrentState, .allowUserInteraction],
-          animations: { container.transform = .identity }
-        )
-      }
+      self.setBarHidden(args.hidden, animated: true)
+      self.followBarWithToasts()
       invoke.resolve()
     }
-  }
-
-  /// Far enough down that the bar, its + and their shadow are all below the
-  /// screen's bottom edge.
-  private func barOffscreen(_ container: UIView) -> CGAffineTransform {
-    guard let bar = self.controller?.tabBar, let host = container.superview else {
-      return CGAffineTransform(translationX: 0, y: container.bounds.height)
-    }
-    var top = bar.convert(bar.bounds, to: container).minY
-    // The accessory stands above the bar, and goes down with it.
-    if let accessory = accessorySwitch, accessory.window != nil {
-      top = min(top, accessory.convert(accessory.bounds, to: container).minY - 8)
-    }
-    let rise = max(container.bounds.height - top, bar.bounds.height) + 32
-    return CGAffineTransform(translationX: 0, y: min(rise, host.bounds.height))
   }
 
   /// The accent the selected tab and the add circle are drawn in, as `#rrggbb`.
@@ -1429,7 +1498,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       return
     }
     DispatchQueue.main.async {
-      guard let webview = self.webview, let host = webview.superview else {
+      guard let webview = self.webview, let host = self.host else {
         invoke.reject("The web view isn't in a window yet.")
         return
       }
@@ -1528,11 +1597,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
         button.showsMenuAsPrimaryAction = false
       }
       // Under the tab bar's layer, so a sheet's own stepping-down covers both.
-      if let container = self.container {
-        host.insertSubview(button, belowSubview: container)
-      } else {
-        host.bringSubviewToFront(button)
-      }
+      self.stageAdd(button)
       if fresh, args.id.hasPrefix("dock-"), !button.isHidden { self.riseIn(button) }
       invoke.resolve()
     }
@@ -1631,7 +1696,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
   /// so a change the page makes slides its pill across as a tap would.
   private func placeSegments(_ invoke: Invoke, _ args: ButtonArgs, _ segments: [SegmentArg]) {
     DispatchQueue.main.async {
-      guard let webview = self.webview, let host = webview.superview else {
+      guard let webview = self.webview, let host = self.host else {
         invoke.reject("The web view isn't in a window yet.")
         return
       }
@@ -1650,11 +1715,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
           self.trigger("button", data: ["id": id, "action": ids[place]])
         }
         // Under the tab bar's layer, as the glass buttons are.
-        if let container = self.container {
-          host.insertSubview(control, belowSubview: container)
-        } else {
-          host.addSubview(control)
-        }
+        self.stageAdd(control)
         self.groups[args.id] = control
         fresh = true
       }
@@ -1709,7 +1770,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
 
   private func placeGroup(_ invoke: Invoke, _ args: ButtonArgs, _ items: [GroupItemArg]) {
     DispatchQueue.main.async {
-      guard let webview = self.webview, let host = webview.superview else {
+      guard let webview = self.webview, let host = self.host else {
         invoke.reject("The web view isn't in a window yet.")
         return
       }
@@ -1757,11 +1818,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
         row.addArrangedSubview(button)
       }
       capsule.isHidden = self.covered || args.visible == false
-      if let container = self.container {
-        host.insertSubview(capsule, belowSubview: container)
-      } else {
-        host.addSubview(capsule)
-      }
+      self.stageAdd(capsule)
       self.groups[args.id] = capsule
       if fresh, args.id.hasPrefix("dock-"), !capsule.isHidden { self.riseIn(capsule) }
       invoke.resolve()
@@ -1804,11 +1861,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       self.trigger("field", data: payload)
     }
     // Under the tab bar, as the glass buttons are; over the page.
-    if let container = container {
-      host.insertSubview(field, belowSubview: container)
-    } else {
-      host.addSubview(field)
-    }
+    stageAdd(field)
     fields[id] = field
     return field
   }
@@ -1818,7 +1871,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
   /// conversation clear of it.
   private func refitField(_ id: String) {
     guard let field = fields[id], let args = fieldArgs[id], let webview = webview,
-      let host = webview.superview
+      let host = host
     else { return }
     let target = fieldFrame(args, field, host: host, webview: webview)
     guard abs(target.height - field.frame.height) > 0.5 else { return }
@@ -1838,7 +1891,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       return
     }
     DispatchQueue.main.async {
-      guard let webview = self.webview, let host = webview.superview else {
+      guard let webview = self.webview, let host = self.host else {
         invoke.reject("The web view isn't in a window yet.")
         return
       }
@@ -1937,7 +1990,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       if field.text.isFirstResponder { field.text.resignFirstResponder() }
       field.report = nil
       field.isUserInteractionEnabled = false
-      if let webview = self.webview, let host = webview.superview, let tx = args.toX, let ty = args.toY,
+      if let webview = self.webview, let host = self.host, let tx = args.toX, let ty = args.toY,
         let tw = args.toWidth, let th = args.toHeight
       {
         let to = webview.convert(CGRect(x: tx, y: ty, width: tw, height: th), to: host)
@@ -1977,7 +2030,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       return
     }
     DispatchQueue.main.async {
-      guard let webview = self.webview, let host = webview.superview else {
+      guard let webview = self.webview, let host = self.host else {
         invoke.resolve()
         return
       }
@@ -2009,21 +2062,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
         }
       }
       self.toasts = next
-      var width = CGFloat(args.width ?? Double(host.bounds.width - 24))
-      var left = CGFloat(args.left ?? 12)
-      // Exactly as wide as the tab bar's glass, measured now: the page's
-      // figure was taken as the bar first came up, before it had settled.
-      if let span = self.barGlassSpan(in: host) {
-        left = span.minX
-        width = span.width
-      }
-      var foot = host.bounds.height - CGFloat(args.bottom)
-      var frames: [String: CGRect] = [:]
-      for toast in next.reversed() {
-        let h = toast.height(for: width)
-        frames[toast.id] = CGRect(x: left, y: foot - h, width: width, height: h)
-        foot -= h + 8
-      }
+      let frames = self.toastFrames(args, in: host)
       for toast in next {
         guard let frame = frames[toast.id] else { continue }
         host.bringSubviewToFront(toast)
@@ -2055,6 +2094,71 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     }
   }
 
+  /// The width the toasts take: the whole tab bar's glass, as last seen
+  /// whole (a shrunk bar is only a pill), else the page's figure.
+  private var toastSpan: CGRect?
+
+  /// Where each toast stands: stacked up from just above whatever is at the
+  /// bottom of the screen now, the tab bar's glass or the accessory over it,
+  /// whole or shrunk, so they ride down and up with the bar as the page
+  /// scrolls. The page's `bottom` stands when the bar is down.
+  private func toastFrames(_ args: ToastsArgs, in host: UIView) -> [String: CGRect] {
+    var width = CGFloat(args.width ?? Double(host.bounds.width - 24))
+    var left = CGFloat(args.left ?? 12)
+    if let span = barGlassSpan(in: host), span.width > host.bounds.width * 0.6 { toastSpan = span }
+    if let span = toastSpan {
+      left = span.minX
+      width = span.width
+    }
+    var foot = host.bounds.height - CGFloat(args.bottom)
+    if let top = chromeTop(in: host) { foot = top - 10 }
+    var frames: [String: CGRect] = [:]
+    for toast in toasts.reversed() {
+      let h = toast.height(for: width)
+      frames[toast.id] = CGRect(x: left, y: foot - h, width: width, height: h)
+      foot -= h + 8
+    }
+    return frames
+  }
+
+  /// The top of the bar's glass, or of the accessory when it stands higher,
+  /// as they are laid out now. Nil while the bar is down.
+  private func chromeTop(in host: UIView) -> CGFloat? {
+    guard let controller = controller, !chromeHidden, !barDown else { return nil }
+    controller.view.layoutIfNeeded()
+    var top = barGlassSpan(in: host)?.minY
+    if let accessory = accessorySwitch, accessory.window != nil, accessory.bounds.height > 1 {
+      let y = accessory.convert(accessory.bounds, to: host).minY
+      top = min(top ?? y, y)
+    }
+    return top
+  }
+
+  /// The toasts moved to where the bar now has them stand, after the bar
+  /// shrinks or grows back (followed through the page's scrolling).
+  private var toastsQueued = false
+  private func followBarWithToasts() {
+    guard !toasts.isEmpty, !toastsQueued else { return }
+    toastsQueued = true
+    DispatchQueue.main.async {
+      self.toastsQueued = false
+      guard let args = self.toastLayout, let host = self.host else { return }
+      let frames = self.toastFrames(args, in: host)
+      for toast in self.toasts {
+        guard let frame = frames[toast.id], abs(toast.center.y - frame.midY) > 0.5 else { continue }
+        UIView.animate(
+          withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0,
+          options: [.beginFromCurrentState, .allowUserInteraction]
+        ) {
+          toast.bounds = CGRect(origin: .zero, size: frame.size)
+          toast.center = CGPoint(x: frame.midX, y: frame.midY)
+        }
+      }
+    }
+  }
+
+  private var paneWatch: NSKeyValueObservation?
+
   // MARK: - The glass bar behind a pinned head
 
   /// Puts up, moves or takes down the bar behind the page's pinned head,
@@ -2070,7 +2174,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       return
     }
     DispatchQueue.main.async {
-      guard let webview = self.webview, let host = webview.superview else {
+      guard let webview = self.webview, let host = self.host else {
         invoke.resolve()
         return
       }
@@ -2109,7 +2213,13 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     clip.layer.cornerCurve = .continuous
     clip.autoresizingMask = [.flexibleWidth]
     // Over the page, under every glass button and the tab bar.
-    host.insertSubview(clip, aboveSubview: webview)
+    if let stage = stage {
+      stage.insertSubview(clip, at: 0)
+    } else if webview.superview === host {
+      host.insertSubview(clip, aboveSubview: webview)
+    } else {
+      host.addSubview(clip)
+    }
     self.barClip = clip
     let bar = UIVisualEffectView(effect: nil)
     bar.isUserInteractionEnabled = false
@@ -2121,13 +2231,13 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     wash.isHidden = true
     wash.alpha = 0
     wash.autoresizingMask = [.flexibleWidth]
-    host.insertSubview(wash, aboveSubview: clip)
+    (clip.superview ?? host).insertSubview(wash, aboveSubview: clip)
     self.barWash = wash
     let title = UIImageView()
     title.isUserInteractionEnabled = false
     title.isHidden = true
     title.contentMode = .scaleToFill
-    host.insertSubview(title, aboveSubview: wash)
+    (wash.superview ?? host).insertSubview(title, aboveSubview: wash)
     self.bar = bar
     self.barTitle = title
     return bar
@@ -2518,7 +2628,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     button.accessibilityLabel =
       id == "back" ? "Back" : id == "more" || id == "dock-more" ? "More" : id == "dock-done" ? "Clear selection" : id
     button.addAction(UIAction { [weak self] _ in self?.trigger("button", data: ["id": id]) }, for: .touchUpInside)
-    host.addSubview(button)
+    stageAdd(button)
     buttons[id] = button
     return button
   }
@@ -2549,6 +2659,9 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
   }
 
   func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+    if gestureRecognizer === holdGesture, let view = gestureRecognizer.view {
+      return onAdd(touch.location(in: view))
+    }
     guard gestureRecognizer === scrollWatch else { return true }
     if let webview = webview {
       let point = touch.location(in: webview)
@@ -2588,32 +2701,22 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
     return best
   }
 
-  /// UIKit only hears a scroll view that sits inside the page it is the
-  /// content scroll view of: it looks up from the scroll view for its view
-  /// controller. The pane is in the web view, under Tauri's controller, not
-  /// under the tabs' pages, so handing it over did nothing. Each page gets a
-  /// stand-in instead (`ScrollMirror`), inside its own view, that copies the
-  /// pane's size and offset and says it is being dragged when the pane is.
-  private var mirrors: [ObjectIdentifier: ScrollMirror] = [:]
-
+  /// UIKit shrinks the bar by following the selected page's content scroll
+  /// view, and only hears one inside that page: the web view sits there
+  /// (`seatWebview`), so the pane under the finger is handed over as is.
   private func adopt(_ scroll: UIScrollView) {
-    guard let controller = controller, let page = controller.selectedViewController else { return }
-    let key = ObjectIdentifier(page)
-    let mirror: ScrollMirror
-    if let made = mirrors[key], made.superview === page.view {
-      mirror = made
-    } else {
-      mirror = ScrollMirror()
-      page.view.insertSubview(mirror, at: 0)
-      mirrors[key] = mirror
-    }
-    if mirror.source !== scroll || page.contentScrollView(for: .bottom) !== mirror {
-      mirror.follow(scroll, in: page.view)
-      page.setContentScrollView(mirror, for: .bottom)
+    guard let controller = controller, let page = controller.selectedViewController,
+      scroll.isDescendant(of: page.view)
+    else { return }
+    if page.contentScrollView(for: .bottom) !== scroll {
+      page.setContentScrollView(scroll, for: .bottom)
       NSLog("[flow] tab bar follows pane %@ (content %.0f in %.0f)",
         String(describing: type(of: scroll)), scroll.contentSize.height, scroll.bounds.height)
     }
     trackedScroll = scroll
+    paneWatch = scroll.observe(\.contentOffset, options: []) { [weak self] _, _ in
+      self?.followBarWithToasts()
+    }
   }
 
   /// The whole bar back, as at the top of a page: a new page starts there.
@@ -2653,6 +2756,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       let segments = args?.segments ?? []
       if segments.isEmpty {
         if controller.bottomAccessory != nil { controller.setBottomAccessory(nil, animated: true) }
+        self.parkedAccessory = nil
         self.accessorySwitch = nil
         self.accessoryIds = []
         self.container?.accessory = nil
@@ -2661,7 +2765,7 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
       }
       let ids = segments.map { $0.id }
       let content: AccessorySwitch
-      if let existing = self.accessorySwitch, controller.bottomAccessory != nil {
+      if let existing = self.accessorySwitch, controller.bottomAccessory != nil || self.parkedAccessory != nil {
         content = existing
       } else {
         content = AccessorySwitch()
@@ -2669,7 +2773,12 @@ class NativeTabsPlugin: Plugin, UITabBarControllerDelegate, UIGestureRecognizerD
         content.addTarget(self, action: #selector(self.accessoryPicked(_:)), for: .valueChanged)
         self.accessorySwitch = content
         self.container?.accessory = content
-        controller.setBottomAccessory(UITabAccessory(contentView: content), animated: true)
+        let accessory = UITabAccessory(contentView: content)
+        if self.barDown {
+          self.parkedAccessory = accessory
+        } else {
+          controller.setBottomAccessory(accessory, animated: true)
+        }
       }
       if ids != self.accessoryIds || content.count != segments.count {
         content.setTitles(segments.map { $0.title })
@@ -2741,4 +2850,16 @@ extension UIColor {
 @_cdecl("init_plugin_native_tabs")
 func initPlugin() -> Plugin {
   return NativeTabsPlugin()
+}
+
+extension UIView {
+  /// The view in this one's tree that has the keyboard, if any: a move to
+  /// another superview drops it, so it is handed back after.
+  var firstResponderDescendant: UIView? {
+    if isFirstResponder { return self }
+    for child in subviews {
+      if let found = child.firstResponderDescendant { return found }
+    }
+    return nil
+  }
 }

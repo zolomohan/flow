@@ -487,6 +487,18 @@
           "markdownDescription": "Denies the search_contacts command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_accessory command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-accessory",
+          "markdownDescription": "Enables the set_accessory command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_accessory command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-accessory",
+          "markdownDescription": "Denies the set_accessory command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_badge command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-badge",
@@ -607,10 +619,10 @@
           "markdownDescription": "Denies the show_shortcuts command without any pre-configured scope."
         },
         {
-          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-pick-attachments`\n- `allow-pick-contact`\n- `allow-contacts-access`\n- `allow-search-contacts`\n- `allow-get-contacts`\n- `allow-notify-access`\n- `allow-set-reminder`\n- `allow-show-shortcuts`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-accessory`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-pick-attachments`\n- `allow-pick-contact`\n- `allow-contacts-access`\n- `allow-search-contacts`\n- `allow-get-contacts`\n- `allow-notify-access`\n- `allow-set-reminder`\n- `allow-show-shortcuts`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-pick-attachments`\n- `allow-pick-contact`\n- `allow-contacts-access`\n- `allow-search-contacts`\n- `allow-get-contacts`\n- `allow-notify-access`\n- `allow-set-reminder`\n- `allow-show-shortcuts`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Everything the page needs to drive the native tab bar.\n#### This default permission set includes:\n\n- `allow-show`\n- `allow-set-selected`\n- `allow-set-hidden`\n- `allow-set-badge`\n- `allow-set-accessory`\n- `allow-set-tint`\n- `allow-set-ground`\n- `allow-place-button`\n- `allow-remove-button`\n- `allow-set-bar`\n- `allow-haptic`\n- `allow-confirm`\n- `allow-pick-date`\n- `allow-place-field`\n- `allow-focus-field`\n- `allow-remove-field`\n- `allow-set-toasts`\n- `allow-pick-attachments`\n- `allow-pick-contact`\n- `allow-contacts-access`\n- `allow-search-contacts`\n- `allow-get-contacts`\n- `allow-notify-access`\n- `allow-set-reminder`\n- `allow-show-shortcuts`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }
