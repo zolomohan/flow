@@ -168,6 +168,13 @@ interface Store {
    *  Review); the Inbox opens it and clears this. */
   reviewCapture: string | null;
   setReviewCapture: (id: string | null) => void;
+  /** A capture to talk over with Claude on the phone, in the quick chat,
+   *  before it goes in. The shell opens the chat and clears this. */
+  discussCapture: string | null;
+  setDiscussCapture: (id: string | null) => void;
+  /** A capture to open straight in the form (the chat's Manual). */
+  editCapture: string | null;
+  setEditCapture: (id: string | null) => void;
   /** A transaction to open, asked for from elsewhere (a toast's View). */
   viewTransaction: string | null;
   setViewTransaction: (id: string | null) => void;
@@ -366,6 +373,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const [reviewCapture, setReviewCapture] = useState<string | null>(null);
+  const [discussCapture, setDiscussCapture] = useState<string | null>(null);
+  const [editCapture, setEditCapture] = useState<string | null>(null);
   const [viewTransaction, setViewTransaction] = useState<string | null>(null);
 
   const dismissToast = useCallback((id: number) => {
@@ -667,6 +676,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dismissToast,
       reviewCapture,
       setReviewCapture,
+      discussCapture,
+      setDiscussCapture,
+      editCapture,
+      setEditCapture,
       viewTransaction,
       setViewTransaction,
       sayIngested,
@@ -855,6 +868,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dismissToast,
       reviewCapture,
       setReviewCapture,
+      discussCapture,
+      setDiscussCapture,
+      editCapture,
+      setEditCapture,
       viewTransaction,
       setViewTransaction,
       sayIngested,

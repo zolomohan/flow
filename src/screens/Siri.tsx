@@ -47,7 +47,7 @@ export function Siri({
 }) {
   const {
     captures, captureHistory, lastCaptureSync, syncCaptures, settings, saveSetting,
-    accounts, categories, postCapture,
+    accounts, categories, postCapture, setDiscussCapture,
   } = useStore();
   // The capture open in the transaction sheet, by id: the list refreshes
   // under the sheet on every sync, and a copy would go stale in place.
@@ -152,7 +152,13 @@ export function Siri({
             <Card padded={false} className="capture-card">
               <div className="tx-list capture-list">
                 {day.items.map((capture) => (
-                  <CaptureRow key={capture.id} capture={capture} onOpen={() => setReviewing(capture.id)} />
+                  <CaptureRow
+                    key={capture.id}
+                    capture={capture}
+                    // On the phone a capture is talked over with Claude
+                    // first; the form is a tap away from there (Manual).
+                    onOpen={() => (phone ? setDiscussCapture(capture.id) : setReviewing(capture.id))}
+                  />
                 ))}
               </div>
             </Card>
@@ -483,18 +489,40 @@ const SOURCE_ICON: Record<string, string> = {
 export function CaptureReview() {
   const {
     captures, accounts, categories, postCapture, dismissCapture, reviewCapture, setReviewCapture,
+    setDiscussCapture, editCapture, setEditCapture,
   } = useStore();
   const open = useCaptureReviewOpen();
+  const phone = useMediaQuery(PHONE);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const reviewed = captures.find((c) => c.id === reviewing) ?? null;
 
-  // A capture asked for by id from elsewhere: the panel, open on it.
+  /* Reviewing a capture on the phone is a conversation first: Claude says
+     what it needs, you tell it, and it files the capture when you're happy.
+     The form is still there, behind the chat's Manual. */
+  const review = (id: string) => {
+    if (phone) {
+      setCaptureReviewOpen(false);
+      setDiscussCapture(id);
+    } else {
+      setReviewing(id);
+    }
+  };
+
+  // A capture asked for by id from elsewhere (a toast's Review).
   useEffect(() => {
     if (!reviewCapture) return;
-    setCaptureReviewOpen(true);
-    setReviewing(reviewCapture);
+    if (!phone) setCaptureReviewOpen(true);
+    review(reviewCapture);
     setReviewCapture(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reviewCapture, setReviewCapture]);
+
+  // The chat's Manual: the form, on the capture.
+  useEffect(() => {
+    if (!editCapture) return;
+    setReviewing(editCapture);
+    setEditCapture(null);
+  }, [editCapture, setEditCapture]);
 
   // Nothing left: the panel has done its job.
   useEffect(() => {
@@ -514,7 +542,7 @@ export function CaptureReview() {
             <ReviewCard
               key={capture.id}
               capture={capture}
-              onReview={() => setReviewing(capture.id)}
+              onReview={() => review(capture.id)}
               onDismiss={() => dismissCapture(capture.id)}
             />
           ))}

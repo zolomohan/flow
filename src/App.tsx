@@ -63,6 +63,7 @@ import { usePinnedHeads } from './lib/pinnedHead';
 import { useGlassBar } from './lib/glassBar';
 import type {
   Account,
+  Capture,
   Debt,
   DebtPayment,
   DebtDirection,
@@ -397,6 +398,19 @@ function Shell() {
   /* The ledger's picked rows, when the panel was opened to ask about them
      rather than by the +: the same panel, about these. */
   const [chatAbout, setChatAbout] = useState<{ ids: string[]; known: Transaction[] } | null>(null);
+  /* A capture from the Inbox, when the panel was opened to review it with
+     Claude: what it read, why it is waiting, and room to say more. */
+  const [chatReview, setChatReview] = useState<Capture | null>(null);
+  const { captures, discussCapture, setDiscussCapture, setEditCapture } = useStore();
+  useEffect(() => {
+    if (!discussCapture) return;
+    setDiscussCapture(null);
+    const capture = captures.find((c) => c.id === discussCapture);
+    if (!capture) return;
+    setChatAbout(null);
+    setChatReview(capture);
+    setAddChat(true);
+  }, [discussCapture, setDiscussCapture, captures]);
   // Whether it is on its way out, which gives the tab bar back at once.
   const [addChatLeaving, setAddChatLeaving] = useState(false);
   const addChatUp = addChat && !addChatLeaving;
@@ -404,6 +418,7 @@ function Shell() {
     if (!addChat) {
       setAddChatLeaving(false);
       setChatAbout(null);
+      setChatReview(null);
     }
   }, [addChat]);
   /* Opened to somewhere: the Lock Screen's Log an expense (`flowapp://quick`)
@@ -1193,13 +1208,17 @@ function Shell() {
           />}
           {addChat && (
             <AddChat
+              key={chatReview?.id ?? 'chat'}
               about={chatAbout}
+              review={chatReview}
               onDone={(what) => toast(what || 'Done')}
               onClose={() => setAddChat(false)}
               onLeaving={() => setAddChatLeaving(true)}
               onManual={() => {
                 setAddChat(false);
-                newTransaction();
+                // Reviewing a capture, Manual is the form on that capture.
+                if (chatReview) setEditCapture(chatReview.id);
+                else newTransaction();
               }}
             />
           )}

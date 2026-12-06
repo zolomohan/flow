@@ -31,6 +31,9 @@ export const ATTACHED = 'Attached statement files:';
 /** How transactions picked in the ledger are written into a question: this
  *  line with the count, then one line per transaction, its id first. */
 export const SELECTED = 'Selected transactions:';
+/** How a capture waiting in the Inbox is handed to a chat to review it
+ *  together: this line, then what Claude read. Never drawn as the question. */
+export const REVIEWING = 'Capture to review:';
 /** Past this many, the rest go by id alone, so a whole year picked at once
  *  doesn't fill the question. */
 const SELECTED_IN_FULL = 300;
@@ -445,7 +448,9 @@ export function createChat(save: boolean) {
     return { count: ids.length, text: `${SELECTED} ${ids.length}\n${lines.join('\n')}` };
   }
 
-  async function ask(question: string) {
+  /** `context` goes with the question to Claude without being drawn: a
+   *  capture under review, marked with `REVIEWING`. */
+  async function ask(question: string, context?: string) {
     const files = state.files;
     const selection = state.selection;
     const q =
@@ -454,6 +459,7 @@ export function createChat(save: boolean) {
     if (!q || state.run || state.pending.length > 0) return;
     const before = state.messages;
     const extra = [
+      ...(context ? [{ type: 'text', text: context }] : []),
       ...(selection ? [{ type: 'text', text: selection.text }] : []),
       ...(files.length ? [{ type: 'text', text: `${ATTACHED}\n${files.map((f) => `- ${f}`).join('\n')}` }] : []),
     ];
@@ -630,7 +636,9 @@ export function turns(messages: unknown[]): Turn[] {
         .filter(Boolean);
       const marked = texts.find((t) => t.startsWith(SELECTED));
       const selected = marked ? Number(marked.slice(SELECTED.length).split('\n')[0]) || 0 : 0;
-      const text = texts.filter((t) => !t.startsWith(ATTACHED) && !t.startsWith(SELECTED)).join('\n');
+      const text = texts
+        .filter((t) => !t.startsWith(ATTACHED) && !t.startsWith(SELECTED) && !t.startsWith(REVIEWING))
+        .join('\n');
       if (text || files.length || selected) out.push({ question: text, files, selected, answer: [] });
       continue;
     }

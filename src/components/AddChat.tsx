@@ -14,8 +14,51 @@ import { Icon } from './Icon';
 import { Answer, PendingCard } from './ChatParts';
 import { AttachButton, AttachedFiles, AttachmentStrip, AutoStrip } from './ChatAttach';
 import { rideKeyboard } from '../lib/motion';
-import { createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
-import type { Transaction } from '../lib/types';
+import { REVIEWING, createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
+import type { Capture, Transaction } from '../lib/types';
+
+const rupees = (paise: number) =>
+  `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+/** What Claude is handed about a capture it is reviewing with you: what came
+ *  in, what it read (with the ids it needs to file it), and why it waits. */
+function reviewContext(c: Capture): string {
+  const line = (label: string, value: string | null | undefined) => (value ? `- ${label}: ${value}` : null);
+  const category = c.categoryName
+    ? c.categoryGroupName && c.categoryGroupName !== c.categoryName
+      ? `${c.categoryGroupName} > ${c.categoryName}`
+      : c.categoryName
+    : null;
+  return [
+    `${REVIEWING} ${c.id}`,
+    line('What came in', c.said ? `"${c.said}" (${c.source})` : c.source),
+    line('Captured', c.capturedAt),
+    line('Kind', c.kind),
+    line('Amount', c.amount ? `${rupees(c.amount)} (${c.amount} paise)` : 'not read'),
+    line('Account', c.accountName ? `${c.accountName} (id ${c.accountId})` : 'not read'),
+    c.kind === 'transfer' ? line('To account', c.toAccountName ? `${c.toAccountName} (id ${c.toAccountId})` : 'not read') : null,
+    c.kind !== 'transfer' ? line('Category', category ? `${category} (id ${c.categoryId})` : 'not read') : null,
+    line('Merchant', c.merchant || 'not read'),
+    line('When', c.occurredAt),
+    line('Note', c.note),
+    c.splits.length
+      ? `- Split into: ${c.splits.map((p) => `${rupees(p.amount)} ${p.note ?? ''} (category id ${p.categoryId ?? 'none'})`.trim()).join('; ')}`
+      : null,
+    c.shares.length
+      ? `- Shared: ${c.shares.map((p) => `${p.counterparty} ${p.direction} ${rupees(p.amount)}`).join('; ')}`
+      : null,
+    line('Missing', c.unresolved.join(', ')),
+    line('Why it is waiting', c.problem ?? c.review),
+    '',
+    'This capture is waiting in the Inbox for me to review with you. Tell me in a sentence or two what ' +
+      'you need from me or what I should check, and wait for my answer. Ask about one thing at a time. ' +
+      'Do not file it until I have said what I want or confirmed it looks right. When we agree, file it ' +
+      `with the captures tool's post action (id ${c.id}), with splits and shares when it has them. If I ` +
+      'say it is not a transaction, dismiss it with the captures tool.',
+  ]
+    .filter((l): l is string => l !== null)
+    .join('\n');
+}
 import { ATTACH_MENU, nativePickAttachments, onIOS } from '../lib/nativeTabs';
 import { safeAreaBottom, useNativeComposer } from '../lib/nativeField';
 
@@ -33,8 +76,11 @@ const LEAVE = { duration: 240, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: '
 const COMPACT = 0.8;
 
 export function AddChat({
-  onClose, onManual, onLeaving, about, onDone,
+  onClose, onManual, onLeaving, about, review, onDone,
 }: {
+  /** A capture from the Inbox, opened to review it with Claude: it says what
+   *  it needs first, and files the capture once you agree. */
+  review?: Capture | null;
   /** Rows picked in the ledger, when it was opened to ask about them: the
    *  same panel as the +, about these, and with no form to fall back to. */
   about?: { ids: string[]; known: Transaction[] } | null;
@@ -137,6 +183,8 @@ export function AddChat({
   useEffect(() => {
     // With the field ready to type in.
     if (!onIOS) input.current?.focus({ preventScroll: true });
+    // Reviewing, Claude opens: what it needs, or that it only wants a look.
+    if (review) void chat.ask('Review this with me.', reviewContext(review));
     return () => chat.dispose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat]);
@@ -168,7 +216,7 @@ export function AddChat({
   // something and nothing more is asked, it says so and goes.
   const last = history[history.length - 1];
   const applied = last?.answer.filter((x) => x.kind === 'change' && x.status === 'applied') ?? [];
-  const finished = !!about && !busy && !waiting && !state.error && applied.length > 0;
+  const finished = (!!about || !!review) && !busy && !waiting && !state.error && applied.length > 0;
   useEffect(() => {
     if (!finished) return;
     const what = applied.map((x) => (x.kind === 'change' ? x.title : '')).join(' · ');
@@ -359,9 +407,11 @@ export function AddChat({
                 <Icon name={full ? 'chevron-down' : 'x'} size={20} strokeWidth={2.4} />
               </button>
               <h1 className="add-chat-title">
-                {about
-                  ? `${count.toLocaleString('en-IN')} ${count === 1 ? 'transaction' : 'transactions'}`
-                  : 'Quick chat'}
+                {review
+                  ? 'Review with Claude'
+                  : about
+                    ? `${count.toLocaleString('en-IN')} ${count === 1 ? 'transaction' : 'transactions'}`
+                    : 'Quick chat'}
               </h1>
               {!about && !full ? (
                 <button type="button" className="add-chat-manual" onClick={onManual} aria-label="Manual entry">
