@@ -2,6 +2,8 @@ import AppIntents
 import ExtensionFoundation
 import Foundation
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 import UserNotifications
 
 /*
@@ -193,9 +195,11 @@ private enum Inbox {
 
 enum FlowIntentError: Error, CustomLocalizedStringResourceConvertible {
   case noGroup
+  case unreadable
   var localizedStringResource: LocalizedStringResource {
     switch self {
     case .noGroup: return "Flow couldn't reach its folder. Open Flow once, then try again."
+    case .unreadable: return "Flow can read screenshots, photos and PDFs, not that file."
     }
   }
 }
@@ -366,37 +370,71 @@ struct LogIncomeIntent: AppIntent {
 /// hands to Claude when it next comes to the front. Claude reads it into a
 /// transaction, and files it straight away when it is sure.
 @discardableResult
-private func leaveForClaude(_ sentence: String, source: String = "") throws -> String {
+private func leaveForClaude(
+  _ sentence: String, source: String = "", files: [(name: String, data: Data)] = []
+) throws -> String {
   guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
   else { throw FlowIntentError.noGroup }
   let id = UUID().uuidString
   let folder = group.appendingPathComponent("Shared", isDirectory: true)
     .appendingPathComponent(id, isDirectory: true)
   try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  // The files first: the manifest, written last, is what says the share
+  // is complete, and it names them.
+  for file in files {
+    try file.data.write(to: folder.appendingPathComponent(file.name), options: .atomic)
+  }
   let iso = ISO8601DateFormatter()
   iso.formatOptions = [.withInternetDateTime]
   iso.timeZone = .current
   let manifest: [String: Any] = [
     "id": id, "at": iso.string(from: Date()), "intent": "log", "note": "", "text": sentence,
-    "source": source,
+    "source": source, "files": files.map(\.name),
   ]
   let data = try JSONSerialization.data(withJSONObject: manifest)
   try data.write(to: folder.appendingPathComponent("share.json"), options: .atomic)
   return id
 }
 
+/// A screenshot, a photo or a PDF handed to an intent, as a file Claude can
+/// read: PNG, JPEG, WebP, GIF and PDF as they are, any other picture (HEIC,
+/// a TIFF) as a JPEG. Nil for anything else.
+private func readable(_ file: IntentFile) -> (name: String, data: Data)? {
+  let data = file.data
+  guard !data.isEmpty else { return nil }
+  let given = (file.filename as NSString).pathExtension.lowercased()
+  let ext = given.isEmpty ? (file.type?.preferredFilenameExtension?.lowercased() ?? "") : given
+  let stem = ((file.filename as NSString).deletingPathExtension).isEmpty
+    ? "Screenshot" : (file.filename as NSString).deletingPathExtension
+  if ["png", "jpg", "jpeg", "webp", "gif", "pdf"].contains(ext) {
+    return ("\(stem).\(ext)", data)
+  }
+  let isImage = file.type?.conforms(to: .image) ?? (UIImage(data: data) != nil)
+  guard isImage, let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.9)
+  else { return nil }
+  return ("\(stem).jpg", jpeg)
+}
+
 struct SentenceCard: View {
   let sentence: String
+  var picture: String? = nil
   var body: some View {
     HStack(alignment: .top, spacing: 12) {
-      Image(systemName: "text.bubble")
+      Image(systemName: picture == nil ? "text.bubble" : "photo")
         .font(.system(size: 18, weight: .semibold))
         .foregroundStyle(Color.indigo)
         .frame(width: 28)
       VStack(alignment: .leading, spacing: 4) {
-        Text("“\(sentence)”")
-          .font(.body)
-          .lineLimit(4)
+        if let picture {
+          Text(picture)
+            .font(.body.weight(.semibold))
+            .lineLimit(1)
+        }
+        if !sentence.isEmpty {
+          Text("“\(sentence)”")
+            .font(.body)
+            .lineLimit(4)
+        }
         Text("Claude will read this when flow next opens")
           .font(.footnote)
           .foregroundStyle(.secondary)
@@ -414,17 +452,37 @@ struct TellFlowIntent: AppIntent {
   static var openAppWhenRun = false
 
   @Parameter(title: "What happened", requestValueDialog: "Go ahead, what did you spend?")
-  var sentence: String
+  var sentence: String?
+
+  /// A screenshot of a payment, a photo of a bill, a PDF: what a Shortcut
+  /// passes in (Take Screenshot, Shortcut Input from the share sheet).
+  /// Without this the picture reached the sentence as the word "Image".
+  @Parameter(
+    title: "Screenshot or file",
+    description: "A screenshot, photo or PDF of a payment for Claude to read.",
+    supportedTypeIdentifiers: ["public.image", "com.adobe.pdf"])
+  var file: IntentFile?
 
   static var parameterSummary: some ParameterSummary {
-    Summary("Tell flow \(\.$sentence)")
+    Summary("Tell flow \(\.$sentence)") {
+      \.$file
+    }
   }
 
   func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
-    let said = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !said.isEmpty else { throw $sentence.needsValueError("What did you spend?") }
-    try leaveForClaude(said)
-    return .result(dialog: "Got it.", view: SentenceCard(sentence: said))
+    let said = (sentence ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let picked = file.flatMap(readable)
+    if file != nil && picked == nil {
+      throw FlowIntentError.unreadable
+    }
+    // Something to read: words, a picture, or both.
+    guard !said.isEmpty || picked != nil else {
+      throw $sentence.needsValueError("What did you spend?")
+    }
+    try leaveForClaude(said, files: picked.map { [$0] } ?? [])
+    return .result(
+      dialog: "Got it.",
+      view: SentenceCard(sentence: said, picture: picked?.name))
   }
 }
 
