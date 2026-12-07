@@ -370,7 +370,7 @@ export function AddChat({
         ? 'Anything else?'
         : about
           ? 'Change these, or ask about them'
-          : 'Log a spend, or ask anything',
+          : 'Log an expense, or ask anything',
     enabled: !(waiting && !busy),
     leading: [
       { id: 'auto', symbol: auto ? 'bolt.fill' : 'bolt', on: auto },
@@ -632,7 +632,7 @@ export function AddChat({
                     ? 'Anything else?'
                     : about
                       ? 'Change these, or ask about them'
-                      : 'Log a spend, or ask anything'
+                      : 'Log an expense, or ask anything'
               }
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKey}

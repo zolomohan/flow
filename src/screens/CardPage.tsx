@@ -596,7 +596,7 @@ export function CardPage({
             <span className="card-face-owed">{money(card.spend)}</span>
             <span className="card-face-sub">
               {card.statementDay > 0
-                ? `spent · ${compactMoney(card.billed)} billed · ${compactMoney(card.unbilled)} unbilled`
+                ? `expenses · ${compactMoney(card.billed)} billed · ${compactMoney(card.unbilled)} unbilled`
                 : (cycleWords(card) ?? 'no billing cycle set')}
             </span>
             {points.length > 2 && (
@@ -772,7 +772,7 @@ export function CardPage({
                     value: c.total,
                     color: c.color,
                   }))}
-                  centerLabel="Spent"
+                  centerLabel="Expenses"
                   centerValue={compactMoney(card.spend)}
                   onSelect={(id) => onOpenCategory(id, rangeSpan)}
                 />

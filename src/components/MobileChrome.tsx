@@ -90,7 +90,7 @@ export function TabBar({
           if (held.current) held.current = false;
           else onAdd();
         }}
-        aria-label="Quick chat: log a spend or ask"
+        aria-label="Quick chat: log an expense or ask"
       >
         <Icon name="plus" size={23} strokeWidth={2.5} />
       </motion.button>

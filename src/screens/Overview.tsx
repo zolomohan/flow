@@ -48,7 +48,7 @@ const PORTFOLIO_DAYS = 366;
 
 const VIEWS: SegmentOption<'wealth' | 'spending'>[] = [
   { value: 'wealth', label: 'Wealth' },
-  { value: 'spending', label: 'Spending' },
+  { value: 'spending', label: 'Expenses' },
 ];
 
 /** Which sleeve a holding belongs to — the two deposits share one. */
@@ -537,7 +537,7 @@ export function Overview({
         </div>
       ) : (
         <BandHead
-          title="Spending"
+          title="Expenses"
           hint={`What came in and what went out over ${label}.`}
         />
       )}
@@ -572,13 +572,13 @@ export function Overview({
           icon="piggy-bank"
         />
         <Stat
-          label="Spend per active day"
+          label="Expense per active day"
           value={money(stats.perDay)}
-          hint={`${stats.spendingDays} days with spending`}
+          hint={`${stats.spendingDays} days with expenses`}
           icon="calendar-days"
         />
         <Stat
-          label={`${overview.monthlyFlow.length}-month average spend`}
+          label={`${overview.monthlyFlow.length}-month average expense`}
           value={money(stats.avgSpend)}
           hint={
             overview.expense > stats.avgSpend
@@ -672,7 +672,7 @@ export function Overview({
                     value: c.total,
                     color: c.color,
                   }))}
-                  centerLabel="Total spend"
+                  centerLabel="Total expenses"
                   centerValue={compactMoney(overview.expense)}
                   onSelect={(id) => onOpenCategory(id, span)}
                 />
@@ -698,8 +698,8 @@ export function Overview({
             ) : (
               <Empty
                 art="donut"
-                title="No spending yet"
-                body="Categorise your spending to see it broken down here."
+                title="No expenses yet"
+                body="Categorise your expenses to see them broken down here."
               />
             )}
           </Card>
@@ -765,7 +765,7 @@ export function Overview({
           <Card className="rhythm-card">
             <CardHead
               title="Daily rhythm"
-              hint={span > 1 ? `Spend by day, ${monthLabel(month)}` : 'Spend by day of the month'}
+              hint={span > 1 ? `Expenses by day, ${monthLabel(month)}` : 'Expenses by day of the month'}
             />
             <RhythmCalendar days={rhythmDays} />
           </Card>
@@ -869,7 +869,7 @@ function BreakdownRow({
               <span>
                 {slice.name}
                 <small className="breakdown-share">
-                  {Math.round((slice.total / total) * 100)}% · {slice.count} {slice.count === 1 ? 'spend' : 'spends'}
+                  {Math.round((slice.total / total) * 100)}% · {slice.count} {slice.count === 1 ? 'expense' : 'expenses'}
                 </small>
               </span>
               <strong>{money(slice.total)}</strong>
@@ -1109,7 +1109,7 @@ function SpendPace({
   return (
     <section className="pace">
       <div className="pace-top">
-        <span className="pace-label">Spent</span>
+        <span className="pace-label">Expenses</span>
       </div>
       <BigMoney value={expense} className="pace-amount" />
       {/* The trend as a line under the figure, as the Assets card says its

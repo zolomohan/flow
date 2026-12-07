@@ -209,7 +209,7 @@ export function FolderDetail({
         <section className="fd-hero" style={{ ['--hero-tint' as any]: folder.color }}>
           {folder.count > 0 ? (
             <>
-              <span className="fd-hero-label">{outward ? 'Spent' : 'Received'}</span>
+              <span className="fd-hero-label">{outward ? 'Expenses' : 'Received'}</span>
               <BigMoney value={total} className="fd-hero-total" />
               <span className="fd-hero-sub">
                 {[
@@ -299,7 +299,7 @@ export function FolderDetail({
         <Card className="folder-summary" padded={false}>
           <div className="folder-hero">
             <div>
-              <span className="figure-label">{outward ? 'Spent' : 'Received'}</span>
+              <span className="figure-label">{outward ? 'Expenses' : 'Received'}</span>
               <BigMoney value={total} className="folder-hero-total" />
               <p className="folder-hero-sub">
                 {folder.income > 0 && folder.expense > 0
@@ -325,7 +325,7 @@ export function FolderDetail({
               <span className="figure-label">Entries</span>
               <strong className="figure-value">{folder.count}</strong>
               <span className="figure-hint">
-                {stats.count} {outward ? 'spent' : 'in'}
+                {stats.count} {outward ? (stats.count === 1 ? 'expense' : 'expenses') : 'in'}
                 {folder.transferred > 0 && ` · ${money(folder.transferred)} moved`}
               </span>
             </div>
@@ -369,7 +369,7 @@ export function FolderDetail({
                 }))}
                 size={150}
                 thickness={18}
-                centerLabel={outward ? 'Spent' : 'In'}
+                centerLabel={outward ? 'Expenses' : 'In'}
                 centerValue={compactMoney(total)}
               />
               <ul className="folder-slices">

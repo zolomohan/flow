@@ -3606,7 +3606,7 @@ html[data-mode='dark']:not(#_) :is(.account-glyph, .wallet-glyph, .swatch, .tx-a
 }
 @media (max-width: 760px) {
   .card-detail-standing::before {
-    content: 'Spent';
+    content: 'Expenses';
     display: block;
     margin-bottom: 2px;
     font-size: 12.5px;

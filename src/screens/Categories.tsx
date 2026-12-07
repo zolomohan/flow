@@ -156,7 +156,7 @@ function CategoriesPanel({ onOpen, onOpenCategory, kind, setKind }: {
             art="tags"
             tone="violet"
             title="No categories yet"
-            body="Categories group your spending so totals and charts make sense."
+            body="Categories group your expenses so totals and charts make sense."
           />
         </Card>
       );
@@ -247,7 +247,7 @@ function CategoriesPanel({ onOpen, onOpenCategory, kind, setKind }: {
           art="tags"
           tone="violet"
           title={`No ${kind} categories yet`}
-          body="Categories group your spending so totals and charts make sense."
+          body="Categories group your expenses so totals and charts make sense."
         />
       ) : (
         <motion.div

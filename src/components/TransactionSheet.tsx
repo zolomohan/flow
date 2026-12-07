@@ -1569,7 +1569,7 @@ export function TransactionSheet({
         <p className="page-note tx-payer-note">
           <Icon name="handshake" size={13} />
           {payer.trim()
-            ? `${payer.trim()} paid, and ${money(paise)} of it was yours. It counts as your spending now, and as money you owe ${payer.trim()} — your bank balance only changes when you pay them back.`
+            ? `${payer.trim()} paid, and ${money(paise)} of it was yours. It counts as your expense now, and as money you owe ${payer.trim()} — your bank balance only changes when you pay them back.`
             : 'Say who paid. The amount is your share of the bill, and all of it becomes what you owe them.'}
         </p>
       )}
@@ -1747,7 +1747,7 @@ export function TransactionSheet({
         {debtor.name.trim()
           ? `The whole ${money(paise)} is ${debtor.name.trim()}'s to pay back. It leaves ${
               live.find((a) => a.id === accountId)?.name ?? 'the account'
-            } and stays out of your spending until it is paid back.`
+            } and stays out of your expenses until it is paid back.`
           : 'Say whose it is and the whole amount becomes their debt.'}
       </p>
     </div>
@@ -1769,7 +1769,7 @@ export function TransactionSheet({
       <Icon name="undo-2" size={13} />
       {paise >= refund.remaining
         ? `${refund.merchant} is fully refunded: neither it nor this counts toward your ${
-            refund.kind === 'expense' ? 'spending' : 'income'
+            refund.kind === 'expense' ? 'expenses' : 'income'
           }. The money still moved, so both accounts keep it.`
         : `${money(paise)} of ${money(refund.amount)} comes off ${refund.merchant}. ${money(
             refund.remaining - paise,
@@ -1820,7 +1820,7 @@ export function TransactionSheet({
               ? `From “${fromTemplate.name}”`
               : refund
                 ? `Giving back ${refund.merchant}. Neither will count as ${
-                    refund.kind === 'expense' ? 'spending' : 'income'
+                    refund.kind === 'expense' ? 'expenses' : 'income'
                   }`
                 : kind === 'transfer'
                   ? 'Moving money between your own accounts'

@@ -179,7 +179,7 @@ function TagSheet({
         <p className="tax-sheet-note">
           {side === 'income'
             ? 'Nothing here is guessed from a category’s name. Anything left blank shows as unfiled until you decide.'
-            : 'Only tag what your return would ask you to prove. Everything else is simply spending.'}
+            : 'Only tag what your return would ask you to prove. Everything else is simply an expense.'}
         </p>
 
         <div className="tax-sheet-rows">

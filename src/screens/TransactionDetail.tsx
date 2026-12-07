@@ -195,11 +195,10 @@ export function TransactionDetail({
           <MerchantLogo merchant={tx.merchant} icon={icon} tint={tint} size={52} glyphSize={24} className="txd-logo" />
           <div className="txd-id-text">
             <h1 className="txd-name">{title}</h1>
-            {category && tx.kind !== 'transfer' ? (
-              <span className="txd-chip">{category}</span>
-            ) : (
-              <span className={`txd-chip is-${tx.kind}`}>{KIND_LABEL[tx.kind]}</span>
-            )}
+            {/* What it was filed under, said plainly under the name. */}
+            <span className="txd-category">
+              {category && tx.kind !== 'transfer' ? category : KIND_LABEL[tx.kind]}
+            </span>
           </div>
         </div>
 

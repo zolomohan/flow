@@ -235,7 +235,7 @@ struct EntryCard: View {
       }
       .frame(width: 42, height: 42)
       VStack(alignment: .leading, spacing: 3) {
-        Text(payee?.isEmpty == false ? payee! : (kind == "income" ? "Income" : "Spend"))
+        Text(payee?.isEmpty == false ? payee! : (kind == "income" ? "Income" : "Expense"))
           .font(.headline)
           .lineLimit(1)
         Text([category, account].compactMap { $0 }.joined(separator: " · "))
@@ -256,7 +256,7 @@ struct EntryCard: View {
 // MARK: - The intents
 
 struct LogSpendIntent: AppIntent {
-  static var title: LocalizedStringResource = "Log a spend"
+  static var title: LocalizedStringResource = "Add an expense"
   static var description = IntentDescription("Add something you paid for to your flow ledger.")
   static var openAppWhenRun = false
 
@@ -547,10 +547,10 @@ struct FlowShortcuts: AppShortcutsProvider {
     AppShortcut(
       intent: LogSpendIntent(),
       phrases: [
-        "Log a spend in \(.applicationName)",
-        "Add a spend to \(.applicationName)",
+        "Add an expense to \(.applicationName)",
+        "Add an expense in \(.applicationName)",
       ],
-      shortTitle: "Log a spend",
+      shortTitle: "Add an expense",
       systemImageName: "indianrupeesign.circle"
     )
     AppShortcut(

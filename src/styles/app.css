@@ -11020,3 +11020,13 @@ html:not(#_) .rv-x:active { background: color-mix(in srgb, var(--ink) 14%, var(-
   font-size: 15px;
   font-weight: 600;
 }
+/* The transaction page's category: plain words under the name, not a tag. */
+.txd-category {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}

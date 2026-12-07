@@ -412,7 +412,7 @@ export function DebtSheet({
                             Saving this moves {money(rupeesToPaise(amount))} out of{' '}
                             {live.find((a) => a.id === writeAccount)?.name ?? 'the account'} on{' '}
                             {dayLabel(openedOn)} and into {holding?.name ?? 'Debts'} as a
-                            transfer rather than spending, with {counterparty.trim() || 'their'} debt
+                            transfer rather than an expense, with {counterparty.trim() || 'their'} debt
                             standing against it.
                           </>
                         ) : (

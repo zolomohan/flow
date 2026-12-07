@@ -153,7 +153,7 @@ export function Cards({
       },
       { label: 'Unbilled', value: money(data.unbilled), tone: 'flat', hint: 'since the statements' },
       {
-        label: `Spent · ${label}`,
+        label: `Expenses · ${label}`,
         value: money(data.spend),
         tone: delta !== null && delta > 0 ? 'bad' : 'flat',
         hint: delta === null ? 'nothing to compare' : `${percent(delta, { sign: true })} on ${compactMoney(data.prevSpend)}`,
@@ -342,10 +342,10 @@ export function Cards({
               <Figure
                 label="Unbilled"
                 value={money(data.unbilled)}
-                hint="spent since the last statements"
+                hint="expenses since the last statements"
               />
               <Figure
-                label={`Spent · ${label}`}
+                label={`Expenses · ${label}`}
                 value={money(data.spend)}
                 tone={delta !== null && delta > 0 ? 'bad' : 'good'}
                 hint={
