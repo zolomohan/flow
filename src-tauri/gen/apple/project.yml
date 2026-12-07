@@ -125,7 +125,7 @@ targets:
   FlowIntents:
     type: extensionkit-extension
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "18.0"
     sources:
       - path: FlowIntents
     entitlements:

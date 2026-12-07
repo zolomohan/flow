@@ -457,10 +457,13 @@ struct TellFlowIntent: AppIntent {
   /// A screenshot of a payment, a photo of a bill, a PDF: what a Shortcut
   /// passes in (Take Screenshot, Shortcut Input from the share sheet).
   /// Without this the picture reached the sentence as the word "Image".
+  /// Wired to whatever the action before it gave by itself, so Take
+  /// Screenshot → Tell flow needs nothing set.
   @Parameter(
     title: "Screenshot or file",
     description: "A screenshot, photo or PDF of a payment for Claude to read.",
-    supportedTypeIdentifiers: ["public.image", "com.adobe.pdf"])
+    supportedContentTypes: [.image, .pdf],
+    inputConnectionBehavior: .connectToPreviousIntentResult)
   var file: IntentFile?
 
   static var parameterSummary: some ParameterSummary {

@@ -565,7 +565,7 @@
 				DEVELOPMENT_TEAM = UV3UK25NGU;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = FlowIntents/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -589,7 +589,7 @@
 				DEVELOPMENT_TEAM = UV3UK25NGU;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = FlowIntents/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
