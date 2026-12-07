@@ -325,7 +325,8 @@ export function Transactions({
   const days = useMemo(() => {
     const map = new Map<string, Transaction[]>();
     for (const tx of rows) {
-      const key = dayKey(tx.occurredAt);
+      // A transfer into the account being read sits on the day it arrived.
+      const key = dayKey(tx.ledgerAt ?? tx.occurredAt);
       const bucket = map.get(key);
       if (bucket) bucket.push(tx);
       else map.set(key, [tx]);

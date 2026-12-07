@@ -456,7 +456,8 @@ fn write_tools() -> Vec<Value> {
                     "category_id": { "type": "string", "description": "A category of the same kind. Not for transfers." },
                     "merchant": { "type": "string", "description": "Who it was with." },
                     "note": { "type": "string" },
-                    "occurred_at": { "type": "string", "description": "YYYY-MM-DD or YYYY-MM-DDTHH:MM." },
+                    "occurred_at": { "type": "string", "description": "YYYY-MM-DD or YYYY-MM-DDTHH:MM. On a transfer, the day it was sent." },
+                    "received_at": { "type": "string", "description": "Transfers only: when it arrived in to_account_id, if later than it was sent (a payment that took days to clear). Leave it out when it arrived the same day." },
                     "splits": { "type": "array", "description": "Split the bill across categories: parts that add up to the amount exactly. Given on an edit, replaces the split; [] removes it.", "items": { "type": "object", "properties": { "id": { "type": "string" }, "amount": { "type": "integer" }, "category_id": { "type": "string" }, "note": { "type": "string" } }, "required": ["amount", "category_id"] } },
                     "shares": { "type": "array", "description": "Who else was in on it, each share a debt of its own (table debts, transaction_id = this transaction). A share for the whole amount makes the whole transaction a debt in that person's name. direction lent = they owe you; borrowed = you owe them. Given on an edit, replaces the shares: keep existing ones by passing their debt id as id; [] removes them all.", "items": { "type": "object", "properties": { "id": { "type": "string" }, "direction": { "type": "string", "enum": ["lent", "borrowed"] }, "counterparty": { "type": "string" }, "amount": { "type": "integer" }, "due_on": { "type": "string" }, "note": { "type": "string" } }, "required": ["direction", "counterparty", "amount"] } },
                     "refund_of": { "type": "string", "description": "The id of the transaction this one gives back (a refund). Opposite kind to it." },
@@ -484,7 +485,8 @@ fn write_tools() -> Vec<Value> {
                     "category_id": { "type": "string" },
                     "merchant": { "type": "string" },
                     "note": { "type": "string" },
-                    "occurred_at": { "type": "string" },
+                    "occurred_at": { "type": "string", "description": "On a transfer, the day it was sent." },
+                    "received_at": { "type": "string", "description": "Transfers only: when it arrived in to_account_id. \"\" makes it the day it was sent. Left out, it is kept." },
                     "splits": { "type": "array", "description": "Split the bill across categories: parts that add up to the amount exactly. Given on an edit, replaces the split; [] removes it.", "items": { "type": "object", "properties": { "id": { "type": "string" }, "amount": { "type": "integer" }, "category_id": { "type": "string" }, "note": { "type": "string" } }, "required": ["amount", "category_id"] } },
                     "shares": { "type": "array", "description": "Who else was in on it, each share a debt of its own (table debts, transaction_id = this transaction). A share for the whole amount makes the whole transaction a debt in that person's name. direction lent = they owe you; borrowed = you owe them. Given on an edit, replaces the shares: keep existing ones by passing their debt id as id; [] removes them all.", "items": { "type": "object", "properties": { "id": { "type": "string" }, "direction": { "type": "string", "enum": ["lent", "borrowed"] }, "counterparty": { "type": "string" }, "amount": { "type": "integer" }, "due_on": { "type": "string" }, "note": { "type": "string" } }, "required": ["direction", "counterparty", "amount"] } },
                     "refund_of": { "type": "string", "description": "The id of the transaction this one gives back (a refund). Opposite kind to it." },
@@ -748,6 +750,9 @@ fn describe_change(conn: &Connection, name: &str, input: &Value) -> Result<(Stri
                 );
             }
             lines.push(opt_str(input, "occurred_at").unwrap_or_default());
+            if let Some(r) = opt_str(input, "received_at").filter(|_| kind == "transfer") {
+                lines.push(format!("Received {r}"));
+            }
             if let Some(n) = opt_str(input, "note") {
                 lines.push(format!("Note: {n}"));
             }
@@ -779,6 +784,10 @@ fn describe_change(conn: &Connection, name: &str, input: &Value) -> Result<(Stri
             }
             if let Some(d) = opt_str(input, "occurred_at") {
                 lines.push(format!("Date → {d}"));
+            }
+            if let Some(r) = input["received_at"].as_str() {
+                let r = if r.trim().is_empty() { "the day it was sent" } else { r };
+                lines.push(format!("Received → {r}"));
             }
             Ok(("Edit a transaction".into(), lines))
         }
@@ -1003,6 +1012,7 @@ fn change_card(conn: &Connection, name: &str, input: &Value) -> Result<Card> {
         "add_transaction" => {
             card.action = "add";
             let kind = want_str(input, "kind")?;
+            let transfer = kind == "transfer";
             let account = want_str(input, "account_id")?;
             card.rows.push(CardRow {
                 date: opt_str(input, "occurred_at").map(|d| d.chars().take(10).collect()).unwrap_or_default(),
@@ -1025,6 +1035,9 @@ fn change_card(conn: &Connection, name: &str, input: &Value) -> Result<Card> {
                 kind,
 ..Default::default()
 });
+            if let Some(r) = opt_str(input, "received_at").filter(|_| transfer) {
+                card.fields.push(field("Received", None, r.chars().take(10).collect::<String>()));
+            }
             if let Some(n) = opt_str(input, "note") {
                 card.fields.push(field("Note", None, n));
             }
@@ -1067,6 +1080,14 @@ fn change_card(conn: &Connection, name: &str, input: &Value) -> Result<Card> {
             }
             if let Some(d) = opt_str(input, "occurred_at") {
                 card.fields.push(field("Date", w(&|t| t.occurred_at.chars().take(10).collect()), d.chars().take(10).collect::<String>()));
+            }
+            if let Some(r) = input["received_at"].as_str() {
+                let to = if r.trim().is_empty() { "Same day as sent".to_string() } else { r.chars().take(10).collect() };
+                card.fields.push(field(
+                    "Received",
+                    w(&|t| t.received_at.as_deref().unwrap_or(&t.occurred_at).chars().take(10).collect()),
+                    to,
+                ));
             }
             card.fields.extend(transaction_extras(conn, input));
             card.rows.extend(card_row(conn, &id));
@@ -1193,6 +1214,7 @@ pub(crate) fn apply_change(conn: &Connection, name: &str, input: &Value) -> Resu
                     }),
                     refund_of: opt_str(input, "refund_of"),
                     cashback: input["cashback"].as_i64(),
+                    received_at: if kind == "transfer" { opt_str(input, "received_at") } else { None },
                     kind,
                 },
             )?;
@@ -1204,6 +1226,16 @@ pub(crate) fn apply_change(conn: &Connection, name: &str, input: &Value) -> Resu
             let kind = opt_str(input, "kind").unwrap_or(was.kind.clone());
             want_kind(&kind, &["expense", "income", "transfer"])?;
             let transfer = kind == "transfer";
+            let occurred_at = opt_str(input, "occurred_at").unwrap_or(was.occurred_at);
+            // Kept unless given, and "" puts it back to the day it was sent.
+            // Sent later than it was kept as arriving, the kept day no longer
+            // means anything and goes.
+            let received_at = match &input["received_at"] {
+                Value::Null => was
+                    .received_at
+                    .filter(|r| r.get(..16).unwrap_or(r) >= occurred_at.get(..16).unwrap_or(&occurred_at)),
+                v => v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from),
+            };
             let saved = db::save_transaction(
                 conn,
                 TransactionInput {
@@ -1226,7 +1258,7 @@ pub(crate) fn apply_change(conn: &Connection, name: &str, input: &Value) -> Resu
                         Some(n) => Some(n.trim().to_string()),
                         None => was.note,
                     },
-                    occurred_at: opt_str(input, "occurred_at").unwrap_or(was.occurred_at),
+                    occurred_at,
                     // Absent, these are kept as they are; given, they
                     // replace what the transaction had.
                     splits: chat_actions::opt_parse(&input["splits"])?,
@@ -1241,6 +1273,7 @@ pub(crate) fn apply_change(conn: &Connection, name: &str, input: &Value) -> Resu
                         v => v.as_i64(),
                     },
                     kind,
+                    received_at,
                 },
             )?;
             json!({ "done": title, "id": saved.id })
@@ -1627,6 +1660,7 @@ fn import_rows(s: &ReadStatement, input: &Value) -> Result<Vec<ImportCommitRow>>
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
             triage: unsure,
             learn: !unsure,
@@ -1837,7 +1871,7 @@ You can also change the book, but only with the change tools (add_transaction, e
 ## How the book works
 
 - Money is INTEGER paise everywhere: divide by 100 for rupees. The currency is INR. Write amounts as ₹ with Indian digit grouping (₹1,23,456), dropping paise unless they matter; use lakh/crore for very large figures if it reads better.
-- `transactions.kind` is 'income', 'expense' or 'transfer'. `amount` is always positive; the kind gives the direction. A transfer moves money from `account_id` to `to_account_id` between the user's own accounts: it is neither income nor spending, and has no category.
+- `transactions.kind` is 'income', 'expense' or 'transfer'. `amount` is always positive; the kind gives the direction. A transfer moves money from `account_id` to `to_account_id` between the user's own accounts: it is neither income nor spending, and has no category. A transfer has two dates: `occurred_at` is when it was sent (left `account_id`) and `received_at` is when it arrived in `to_account_id`, NULL meaning the same moment. Anything about the receiving account (its balance on a day, its statement, a card payment landing in a cycle) goes by `COALESCE(received_at, occurred_at)`.
 - Dates: `occurred_at` is text, 'YYYY-MM-DD' optionally followed by 'THH:MM[:SS]'. Compare with string ranges, e.g. `occurred_at >= '2026-10-01' AND occurred_at < '2026-11-01'`, or group by `substr(occurred_at, 1, 7)`.
 - Refunds: a transaction with `refund_of` set gives money back on the transaction it names. Spending and income are counted net of refunds, and the refund itself is not counted as income. The app's own formula for a month's spending is:
   `SELECT SUM(t.amount - COALESCE((SELECT SUM(r.amount) FROM transactions r WHERE r.refund_of = t.id), 0)) FROM transactions t WHERE t.kind = 'expense' AND t.refund_of IS NULL AND <date range>`

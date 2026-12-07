@@ -49,6 +49,7 @@ function reviewContext(c: Capture): string {
     c.kind !== 'transfer' ? line('Category', category ? `${category} (id ${c.categoryId})` : 'not read') : null,
     line('Merchant', c.merchant || 'not read'),
     line('When', c.occurredAt),
+    c.kind === 'transfer' && c.receivedAt ? line('Received', c.receivedAt) : null,
     line('Note', c.note),
     c.splits.length
       ? `- Split into: ${c.splits.map((p) => `${rupees(p.amount)} ${p.note ?? ''} (category id ${p.categoryId ?? 'none'})`.trim()).join('; ')}`

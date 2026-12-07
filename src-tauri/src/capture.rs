@@ -575,6 +575,8 @@ struct Hints {
     category: Option<String>,
     merchant: Option<String>,
     when: Option<String>,
+    /// When a transfer arrived, if later than it was sent.
+    received: Option<String>,
     note: Option<String>,
 }
 
@@ -632,6 +634,7 @@ fn from_json(v: &Value, raw: &str) -> Option<Spoken> {
             category: text(model, "category"),
             merchant: text(model, "merchant"),
             when: text(model, "when"),
+            received: text(model, "received"),
             note: text(model, "note"),
         },
     })
@@ -1283,6 +1286,8 @@ struct Resolved {
     category_id: Option<String>,
     merchant: String,
     occurred_at: String,
+    /// On a transfer, when it arrived — only when that was a later day.
+    received_at: Option<String>,
     note: Option<String>,
     /// What could not be worked out, in the words the Inbox shows.
     unresolved: Vec<String>,
@@ -1423,6 +1428,16 @@ fn resolve(conn: &Connection, spoken: &Spoken) -> Result<Resolved> {
         // A day recalled rather than lived through has no hour worth keeping.
         NaiveDateTime::from(day).format("%Y-%m-%dT12:00").to_string()
     };
+    // Only a day written out, as Claude gives it, and only one after the day
+    // it was sent: anything else is the same day, which is no date at all.
+    let received_at = spoken
+        .hints
+        .received
+        .as_deref()
+        .filter(|_| kind == "transfer")
+        .and_then(|r| NaiveDate::parse_from_str(r.trim(), "%Y-%m-%d").ok())
+        .filter(|r| *r > day)
+        .map(|r| NaiveDateTime::from(r).format("%Y-%m-%dT12:00").to_string());
 
     let mut unresolved = Vec::new();
     if amount <= 0 {
@@ -1446,6 +1461,7 @@ fn resolve(conn: &Connection, spoken: &Spoken) -> Result<Resolved> {
         category_id,
         merchant,
         occurred_at,
+        received_at,
         note: spoken.hints.note.as_deref().and_then(capitalised),
         unresolved,
     })
@@ -1533,9 +1549,9 @@ fn read_into(conn: &Connection, raw: &str, file: &str, result: &mut CaptureSync)
             "INSERT INTO captures
                 (id, digest, said, raw, source, captured_at, ingested_at, kind, amount,
                  account_id, to_account_id, category_id, merchant, occurred_at, note,
-                 status, unresolved)
+                 status, unresolved, received_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-                     'pending', ?16)",
+                     'pending', ?16, ?17)",
             params![
                 id,
                 digest,
@@ -1553,6 +1569,7 @@ fn read_into(conn: &Connection, raw: &str, file: &str, result: &mut CaptureSync)
                 r.occurred_at,
                 r.note,
                 r.unresolved.join(","),
+                r.received_at,
             ],
         )
         .map_err(oops)?;
@@ -1638,6 +1655,7 @@ fn input_from(r: &Resolved) -> TransactionInput {
         merchant: r.merchant.clone(),
         note: r.note.clone(),
         occurred_at: r.occurred_at.clone(),
+        received_at: r.received_at.clone(),
         splits: None,
         shares: None,
         label_ids: None,
@@ -1727,7 +1745,8 @@ pub fn list(conn: &Connection, status: &str) -> Result<Vec<Capture>> {
                     COALESCE(t.merchant, c.merchant),
                     COALESCE(t.occurred_at, c.occurred_at),
                     COALESCE(t.note, c.note),
-                    c.unresolved, c.splits, c.shares, c.problem, c.review
+                    c.unresolved, c.splits, c.shares, c.problem, c.review,
+                    CASE WHEN t.id IS NULL THEN c.received_at ELSE t.received_at END
              FROM captures c
              LEFT JOIN transactions t   ON t.id = c.transaction_id
              LEFT JOIN accounts ta      ON ta.id = t.account_id
@@ -1770,6 +1789,7 @@ pub fn list(conn: &Connection, status: &str) -> Result<Vec<Capture>> {
                 category_group_name: r.get(17)?,
                 merchant: r.get(18)?,
                 occurred_at: r.get(19)?,
+                received_at: r.get(26)?,
                 note: r.get(20)?,
                 unresolved: unresolved
                     .split(',')
@@ -2020,6 +2040,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -2054,6 +2075,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -2186,6 +2208,7 @@ mod tests {
                     label_ids: None,
                     refund_of: None,
                     cashback: None,
+                    received_at: None,
                 },
             )
             .unwrap();
@@ -2227,6 +2250,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -2475,6 +2499,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -3001,6 +3026,7 @@ pub fn file_reading(
                     category: r.category.clone(),
                     merchant: r.merchant.clone(),
                     when: r.when.clone(),
+                    received: r.received.clone(),
                     note: r.note.clone(),
                 },
             };
@@ -3028,13 +3054,14 @@ pub fn file_reading(
     conn.execute(
         "UPDATE captures SET kind = ?2, amount = ?3, account_id = ?4, to_account_id = ?5,
                 category_id = ?6, merchant = ?7, occurred_at = ?8, note = ?9,
-                splits = ?10, shares = ?11, problem = ?12
+                splits = ?10, shares = ?11, problem = ?12, received_at = ?13
          WHERE id = ?1",
         params![
             id, r.kind, r.amount, r.account_id, r.to_account_id, r.category_id, r.merchant, r.occurred_at, r.note,
             as_json(serde_json::to_string(&splits).map_err(oops)?),
             as_json(serde_json::to_string(&shares).map_err(oops)?),
             failed.clone().unwrap_or_default(),
+            r.received_at,
         ],
     )
     .map_err(oops)?;

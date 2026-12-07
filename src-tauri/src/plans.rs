@@ -1079,6 +1079,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -1121,6 +1122,7 @@ mod tests {
             label_ids: None,
             refund_of: None,
             cashback: None,
+            received_at: None,
         }
     }
 }

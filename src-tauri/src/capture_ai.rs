@@ -120,6 +120,10 @@ pub struct Reading {
     pub merchant: Option<String>,
     /// YYYY-MM-DD.
     pub when: Option<String>,
+    /// YYYY-MM-DD: when a transfer arrived, if the capture says it landed
+    /// later than it was sent.
+    #[serde(default)]
+    pub received: Option<String>,
     pub note: Option<String>,
     /// The id of a recent posting this is the same payment as.
     pub duplicate_of: Option<String>,
@@ -170,7 +174,7 @@ fn schema(ctx: &Context) -> Value {
         "type": "object",
         "additionalProperties": false,
         "required": ["is_transaction", "said", "kind", "amount", "account", "to_account",
-                     "category", "merchant", "when", "note", "duplicate_of", "sure",
+                     "category", "merchant", "when", "received", "note", "duplicate_of", "sure",
                      "review", "splits", "shares"],
         "properties": {
             "is_transaction": { "type": "boolean" },
@@ -182,6 +186,7 @@ fn schema(ctx: &Context) -> Value {
             "category": one_of(&categories),
             "merchant": { "type": ["string", "null"] },
             "when": { "type": ["string", "null"] },
+            "received": { "type": ["string", "null"] },
             "note": { "type": ["string", "null"] },
             "duplicate_of": { "type": ["string", "null"] },
             "sure": { "type": "boolean" },
@@ -245,7 +250,10 @@ numbers in an SMS (\"A/c XX1234\", \"card ending 1234\") to the account whose na
 to_account is only for transfers.\n\
 - category must be one listed for that kind, or null. Never file a transfer.\n\
 - merchant: a clean counterparty name. Prefer the spelling in the known merchants list.\n\
-- when: the date the money moved as YYYY-MM-DD, or null for today.\n\
+- when: the date the money moved as YYYY-MM-DD, or null for today. On a transfer, the day it was sent.\n\
+- received: transfers only. The day it arrived in to_account as YYYY-MM-DD, when the capture \
+shows it landing on a later day than it was sent (a card payment credited the next working \
+day, say). Null otherwise.\n\
 - note: only what is about the purchase itself, such as what was bought (\"Chicken 65 \
 Biryani\") or who it was for, in a few words. Never order or reference numbers, delivery \
 or order status, delivery partners, addresses, distances, ratings, fees waived, offers or \

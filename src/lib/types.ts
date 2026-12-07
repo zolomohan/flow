@@ -98,7 +98,15 @@ export interface Transaction {
   categoryId: string | null;
   merchant: string;
   note: string | null;
+  /** On a transfer, when it was sent: when the money left `accountId`. */
   occurredAt: string;
+  /** On a transfer, when it arrived in `toAccountId`. Null is the moment it
+   *  was sent. Always null on anything else. */
+  receivedAt: string | null;
+  /** The day it sits on in the ledger that listed it: the received date in a
+   *  ledger filtered to the account a transfer went into, else the sent date.
+   *  Only lists fill it. */
+  ledgerAt?: string;
   createdAt: string;
   accountName: string;
   accountColor: string;
@@ -271,6 +279,9 @@ export interface TransactionInput {
   merchant: string;
   note: string | null;
   occurredAt: string;
+  /** On a transfer, when it arrived. Null or the same as `occurredAt` is the
+   *  moment it was sent. */
+  receivedAt?: string | null;
   /**
    * Line items to file this posting under. Leave it off and whatever is
    * already there is untouched; an empty list clears the split.
@@ -1083,6 +1094,8 @@ export interface Capture {
   categoryGroupName: string | null;
   merchant: string;
   occurredAt: string | null;
+  /** On a transfer, when it arrived, if a later day than it was sent. */
+  receivedAt: string | null;
   note: string | null;
   /** What is missing, in words: "amount", "account", "category". */
   unresolved: string[];

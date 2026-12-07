@@ -23,6 +23,7 @@ export function pendingTransaction(
     merchant: input.merchant,
     note: input.note ?? null,
     occurredAt: input.occurredAt,
+    receivedAt: input.kind === 'transfer' ? (input.receivedAt ?? null) : null,
     createdAt: '',
     accountName: acc?.name ?? '',
     accountColor: acc?.color ?? 'var(--ink-3)',

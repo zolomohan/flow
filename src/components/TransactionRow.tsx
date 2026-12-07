@@ -284,7 +284,7 @@ export function TransactionRow({
         </span>
         <span className="tx-right">
           <Amount value={effectiveAmount(tx)} kind={tx.kind} />
-          <span className="tx-time">{showDate ?? timeLabel(tx.occurredAt)}</span>
+          <span className="tx-time">{showDate ?? timeLabel(tx.ledgerAt ?? tx.occurredAt)}</span>
         </span>
         <span className="tx-chevron">
           <Icon name="chevron-right" size={16} />

@@ -374,6 +374,7 @@ function captureInput(c: Capture): TransactionInput {
     note: c.note,
     // The day it was about, not the day you got round to it.
     occurredAt: c.occurredAt ?? c.capturedAt.slice(0, 16),
+    receivedAt: c.kind === 'transfer' ? c.receivedAt : null,
     splits: c.splits.length ? c.splits : null,
     shares: c.shares.length ? c.shares : null,
     labelIds: null,

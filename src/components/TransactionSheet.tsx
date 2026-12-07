@@ -504,6 +504,17 @@ function TransactionId({ id }: { id: string }) {
   );
 }
 
+/** What the Received field says beside its label: how long after it was
+ *  sent the transfer landed, in days. */
+function arrivalHint(sent: string, received: string | null): string {
+  if (!received || received.slice(0, 10) === sent.slice(0, 10)) return 'same day';
+  const days = Math.round(
+    (Date.parse(`${received.slice(0, 10)}T00:00`) - Date.parse(`${sent.slice(0, 10)}T00:00`)) / 86_400_000,
+  );
+  if (days < 0) return 'before it was sent';
+  return days === 1 ? 'next day' : `${days} days later`;
+}
+
 const refundKind = (target: TxKind): TxKind => (target === 'income' ? 'expense' : 'income');
 
 const targetOf = (tx: Transaction): RefundTarget => ({
@@ -582,6 +593,17 @@ export function TransactionSheet({
   const [suggesting, setSuggesting] = useState(false);
   const [note, setNote] = useState('');
   const [occurredAt, setOccurredAt] = useState(toLocalInput());
+  // When a transfer arrived in the other account. Null is the moment it was
+  // sent, which is what most transfers are, so the two never need keeping in
+  // step by hand.
+  const [receivedAt, setReceivedAt] = useState<string | null>(null);
+  // Sent later than it was kept as arriving, the arrival goes back to the
+  // moment it was sent rather than standing before it.
+  const sendOn = (at: string) => {
+    setOccurredAt(at);
+    setReceivedAt((r) => (r && r < at ? null : r));
+    setError(null);
+  };
   const [error, setError] = useState<string | null>(null);
   // What is wrong with the parts of a split, kept apart from the form's own
   // error: it is said under the rows it is about, not beside the amount.
@@ -702,6 +724,7 @@ export function TransactionSheet({
       setMerchant(editing.merchant);
       setNote(carried.length ? '' : (editing.note ?? ''));
       setOccurredAt(editing.occurredAt.slice(0, 16));
+      setReceivedAt(editing.receivedAt ? editing.receivedAt.slice(0, 16) : null);
       setLines(carried);
       setPayer(theirs ? (editing.shares[0]?.counterparty ?? '') : null);
       setPeople(theirs ? emptyPeople() : peopleFor(editing));
@@ -741,6 +764,7 @@ export function TransactionSheet({
       setMerchant(shape ? shape.merchant : '');
       setNote(shape ? shape.note : '');
       setOccurredAt(toLocalInput());
+      setReceivedAt(null);
       setLines(shape ? shape.lines : []);
       setPeople(emptyPeople());
       setPayer(null);
@@ -1127,6 +1151,8 @@ export function TransactionSheet({
       return setError('Add a note. This book requires one.');
     if (kind === 'transfer' && toAccountId === accountId)
       return setError('A transfer needs two different accounts.');
+    if (kind === 'transfer' && receivedAt && receivedAt < occurredAt)
+      return setError('A transfer can’t arrive before it was sent.');
 
     // A transfer files under no category — it moves money rather than spending
     // it — but it can still be owed back: money out of your accounts with
@@ -1196,6 +1222,7 @@ export function TransactionSheet({
       // for a bill that was several things is a note about none of them.
       note: parts.length ? null : (note.trim() || null),
       occurredAt,
+      receivedAt: savedKind === 'transfer' && receivedAt && receivedAt !== occurredAt ? receivedAt : null,
       splits: parts,
       shares: owing,
       labelIds,
@@ -1641,22 +1668,48 @@ export function TransactionSheet({
         </div>
       </Field>
 
-      <Field label="When">
+      <Field label={kind === 'transfer' ? 'Sent' : 'When'}>
         <div className="when-row">
           <DateField
             value={occurredAt.slice(0, 10)}
-            onChange={(iso) => setOccurredAt(`${iso}T${occurredAt.slice(11, 16) || '12:00'}`)}
+            onChange={(iso) => sendOn(`${iso}T${occurredAt.slice(11, 16) || '12:00'}`)}
           />
           <TextInput
             type="time"
             className="time-input"
             value={occurredAt.slice(11, 16)}
             onChange={(e) =>
-              setOccurredAt(`${occurredAt.slice(0, 10)}T${e.target.value || '12:00'}`)
+              sendOn(`${occurredAt.slice(0, 10)}T${e.target.value || '12:00'}`)
             }
           />
         </div>
       </Field>
+
+      {/* A transfer can take a day or two to clear: it leaves one account on
+          the day it was sent and lands in the other on the day it arrived.
+          Left alone it arrives the moment it was sent. */}
+      {kind === 'transfer' && (
+        <Field label="Received" hint={arrivalHint(occurredAt, receivedAt)}>
+          <div className="when-row">
+            <DateField
+              value={(receivedAt ?? occurredAt).slice(0, 10)}
+              onChange={(iso) => {
+                setReceivedAt(`${iso}T${(receivedAt ?? occurredAt).slice(11, 16) || '12:00'}`);
+                setError(null);
+              }}
+            />
+            <TextInput
+              type="time"
+              className="time-input"
+              value={(receivedAt ?? occurredAt).slice(11, 16)}
+              onChange={(e) => {
+                setReceivedAt(`${(receivedAt ?? occurredAt).slice(0, 10)}T${e.target.value || '12:00'}`);
+                setError(null);
+              }}
+            />
+          </div>
+        </Field>
+      )}
 
       {/* One bill cut into parts is several things, and each says what it
           was for on its own row. A note over the top of them would be a note

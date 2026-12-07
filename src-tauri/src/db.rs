@@ -99,9 +99,17 @@ pub(crate) fn tx_select() -> String {
                 a.name, a.color, ta.name, c.name, c.icon, c.color,
                 COALESCE(p.id, c.id), COALESCE(p.name, c.name),
                 t.refund_of, o.merchant, o.amount, {REFUNDED},
-                t.cashback, t.cashback_set, t.cashback_cycle, t.pays_cashback"
+                t.cashback, t.cashback_set, t.cashback_cycle, t.pays_cashback,
+                t.received_at"
     )
 }
+
+/// When a transfer landed in the account it went to: the received date, or
+/// the sent date when it arrived the same moment. Read against `t`. Every
+/// figure about the receiving account goes by this, so the money leaves one
+/// account on the day it was sent and turns up in the other on the day it
+/// arrived.
+pub(crate) const RECEIVED_AT: &str = "COALESCE(t.received_at, t.occurred_at)";
 
 /// Every posting as its categories actually see it: an ordinary one once, and
 /// a split bill once per line item. Because the parts add up to the posting's
@@ -614,6 +622,8 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "captures", "label_ids", "label_ids TEXT NOT NULL DEFAULT ''")?;
     // Why Claude wants it looked at, in its words, for whoever reviews it.
     add_column_if_missing(conn, "captures", "review", "review TEXT NOT NULL DEFAULT ''")?;
+    // When a transfer Claude read arrived, if it was a later day.
+    add_column_if_missing(conn, "captures", "received_at", "received_at TEXT")?;
     // Every label a book already has is one it shows: silence is asked for,
     // never inherited, so the default is exactly right for all of them.
     add_column_if_missing(conn, "labels", "silent", "silent INTEGER NOT NULL DEFAULT 0")?;
@@ -696,6 +706,9 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
     )?;
     add_column_if_missing(conn, "transactions", "cashback_set", "cashback_set INTEGER")?;
     add_column_if_missing(conn, "transactions", "cashback_cycle", "cashback_cycle TEXT")?;
+    // A transfer that took a day or two to clear: when it arrived in the
+    // account it went to. Null is the day it was sent.
+    add_column_if_missing(conn, "transactions", "received_at", "received_at TEXT")?;
     // Cashback written down by hand before the book worked it out — a Rewards
     // row on the card for each payout. While the card's offer covers it, the
     // book reads it as the cycle's credit arriving rather than as income.
@@ -1793,6 +1806,8 @@ pub(crate) fn tx_from_row(r: &Row) -> rusqlite::Result<Transaction> {
         merchant: r.get(6)?,
         note: r.get(7)?,
         occurred_at: r.get(8)?,
+        received_at: r.get(26)?,
+        ledger_at: None,
         created_at: r.get(9)?,
         account_name: r.get(10)?,
         account_color: r.get(11)?,
@@ -1998,6 +2013,51 @@ pub(crate) fn placeholders(n: usize) -> String {
     std::iter::repeat("?").take(n).collect::<Vec<_>>().join(",")
 }
 
+/// The date a posting sits on in the ledger a query reads, and the accounts
+/// it binds. A transfer sits on the day it was sent, except in a ledger
+/// filtered to the account it went into — there the money turned up on the
+/// day it was received, and that is the day the account's own statement
+/// would show it. Pulling from a set of accounts that holds both ends, it is
+/// a move inside the set and keeps the sent date.
+fn ledger_day(q: &TransactionQuery) -> (String, Vec<String>) {
+    let Some(ids) = q.account_ids.as_ref().filter(|v| !v.is_empty()) else {
+        return ("t.occurred_at".into(), Vec::new());
+    };
+    match q.account_side.as_deref() {
+        Some("from") => ("t.occurred_at".into(), Vec::new()),
+        Some("to") => (RECEIVED_AT.into(), Vec::new()),
+        _ => {
+            let ph = placeholders(ids.len());
+            let mut args = ids.clone();
+            args.extend(ids.iter().cloned());
+            (
+                format!(
+                    "(CASE WHEN t.to_account_id IN ({ph}) AND t.account_id NOT IN ({ph})
+                           THEN {RECEIVED_AT} ELSE t.occurred_at END)"
+                ),
+                args,
+            )
+        }
+    }
+}
+
+/// The same choice made of one posting already read, for the row to say
+/// which day it is on.
+fn ledger_at_of(q: &TransactionQuery, tx: &Transaction) -> String {
+    let incoming = q.account_ids.as_ref().filter(|v| !v.is_empty()).is_some_and(|ids| {
+        let to = tx.to_account_id.as_ref().is_some_and(|to| ids.contains(to));
+        match q.account_side.as_deref() {
+            Some("from") => false,
+            Some("to") => to,
+            _ => to && !ids.contains(&tx.account_id),
+        }
+    });
+    match (&tx.received_at, incoming) {
+        (Some(received), true) => received.clone(),
+        _ => tx.occurred_at.clone(),
+    }
+}
+
 /// The WHERE clause and its arguments for a query, built once so that the rows
 /// and the totals beside them can never disagree about what is being shown.
 fn tx_filters(q: &TransactionQuery) -> (String, Vec<Box<dyn rusqlite::ToSql>>) {
@@ -2122,13 +2182,22 @@ fn tx_filters(q: &TransactionQuery) -> (String, Vec<Box<dyn rusqlite::ToSql>>) {
             args.push(Box::new(id.clone()));
         }
     }
+    // A transfer into the account being read counts in the window it arrived
+    // in, not the one it was sent in.
+    let (day, day_args) = ledger_day(q);
     if let Some(from) = q.from.as_ref() {
-        wheres.push("t.occurred_at >= ?".to_string());
+        wheres.push(format!("{day} >= ?"));
+        for a in &day_args {
+            args.push(Box::new(a.clone()));
+        }
         args.push(Box::new(from.clone()));
     }
     if let Some(to) = q.to.as_ref() {
         // `to` is an inclusive date; compare against the end of that day.
-        wheres.push("t.occurred_at <= ?".to_string());
+        wheres.push(format!("{day} <= ?"));
+        for a in &day_args {
+            args.push(Box::new(a.clone()));
+        }
         args.push(Box::new(format!("{to}T23:59:59")));
     }
 
@@ -2141,9 +2210,13 @@ fn tx_filters(q: &TransactionQuery) -> (String, Vec<Box<dyn rusqlite::ToSql>>) {
 }
 
 pub fn list_transactions(conn: &Connection, q: TransactionQuery) -> Result<Vec<Transaction>> {
-    let (clause, args) = tx_filters(&q);
+    let (clause, mut args) = tx_filters(&q);
+    let (day, day_args) = ledger_day(&q);
+    for a in day_args {
+        args.push(Box::new(a));
+    }
     let mut sql = format!(
-        "{}{TX_FROM}{clause} ORDER BY substr(t.occurred_at, 1, 10) DESC, t.created_at DESC",
+        "{}{TX_FROM}{clause} ORDER BY substr({day}, 1, 10) DESC, t.created_at DESC",
         tx_select()
     );
     if let Some(limit) = q.limit {
@@ -2158,6 +2231,9 @@ pub fn list_transactions(conn: &Connection, q: TransactionQuery) -> Result<Vec<T
         .query_map(params_from_iter(args.iter().map(|b| b.as_ref())), tx_from_row)
         .map_err(oops)?;
     let mut rows = rows.collect::<rusqlite::Result<Vec<_>>>().map_err(oops)?;
+    for tx in rows.iter_mut() {
+        tx.ledger_at = Some(ledger_at_of(&q, tx));
+    }
     attach_parts(conn, &mut rows)?;
     Ok(rows)
 }
@@ -2555,6 +2631,34 @@ fn settle_refund(
     Ok(Some(target))
 }
 
+/// When a transfer arrived, as the book keeps it: only a transfer has one,
+/// and one that landed the moment it was sent is kept as nothing, so the
+/// two dates never have to be kept in step by hand. Money cannot arrive
+/// before it left, so that is refused.
+pub(crate) fn received_at(kind: &str, sent: &str, received: Option<&str>) -> Result<Option<String>> {
+    let Some(received) = received.map(str::trim).filter(|r| !r.is_empty()) else {
+        return Ok(None);
+    };
+    if kind != "transfer" {
+        return Ok(None);
+    }
+    // A bare date arrives at the same time of day it was sent, which is the
+    // closest thing to what was meant.
+    let received = if received.len() == 10 {
+        format!("{received}{}", sent.get(10..).unwrap_or("T12:00"))
+    } else {
+        received.to_string()
+    };
+    if NaiveDate::parse_from_str(received.get(..10).unwrap_or(""), "%Y-%m-%d").is_err() {
+        return Err(format!("\"{received}\" isn't a date the book can read."));
+    }
+    let (a, b) = (sent.get(..16).unwrap_or(sent), received.get(..16).unwrap_or(&received));
+    if b < a {
+        return Err("A transfer can't arrive before it was sent.".into());
+    }
+    Ok((a != b).then_some(received))
+}
+
 pub fn save_transaction(conn: &Connection, input: TransactionInput) -> Result<Transaction> {
     if input.amount <= 0 {
         return Err("Amount must be greater than zero.".into());
@@ -2619,6 +2723,7 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> Result<Tr
     } else {
         None
     };
+    let received_at = received_at(&input.kind, &input.occurred_at, input.received_at.as_deref())?;
     // What the card gave back, when it was said by hand rather than left to
     // the card's rate — a spend the offer excludes, or a figure off the
     // statement. Only a purchase earns anything, and none earns back more
@@ -2701,7 +2806,8 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> Result<Tr
             conn.execute(
                 "UPDATE transactions SET kind = ?2, amount = ?3, account_id = ?4,
                         to_account_id = ?5, category_id = ?6, merchant = ?7, note = ?8,
-                        occurred_at = ?9, refund_of = ?10, cashback_set = ?11
+                        occurred_at = ?9, refund_of = ?10, cashback_set = ?11,
+                        received_at = ?12
                  WHERE id = ?1",
                 params![
                     id,
@@ -2714,7 +2820,8 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> Result<Tr
                     input.note,
                     input.occurred_at,
                     refund_of,
-                    cashback_set
+                    cashback_set,
+                    received_at
                 ],
             )
             .map_err(oops)?;
@@ -2725,8 +2832,8 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> Result<Tr
             conn.execute(
                 "INSERT INTO transactions (id, kind, amount, account_id, to_account_id,
                                            category_id, merchant, note, occurred_at,
-                                           created_at, refund_of, cashback_set)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                                           created_at, refund_of, cashback_set, received_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     id,
                     input.kind,
@@ -2739,7 +2846,8 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> Result<Tr
                     input.occurred_at,
                     now(),
                     refund_of,
-                    cashback_set
+                    cashback_set,
+                    received_at
                 ],
             )
             .map_err(oops)?;
@@ -3465,12 +3573,17 @@ pub fn preview_import(
     }
     let mut stmt = conn
         .prepare(
-            "SELECT t.id, t.kind, t.amount, t.account_id, t.occurred_at,
+            // A transfer shows on this account's statement on the day it
+            // touched this account: the day it arrived, when it came in.
+            "SELECT t.id, t.kind, t.amount, t.account_id, day,
                     t.merchant, c.name
-             FROM transactions t
+             FROM (SELECT t.*, CASE WHEN t.to_account_id = ?1 AND t.account_id <> ?1
+                                    THEN COALESCE(t.received_at, t.occurred_at)
+                                    ELSE t.occurred_at END AS day
+                   FROM transactions t
+                   WHERE t.account_id = ?1 OR t.to_account_id = ?1) t
              LEFT JOIN categories c ON c.id = t.category_id
-             WHERE (t.account_id = ?1 OR t.to_account_id = ?1)
-               AND t.occurred_at >= ?2 AND t.occurred_at <= ?3",
+             WHERE t.day >= ?2 AND t.day <= ?3",
         )
         .map_err(oops)?;
     let mut candidates: Vec<Candidate> = stmt
@@ -4400,6 +4513,7 @@ fn write_debt_transfer(
             label_ids: None,
             refund_of: None,
             cashback: None,
+            received_at: None,
         },
     )?;
     Ok(tx.id)
@@ -5477,6 +5591,7 @@ pub fn save_investment_lot(conn: &Connection, mut input: InvestmentLotInput) -> 
                             label_ids: None,
                             refund_of: None,
                             cashback: None,
+                            received_at: tx.received_at.clone(),
                         },
                     )?;
                 }
@@ -5530,6 +5645,7 @@ pub fn save_investment_lot(conn: &Connection, mut input: InvestmentLotInput) -> 
                     label_ids: None,
                     refund_of: None,
                     cashback: None,
+                    received_at: None,
                 },
             )?;
             (Some(tx.id), true)
@@ -6527,10 +6643,12 @@ fn live_flow(
             FROM transactions
             WHERE account_id IN ({holes}) AND {window}
             UNION ALL
-            SELECT substr(occurred_at, 1, 10), amount
+            SELECT substr(COALESCE(received_at, occurred_at), 1, 10), amount
             FROM transactions
-            WHERE kind = 'transfer' AND to_account_id IN ({holes}) AND {window}
-         ) GROUP BY day"
+            WHERE kind = 'transfer' AND to_account_id IN ({holes}) AND {arrived}
+         ) GROUP BY day",
+        // What arrives does so on the day it was received.
+        arrived = window.replace("occurred_at", "COALESCE(received_at, occurred_at)")
     )
     .replace("?a", "?")
     .replace("?b", "?");
@@ -7137,6 +7255,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -7564,6 +7683,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -7750,6 +7870,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -7807,6 +7928,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -7860,6 +7982,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -7925,6 +8048,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -7972,6 +8096,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -7995,6 +8120,76 @@ mod tests {
 
     /// "Money out of savings" and "money into it" are different questions, and
     /// only the side of the posting tells transfers apart.
+    /// A transfer that took days to clear leaves on the day it was sent and
+    /// lands on the day it arrived: each account's ledger, and the balance
+    /// line, read its own side's date.
+    #[test]
+    fn a_transfer_lands_on_the_day_it_was_received() {
+        let conn = book();
+        let bank = account(&conn, "HDFC", "bank", 100_000_00);
+        let card = account(&conn, "Amex", "credit", 0);
+        let send = |received: Option<&str>, id: Option<String>, kind: &str| {
+            save_transaction(
+                &conn,
+                TransactionInput {
+                    id,
+                    kind: kind.into(),
+                    amount: 20_000_00,
+                    account_id: bank.clone(),
+                    to_account_id: Some(card.clone()),
+                    category_id: None,
+                    merchant: "Card bill".into(),
+                    note: None,
+                    occurred_at: "2026-08-30T10:00".into(),
+                    splits: None,
+                    shares: None,
+                    label_ids: None,
+                    refund_of: None,
+                    cashback: None,
+                    received_at: received.map(str::to_string),
+                },
+            )
+        };
+        assert!(send(Some("2026-08-29"), None, "transfer").is_err(), "it can't arrive before it left");
+        let same = send(Some("2026-08-30T10:00"), None, "transfer").unwrap();
+        assert_eq!(same.received_at, None, "the same moment is kept as nothing");
+        delete_transactions(&conn, &[same.id]).unwrap();
+
+        let tx = send(Some("2026-09-02"), None, "transfer").unwrap();
+        // A bare date takes the hour it was sent at.
+        assert_eq!(tx.received_at.as_deref(), Some("2026-09-02T10:00"));
+
+        let september = |ids: &str, side: Option<&str>| {
+            list_transactions(
+                &conn,
+                TransactionQuery {
+                    account_ids: Some(vec![ids.to_string()]),
+                    account_side: side.map(str::to_string),
+                    from: Some("2026-09-01".into()),
+                    to: Some("2026-09-30".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+        };
+        let landed = september(&card, None);
+        assert_eq!(landed.len(), 1, "the card sees it in September");
+        assert_eq!(landed[0].ledger_at.as_deref(), Some("2026-09-02T10:00"));
+        assert_eq!(september(&card, Some("to")).len(), 1);
+        assert!(september(&bank, None).is_empty(), "the bank sent it in August");
+        let everything = list_transactions(&conn, TransactionQuery::default()).unwrap();
+        assert_eq!(everything[0].ledger_at.as_deref(), Some("2026-08-30T10:00"));
+
+        // While it is on its way, it is in neither account.
+        let flow = live_flow(&conn, &[bank.clone(), card.clone()], Some("2026-08-01"), "2026-09-30T23:59:59").unwrap();
+        assert_eq!(flow.get("2026-08-30"), Some(&-20_000_00));
+        assert_eq!(flow.get("2026-09-02"), Some(&20_000_00));
+
+        // No longer a transfer, it has one date.
+        let spent = send(None, Some(tx.id.clone()), "expense").unwrap();
+        assert_eq!(spent.received_at, None);
+    }
+
     #[test]
     fn transfers_filter_by_which_side_the_account_is_on() {
         let conn = book();
@@ -8018,6 +8213,7 @@ mod tests {
                     label_ids: None,
                     refund_of: None,
                     cashback: None,
+                    received_at: None,
                 },
             )
             .unwrap();
@@ -8069,6 +8265,7 @@ mod tests {
                     label_ids: None,
                     refund_of: None,
                     cashback: None,
+                    received_at: None,
                 },
             )
             .unwrap();
@@ -8138,6 +8335,7 @@ mod tests {
                     label_ids: None,
                     refund_of: None,
                     cashback: None,
+                    received_at: None,
                 },
             )
             .unwrap();
@@ -8370,6 +8568,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap()
@@ -8421,6 +8620,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap()
@@ -8450,6 +8650,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
     }
@@ -8653,6 +8854,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -8693,6 +8895,7 @@ mod tests {
             label_ids: None,
             refund_of: None,
             cashback: None,
+            received_at: None,
         };
         assert!(save_transaction(&conn, income).is_err(), "money in");
 
@@ -8868,6 +9071,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -9239,6 +9443,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -9337,6 +9542,7 @@ mod tests {
                     label_ids: None,
                     refund_of: None,
                     cashback: None,
+                    received_at: None,
                 },
             )
         };
@@ -9396,6 +9602,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         );
         assert!(direct.is_err(), "a group cannot take a posting of its own");
@@ -9628,6 +9835,7 @@ mod tests {
                     label_ids: None,
                     refund_of: None,
                     cashback: None,
+                    received_at: None,
                 },
                 triage: true,
                 learn: false,
@@ -9709,6 +9917,7 @@ mod tests {
                     label_ids: None,
                     refund_of: None,
                     cashback: None,
+                    received_at: None,
                 },
                 triage: true,
                 learn: false,
@@ -9772,6 +9981,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
             triage: false,
             learn: false,
@@ -9853,6 +10063,7 @@ mod tests {
             label_ids: Some(ids),
             refund_of: None,
             cashback: None,
+            received_at: None,
         };
         let saved = save_transaction(&conn, relabel(vec![label.id.clone()])).unwrap();
         assert_eq!(saved.labels.len(), 1);
@@ -10572,6 +10783,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap();
@@ -10648,6 +10860,7 @@ mod tests {
                 label_ids: None,
                 refund_of: refund_of.map(str::to_string),
                 cashback: None,
+                received_at: None,
             },
         )
         .map(|t| t.id)
@@ -10756,6 +10969,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap()
@@ -10835,6 +11049,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         )
         .unwrap()
@@ -10869,6 +11084,7 @@ mod tests {
                 label_ids: None,
                 refund_of: None,
                 cashback: None,
+                received_at: None,
             },
         );
         assert!(err.is_err());

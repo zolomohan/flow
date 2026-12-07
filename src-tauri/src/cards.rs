@@ -22,7 +22,7 @@ use chrono::{Datelike, Duration, NaiveDate, Utc};
 use rusqlite::{params, Connection};
 
 use crate::cashback;
-use crate::db::{self, month_bounds, oops, shift_month, Result, CASHBACK, NOT_A_REFUND, REFUNDED};
+use crate::db::{self, month_bounds, oops, shift_month, Result, CASHBACK, NOT_A_REFUND, RECEIVED_AT, REFUNDED};
 use crate::models::*;
 
 /// How many closed cycles the card carries with it, before the open one.
@@ -94,18 +94,20 @@ struct Movement {
 fn movements(conn: &Connection, card: &str) -> Result<Vec<(NaiveDate, Movement)>> {
     let mut stmt = conn
         .prepare(
-            "SELECT substr(t.occurred_at, 1, 10) AS day,
-                    COALESCE(SUM(CASE WHEN t.account_id = ?1 AND t.kind IN ('expense', 'transfer')
-                                      THEN t.amount ELSE 0 END), 0),
-                    COALESCE(SUM(CASE WHEN t.account_id = ?1 AND t.kind = 'income'
-                                      THEN t.amount ELSE 0 END), 0),
-                    COALESCE(SUM(CASE WHEN t.to_account_id = ?1 AND t.kind = 'transfer'
-                                      THEN t.amount ELSE 0 END), 0),
-                    COALESCE(SUM(CASE WHEN t.account_id = ?1 AND t.kind = 'expense'
-                                      THEN t.cashback ELSE 0 END), 0)
-             FROM transactions t
-             WHERE t.account_id = ?1 OR t.to_account_id = ?1
-             GROUP BY day ORDER BY day",
+            // Each side of a transfer on its own day: what left the card on
+            // the day it was sent, a payment on the day it reached the card.
+            // The halves are kept apart so one posting can land on two days.
+            "SELECT day, SUM(charged), SUM(credited), SUM(paid), SUM(earned) FROM (
+                SELECT substr(t.occurred_at, 1, 10) AS day,
+                       CASE WHEN t.kind IN ('expense', 'transfer') THEN t.amount ELSE 0 END AS charged,
+                       CASE WHEN t.kind = 'income' THEN t.amount ELSE 0 END AS credited,
+                       0 AS paid,
+                       CASE WHEN t.kind = 'expense' THEN t.cashback ELSE 0 END AS earned
+                FROM transactions t WHERE t.account_id = ?1
+                UNION ALL
+                SELECT substr(COALESCE(t.received_at, t.occurred_at), 1, 10), 0, 0, t.amount, 0
+                FROM transactions t WHERE t.to_account_id = ?1 AND t.kind = 'transfer'
+             ) GROUP BY day ORDER BY day",
         )
         .map_err(oops)?;
     let rows = stmt
@@ -434,26 +436,31 @@ fn monthly_flow(conn: &Connection, cards: &[String], from: &str, to: &str) -> Re
         return Ok(Vec::new());
     }
     let holes = std::iter::repeat("?").take(cards.len()).collect::<Vec<_>>().join(", ");
+    // Spending by the day it was charged, payments by the day they reached
+    // the card.
     let sql = format!(
-        "SELECT substr(t.occurred_at, 1, 7) AS m,
-                COALESCE(SUM(CASE WHEN t.kind = 'expense' AND {NOT_A_REFUND}
-                                   AND t.account_id IN ({holes})
-                                  THEN t.amount - {REFUNDED} - {CASHBACK} ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN t.kind = 'transfer' AND t.to_account_id IN ({holes})
-                                  THEN t.amount ELSE 0 END), 0)
-         FROM transactions t
-         WHERE (t.account_id IN ({holes}) OR t.to_account_id IN ({holes}))
-           AND t.occurred_at >= ? AND t.occurred_at <= ?
-         GROUP BY m"
+        "SELECT m, SUM(spend), SUM(paid) FROM (
+            SELECT substr(t.occurred_at, 1, 7) AS m,
+                   CASE WHEN t.kind = 'expense' AND {NOT_A_REFUND}
+                        THEN t.amount - {REFUNDED} - {CASHBACK} ELSE 0 END AS spend,
+                   0 AS paid
+            FROM transactions t
+            WHERE t.account_id IN ({holes}) AND t.occurred_at >= ? AND t.occurred_at <= ?
+            UNION ALL
+            SELECT substr({RECEIVED_AT}, 1, 7), 0, t.amount
+            FROM transactions t
+            WHERE t.kind = 'transfer' AND t.to_account_id IN ({holes})
+              AND {RECEIVED_AT} >= ? AND {RECEIVED_AT} <= ?
+         ) GROUP BY m"
     );
     let mut args: Vec<&dyn rusqlite::ToSql> = Vec::new();
-    for _ in 0..4 {
+    for _ in 0..2 {
         for id in cards {
             args.push(id);
         }
+        args.push(&from);
+        args.push(&to);
     }
-    args.push(&from);
-    args.push(&to);
 
     let mut stmt = conn.prepare(&sql).map_err(oops)?;
     let rows = stmt

@@ -869,8 +869,9 @@ export function CardPage({
             <div className="tx-list">
               {rows.map((tx, i) => {
                 // A band over each month's first entry, with what it charged.
-                const month = tx.occurredAt.slice(0, 7);
-                const newMonth = i === 0 || rows[i - 1].occurredAt.slice(0, 7) !== month;
+                // A payment sits on the day it reached the card.
+                const month = (tx.ledgerAt ?? tx.occurredAt).slice(0, 7);
+                const newMonth = i === 0 || (rows[i - 1].ledgerAt ?? rows[i - 1].occurredAt).slice(0, 7) !== month;
                 const charged = newMonth
                   ? rows
                     .filter((r) => r.occurredAt.startsWith(month) && r.kind === 'expense')
@@ -886,7 +887,7 @@ export function CardPage({
                 )}
                 <TransactionRow
                   tx={tx}
-                  showDate={shortDayLabel(tx.occurredAt)}
+                  showDate={shortDayLabel(tx.ledgerAt ?? tx.occurredAt)}
                   // Long lists simply appear; a stagger over hundreds of rows
                   // is a wait rather than a flourish.
                   enterDelay={rows.length > CARD_STAGGER_UP_TO ? 0 : i * 0.028}

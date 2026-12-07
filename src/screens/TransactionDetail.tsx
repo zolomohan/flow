@@ -110,16 +110,26 @@ export function TransactionDetail({
 
   const account = accounts.find((a) => a.id === tx.accountId);
   const toAccount = tx.toAccountId ? accounts.find((a) => a.id === tx.toAccountId) : undefined;
-  const when = new Date(tx.occurredAt);
-  const day = Number.isNaN(when.getTime())
-    ? dayLabel(tx.occurredAt)
-    : when.toLocaleDateString('en-IN', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        ...(when.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}),
-      });
+  const dayOf = (at: string) => {
+    const when = new Date(at);
+    return Number.isNaN(when.getTime())
+      ? dayLabel(at)
+      : when.toLocaleDateString('en-IN', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          ...(when.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}),
+        });
+  };
+  const day = dayOf(tx.occurredAt);
   const time = timeLabel(tx.occurredAt);
+  // A transfer has two dates: when it left, and when it landed. Most land the
+  // moment they leave, and say so rather than repeating the date.
+  const transfer = tx.kind === 'transfer';
+  const received = tx.receivedAt;
+  const arrived = received
+    ? `${received.slice(0, 10) === tx.occurredAt.slice(0, 10) ? '' : `${dayOf(received)} · `}${timeLabel(received)}`
+    : 'Same day';
 
   // The rest of what there is to know, one line each, with a mark of its own.
   // Where it was paid from is on the hero; a transfer's other side is here.
@@ -132,6 +142,8 @@ export function TransactionDetail({
           mark: toAccount ? <AccountMark account={toAccount} size={15} /> : undefined,
         }]
       : []),
+    // Beside where it went: when it got there.
+    ...(transfer ? [{ label: 'Received', value: arrived, icon: 'calendar-days' }] : []),
     ...(tx.cashback > 0 ? [{ label: 'Cashback', value: money(tx.cashback), icon: 'gift' }] : []),
     ...(tx.refunded > 0 ? [{ label: 'Refunded', value: money(tx.refunded), icon: 'corner-up-left' }] : []),
     ...(tx.refundOf
@@ -210,9 +222,10 @@ export function TransactionDetail({
         {/* When and from where, as three cells along the foot of the card. */}
         <dl className="txd-facts">
           <div>
-            <dt>When</dt>
+            <dt>{transfer ? 'Sent' : 'When'}</dt>
             <dd>{day} · {time}</dd>
           </div>
+
           <div>
             <dt>{tx.kind === 'income' ? 'Into' : 'From'}</dt>
             <dd className="txd-fact-account">

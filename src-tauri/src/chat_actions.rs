@@ -194,7 +194,7 @@ pub fn tools(note: &str) -> Vec<Value> {
                 "Captures waiting in the Inbox to be filed: dictated to Siri, shared from another app, or \
                  read off a picture (table captures, status pending).{note} Actions:\n\
                  - post: {{id, transaction: {{kind, amount, account_id, to_account_id?, category_id?, merchant, \
-                   note?, occurred_at, splits?, shares?}}}} — file it as a transaction. splits and shares take \
+                   note?, occurred_at, received_at?, splits?, shares?}}}} — file it as a transaction. splits and shares take \
                    the same shape as add_transaction's.\n\
                  - dismiss: {{id}}"
             ),

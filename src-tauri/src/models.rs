@@ -102,8 +102,18 @@ pub struct Transaction {
     pub category_id: Option<String>,
     pub merchant: String,
     pub note: Option<String>,
-    /// ISO-8601 local datetime, e.g. 2026-08-29T14:05
+    /// ISO-8601 local datetime, e.g. 2026-08-29T14:05. On a transfer this
+    /// is the day it was sent: when the money left `account_id`.
     pub occurred_at: String,
+    /// On a transfer, when the money landed in `to_account_id`. `None` is the
+    /// same moment it was sent, which is every transfer that didn't take a
+    /// day or two to clear. Always `None` on anything that isn't a transfer.
+    pub received_at: Option<String>,
+    /// The day this posting sits on in the ledger being read: the sent date,
+    /// unless the ledger is filtered to the account a transfer went into,
+    /// when it is the received date. Only `list_transactions` fills it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ledger_at: Option<String>,
     pub created_at: String,
     // Denormalised for rendering without a second round-trip.
     pub account_name: String,
@@ -269,6 +279,11 @@ pub struct TransactionInput {
     pub merchant: String,
     pub note: Option<String>,
     pub occurred_at: String,
+    /// On a transfer, when it arrived in the other account. `None`, or the
+    /// same as `occurred_at`, is the day it was sent. Ignored on anything
+    /// that isn't a transfer.
+    #[serde(default)]
+    pub received_at: Option<String>,
     /// Line items to file this posting under. `None` leaves whatever is
     /// already there alone; an empty list clears it back to one category.
     pub splits: Option<Vec<TransactionSplitInput>>,
@@ -373,6 +388,8 @@ pub struct Capture {
     pub category_group_name: Option<String>,
     pub merchant: String,
     pub occurred_at: Option<String>,
+    /// On a transfer, when it arrived, if that was later than it was sent.
+    pub received_at: Option<String>,
     pub note: Option<String>,
     /// What is missing, in words: "amount", "account", "category". The Inbox
     /// says what a row is waiting on rather than making you work it out.
