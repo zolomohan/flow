@@ -188,11 +188,19 @@
 
   /* The screen's corners round its background, but do not reliably clip
      what is composited inside it, which WebKit paints square past the
-     curve. Those round themselves from the same radius. */
-  .app.is-phone .page-track,
-  .app.is-phone .main-scroll {
-    border-top-left-radius: var(--screen-radius, 0px);
-    border-bottom-left-radius: var(--screen-radius, 0px);
+     curve. So what scrolls inside it is clipped to the curve while the
+     screen is out, with a clip-path, which masks the scroller's own box (a
+     screen's worth) and nothing more.
+
+     Not with border-radius on the scrollers, as this used to: a scroll
+     container with rounded corners makes WebKit mask the whole of its
+     scrolled content, which on a long ledger ran past a gigabyte. iOS then
+     killed the page for its memory (a "highwater" Jetsam kill of
+     WebContent) and Tauri reloaded it: the app "crashing" as the drawer
+     opened or closed. The screen keeps its own radius (inline, from
+     lib/drawer), so its shadow on the panel still follows the curve. */
+  .app.is-phone .main.is-moving :is(.page-track, .main-scroll) {
+    clip-path: inset(0 0 0 0 round var(--screen-radius, 0px) 0 0 var(--screen-radius, 0px));
   }
 
   /* While the screen is out it stops taking taps and becomes one big close

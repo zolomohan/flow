@@ -1702,6 +1702,9 @@ fn log_error(app: tauri::AppHandle, text: String) {
     let Ok(dir) = app.path().app_data_dir() else { return };
     let _ = std::fs::create_dir_all(&dir);
     let path = dir.join("errors.log");
+    // Also on stdout, which a console attached from a Mac (`devicectl
+    // device process launch --console`) shows as it happens.
+    println!("[flow error] {}", text.trim());
     let mut log = std::fs::read_to_string(&path).unwrap_or_default();
     log.push_str(&format!("--- {}\n{}\n", chrono::Local::now().to_rfc3339(), text.trim()));
     const KEEP: usize = 200 * 1024;
