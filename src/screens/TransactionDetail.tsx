@@ -13,7 +13,7 @@ import { dayLabel, money, timeLabel } from '../lib/format';
 import { itemVariants, listVariants } from '../lib/motion';
 import type { Transaction } from '../lib/types';
 
-const KIND_LABEL = { expense: 'Spent', income: 'Came in', transfer: 'Moved' } as const;
+const KIND_LABEL = { expense: 'Expense', income: 'Income', transfer: 'Transfer' } as const;
 
 /**
  * One transaction, to look at rather than to edit: what it was, where the
@@ -70,8 +70,12 @@ export function TransactionDetail({
   const tint = tx.categoryColor ?? (tx.kind === 'income' ? 'var(--green)' : tx.kind === 'transfer' ? 'var(--transfer)' : 'var(--ink-3)');
   const icon = tx.categoryIcon ?? (tx.kind === 'transfer' ? 'arrow-left-right' : tx.kind === 'income' ? 'arrow-down-left' : 'receipt');
   const title = tx.merchant || tx.categoryName || (tx.kind === 'transfer' ? 'Transfer' : 'Transaction');
-  const category = tx.splits.length
-    ? `Split ${tx.splits.length} ways`
+  // A split bill's category is its biggest part's, with how many others
+  // there are: what it mostly was, rather than how many ways it was cut.
+  const biggest = [...tx.splits].sort((a, b) => b.amount - a.amount)[0];
+  const otherKinds = new Set(tx.splits.map((x) => x.categoryId ?? x.categoryName)).size - 1;
+  const category = biggest
+    ? `${biggest.categoryName ?? 'Uncategorised'}${otherKinds > 0 ? ` +${otherKinds}` : ''}`
     : tx.categoryGroupName && tx.categoryGroupName !== tx.categoryName
       ? `${tx.categoryGroupName} › ${tx.categoryName}`
       : tx.categoryName;
@@ -83,7 +87,7 @@ export function TransactionDetail({
     ...(tx.kind === 'expense'
       ? [
           { icon: 'heart-handshake', label: 'Split with people', onClick: () => onSplit(tx) },
-          { icon: 'link', label: 'Someone owes all of it', onClick: () => onOwe(tx) },
+          { icon: 'link', label: 'Paid on someone’s behalf', onClick: () => onOwe(tx) },
           { icon: 'corner-up-left', label: 'Record a refund', onClick: () => onRefund(tx) },
         ]
       : []),
@@ -187,7 +191,6 @@ export function TransactionDetail({
       </Confirm>
 
       <section className={`txd-hero is-${tx.kind}`} style={{ ['--tint' as any]: tint }}>
-        <span className="txd-glow" aria-hidden />
         <div className="txd-id">
           <MerchantLogo merchant={tx.merchant} icon={icon} tint={tint} size={52} glyphSize={24} className="txd-logo" />
           <div className="txd-id-text">

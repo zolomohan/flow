@@ -517,6 +517,28 @@ function ReviewCard({
         ))}
       </dl>
 
+      {/* What it was split into, a line a part: what each was filed under
+          and for, and its figure. */}
+      {capture.splits.length > 0 && (
+        <ul className="rv-parts">
+          {capture.splits.map((part, i) => {
+            const c = categories.find((x) => x.id === part.categoryId);
+            return (
+              <li key={i}>
+                <span className="rv-part-dot" style={{ ['--tint' as any]: c?.color ?? 'var(--ink-4)' }}>
+                  <Icon name={c?.icon ?? 'receipt'} size={12} />
+                </span>
+                <span className="rv-part-what">
+                  <strong>{part.note || c?.name || 'Uncategorised'}</strong>
+                  {part.note && <span>{c?.name ?? 'Uncategorised'}</span>}
+                </span>
+                <span className="rv-part-amount">{money(part.amount)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
       {capture.problem ? (
         <p className="rv-reason is-problem">
           <Icon name="alert-circle" size={14} />

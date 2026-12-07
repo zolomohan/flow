@@ -16,6 +16,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { Icon } from './Icon';
+import { MerchantLogo } from './MerchantLogo';
+import { money, shortDayLabel } from '../lib/format';
 import { Answer, PendingCard } from './ChatParts';
 import { AttachButton, AttachedFiles, AttachmentStrip, AutoStrip } from './ChatAttach';
 import { rideKeyboard } from '../lib/motion';
@@ -504,11 +506,7 @@ export function AddChat({
                 </button>
               ) : (
                 <h1 className="add-chat-title">
-                  {review && errand
-                    ? 'Review with Claude'
-                    : about && errand
-                      ? `${count.toLocaleString('en-IN')} ${count === 1 ? 'transaction' : 'transactions'}`
-                      : 'Quick chat'}
+                  {review && errand ? 'Review with Claude' : 'Quick chat'}
                 </h1>
               )}
               {!about && !full ? (
@@ -522,6 +520,38 @@ export function AddChat({
           </div>
 
           <div className="add-chat-log" ref={log}>
+            {/* What the chat is about, when it was opened on picked rows:
+                the rows themselves, rather than only a count of them. */}
+            {about && about.known.length > 0 && (
+              <section className="chat-about">
+                <header>
+                  <span>{count.toLocaleString('en-IN')} {count === 1 ? 'transaction' : 'transactions'}</span>
+                  <strong>{money(about.known.reduce((sum, t) => sum + t.amount, 0))}</strong>
+                </header>
+                <ul>
+                  {about.known.slice(0, 4).map((t) => (
+                    <li key={t.id}>
+                      <MerchantLogo
+                        merchant={t.merchant}
+                        icon={t.categoryIcon ?? 'receipt'}
+                        tint={t.categoryColor ?? 'var(--ink-3)'}
+                        size={30}
+                      />
+                      <span className="chat-about-what">
+                        <strong>{t.merchant || t.categoryName || 'Untitled'}</strong>
+                        <span>{shortDayLabel(t.occurredAt.slice(0, 10))} · {t.accountName}</span>
+                      </span>
+                      <span className={`chat-about-amount ${t.kind === 'income' ? 'is-in' : ''}`}>
+                        {money(t.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {about.known.length > 4 && (
+                  <p className="chat-about-more">and {about.known.length - 4} more</p>
+                )}
+              </section>
+            )}
             {history.map((turn, i) => (
               <div key={i} className="ask-turn">
                 {(turn.question || turn.files.length > 0) && (

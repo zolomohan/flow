@@ -91,9 +91,13 @@ export function TransactionRow({
     if (folds && !unfolded && tapUnfolds) setUnfolded(true);
     else onClick?.();
   };
+  // A split bill has no one category, so its receipt glyph is plain gray
+  // rather than the colour of whichever category it happens to carry.
   const tint = isTransfer
     ? tx.accountColor
-    : (tx.categoryColor ?? 'var(--ink-3)');
+    : split
+      ? 'var(--ink-3)'
+      : (tx.categoryColor ?? 'var(--ink-3)');
   const glyph = isTransfer
     ? 'arrow-left-right'
     : (split ? 'receipt' : tx.categoryIcon ?? (tx.kind === 'income' ? 'arrow-down-left' : 'circle-dashed'));

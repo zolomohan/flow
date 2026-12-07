@@ -17,8 +17,8 @@ import UniformTypeIdentifiers
 /// - **Ask Claude**: the files are attached to a new chat in Ask, which can
 ///   read a statement and offer what to import. The main button for documents.
 ///
-/// A card can be picked for it: only the liabilities, the credit cards, are
-/// offered, and left alone Claude picks the account. Advanced, folded away
+/// An account can be picked for it, from the liquid ones and the
+/// liabilities, as the Dashboard groups them; left alone Claude picks it. Advanced, folded away
 /// until it is opened, holds Split into items, which makes Claude split the
 /// bill one part per line item. Off, Claude decides whether to split it.
 final class ShareViewController: UIViewController {
@@ -81,8 +81,9 @@ final class ShareViewController: UIViewController {
 // MARK: - The accounts the app offers
 
 /// The accounts in the catalog the app keeps for Siri in the App Group
-/// container (`capture::write_siri_catalog`): open liabilities (credit
-/// cards), in the book's order, the same as the Dashboard's Liabilities.
+/// container (`capture::write_siri_catalog`): the open ones money is paid
+/// from, liquid (bank, cash, wallet) and liabilities (credit cards), as the
+/// Dashboard groups them, each in the book's order.
 struct ShareAccount: Decodable, Identifiable, Hashable {
     let id: String
     let name: String
@@ -96,8 +97,13 @@ struct ShareAccount: Decodable, Identifiable, Hashable {
             let data = try? Data(contentsOf: url),
             let catalog = try? JSONDecoder().decode(Catalog.self, from: data)
         else { return [] }
-        return catalog.accounts.filter { $0.kind == "credit" }
+        return catalog.accounts.filter { liquid.contains($0.kind) }
+            + catalog.accounts.filter { $0.kind == "credit" }
     }
+
+    /// The Dashboard's Liquid: what spending comes straight out of.
+    static let liquid: Set<String> = ["bank", "cash", "wallet"]
+    var isLiquid: Bool { Self.liquid.contains(kind) }
 }
 
 /// The rest of the catalog the share sheet's Advanced options offer: the
@@ -410,11 +416,20 @@ struct ShareView: View {
                             if !model.accounts.isEmpty {
                                 Picker(selection: $model.accountId) {
                                     Text("Let Claude pick").tag(String?.none)
-                                    ForEach(model.accounts) { account in
-                                        Text(account.name).tag(Optional(account.id))
+                                    // As the Dashboard has them: Liquid, then
+                                    // Liabilities.
+                                    Section("Liquid") {
+                                        ForEach(model.accounts.filter(\.isLiquid)) { account in
+                                            Text(account.name).tag(Optional(account.id))
+                                        }
+                                    }
+                                    Section("Liabilities") {
+                                        ForEach(model.accounts.filter { !$0.isLiquid }) { account in
+                                            Text(account.name).tag(Optional(account.id))
+                                        }
                                     }
                                 } label: {
-                                    Label("Card", systemImage: "creditcard")
+                                    Label("Account", systemImage: "creditcard")
                                 }
                                 .pickerStyle(.menu)
                             }
