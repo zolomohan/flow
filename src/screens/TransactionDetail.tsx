@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { PageTitle } from '../components/GlassBack';
+import { HeadBack, PageTitle } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
 import { AccountMark, MerchantLogo } from '../components/MerchantLogo';
 import { PersonAvatar } from '../components/People';
@@ -109,17 +109,17 @@ export function TransactionDetail({
   const when = new Date(tx.occurredAt);
   const day = Number.isNaN(when.getTime())
     ? dayLabel(tx.occurredAt)
-    : when.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    : when.toLocaleDateString('en-IN', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        ...(when.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}),
+      });
   const time = timeLabel(tx.occurredAt);
 
   // The rest of what there is to know, one line each, with a mark of its own.
+  // Where it was paid from is on the hero; a transfer's other side is here.
   const rows: { label: string; value: string; icon: string; mark?: ReactNode; onClick?: () => void }[] = [
-    {
-      label: tx.kind === 'transfer' ? 'From' : tx.kind === 'income' ? 'Into' : 'Paid from',
-      value: tx.accountName,
-      icon: 'credit-card',
-      mark: account ? <AccountMark account={account} size={15} /> : undefined,
-    },
     ...(tx.kind === 'transfer' && tx.toAccountName
       ? [{
           label: 'To',
@@ -149,8 +149,15 @@ export function TransactionDetail({
 
   return (
     <div className="screen tx-detail txd">
-      <header className="screen-head detail-head">
-        <PageTitle>Transaction</PageTitle>
+      {/* A slim bar rather than a page title: back, what kind of money it was, and
+          the ⋯. The hero under it is the real head of the page. */}
+      <header className="screen-head detail-head txd-bar">
+        <div className="txd-bar-lead">
+          <HeadBack />
+        </div>
+        <div className="txd-bar-mid">
+          <strong>{KIND_LABEL[tx.kind]}</strong>
+        </div>
         {phone ? (
           <div className="head-actions">
             <GlassMenu label="Transaction actions" items={menu} />
@@ -179,25 +186,40 @@ export function TransactionDetail({
         {tx.merchant ? ` at ${tx.merchant}` : ''} goes from the ledger. This can’t be undone.
       </Confirm>
 
-      <section className="txd-hero" style={{ ['--tint' as any]: tint }}>
+      <section className={`txd-hero is-${tx.kind}`} style={{ ['--tint' as any]: tint }}>
         <span className="txd-glow" aria-hidden />
-        <MerchantLogo merchant={tx.merchant} icon={icon} tint={tint} size={68} glyphSize={30} className="txd-logo" />
-        <h1 className="txd-name">{title}</h1>
-        {category && tx.kind !== 'transfer' ? (
-          <span className="txd-chip">
-            <Icon name={icon} size={13} />
-            {category}
-          </span>
-        ) : (
-          <span className={`txd-chip is-${tx.kind}`}>{KIND_LABEL[tx.kind]}</span>
-        )}
+        <div className="txd-id">
+          <MerchantLogo merchant={tx.merchant} icon={icon} tint={tint} size={52} glyphSize={24} className="txd-logo" />
+          <div className="txd-id-text">
+            <h1 className="txd-name">{title}</h1>
+            {category && tx.kind !== 'transfer' ? (
+              <span className="txd-chip">{category}</span>
+            ) : (
+              <span className={`txd-chip is-${tx.kind}`}>{KIND_LABEL[tx.kind]}</span>
+            )}
+          </div>
+        </div>
+
         <div className={`txd-amount is-${tx.kind}`}>
           <span className="txd-sign">{tx.kind === 'income' ? '+' : tx.kind === 'expense' ? '−' : ''}</span>
           <BigMoney value={tx.amount} className="hero-amount" />
         </div>
-        <p className="txd-when">
-          {day} · {time}
-        </p>
+
+        {/* When and from where, as three cells along the foot of the card. */}
+        <dl className="txd-facts">
+          <div>
+            <dt>When</dt>
+            <dd>{day} · {time}</dd>
+          </div>
+          <div>
+            <dt>{tx.kind === 'income' ? 'Into' : 'From'}</dt>
+            <dd className="txd-fact-account">
+              {account && <AccountMark account={account} size={13} />}
+              <span>{tx.accountName}</span>
+            </dd>
+          </div>
+        </dl>
+
         {tx.note && <p className="txd-note">{tx.note}</p>}
         {visibleLabels.length > 0 && (
           <div className="txd-labels">
@@ -210,6 +232,7 @@ export function TransactionDetail({
         )}
       </section>
 
+      {rows.length > 0 && (
       <motion.section className="txd-group" variants={listVariants} initial="initial" animate="animate">
         {rows.map((r) => {
           const inner = (
@@ -231,12 +254,13 @@ export function TransactionDetail({
           );
         })}
       </motion.section>
+      )}
 
       {items.length > 0 && (
         <section className="txd-receipt">
           <header className="txd-head">
             <span>Items</span>
-            <span>{items.length}</span>
+            <span className="txd-count">{items.length}</span>
           </header>
           <ul className="txd-items">
             {items.map((x) => (
