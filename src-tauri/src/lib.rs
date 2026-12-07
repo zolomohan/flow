@@ -1541,6 +1541,7 @@ pub fn run() {
             shared_log_file,
             file_preview,
             take_open_url,
+            log_error,
             shared_claim,
             shared_done,
             list_accounts,
@@ -1691,6 +1692,25 @@ pub fn run() {
                 }
             }
         });
+}
+
+/// An error the page couldn't recover from, kept in `errors.log` in the
+/// app's data folder (the newest 200 KB), so a crash that can't be made to
+/// happen on demand can still be read afterwards.
+#[tauri::command]
+fn log_error(app: tauri::AppHandle, text: String) {
+    let Ok(dir) = app.path().app_data_dir() else { return };
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("errors.log");
+    let mut log = std::fs::read_to_string(&path).unwrap_or_default();
+    log.push_str(&format!("--- {}\n{}\n", chrono::Local::now().to_rfc3339(), text.trim()));
+    const KEEP: usize = 200 * 1024;
+    if log.len() > KEEP {
+        let cut = log.len() - KEEP;
+        let cut = (cut..log.len()).find(|&i| log.is_char_boundary(i)).unwrap_or(log.len());
+        log = log[cut..].to_string();
+    }
+    let _ = std::fs::write(&path, log);
 }
 
 /// The last `flowapp://` link the app was opened with, until the page has

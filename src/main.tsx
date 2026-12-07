@@ -8,13 +8,17 @@ import './styles/mobile.css';
 import './styles/settings.css';
 import { dropHoverOnTouch } from './lib/noHover';
 import { applyDisplay, loadDisplay } from './lib/display';
+import { Recover, watchErrors } from './components/Recover';
 
+watchErrors();
 dropHoverOnTouch();
 // Before the first paint, so the app opens in its own colours.
 applyDisplay(loadDisplay());
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    <App />
+    <Recover>
+      <App />
+    </Recover>
   </React.StrictMode>,
 );
