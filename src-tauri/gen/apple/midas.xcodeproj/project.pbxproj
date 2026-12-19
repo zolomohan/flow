@@ -27,6 +27,13 @@
 		DB8D03E1F40F67F4CDD77CE5 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 63E07ED8F7F2B18C30514465 /* WebKit.framework */; };
 		DC5586B4E508C69DDA8F3446 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 67410F6B3DEAA088CC8E49D8 /* assets */; };
 		FE5338FEC45D8786EB5AFB4B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7DBF5CB8C42AC4EA7A7C00EC /* Assets.xcassets */; };
+		4BE771C10C3E063BBEE3474A /* ScreenshotActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5954A37A3FCFEF9D9E1E287 /* ScreenshotActivity.swift */; };
+		007CED2E946FC8EF32E04D7C /* ScreenshotIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */; };
+		70ECE9AE59424F94552BE0FE /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */; };
+		137C30D9FCA4E0540B21A962 /* ScreenshotActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5954A37A3FCFEF9D9E1E287 /* ScreenshotActivity.swift */; };
+		242089FB78AA8D9A5ED35D1F /* ScreenshotIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */; };
+		8941AF5E3BF5BC86DD194D38 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */; };
+		C4FFCAF6978BF5C822AB5487 /* ScreenshotLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -131,6 +138,10 @@
 		F37305DCA8D801EC6F474A13 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		F82BFD3861F0E7EEFA7B026F /* FlowControls.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FlowControls.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		FBB2756C6A43F9ADC33EC030 /* import.rs */ = {isa = PBXFileReference; path = import.rs; sourceTree = "<group>"; };
+		D5954A37A3FCFEF9D9E1E287 /* ScreenshotActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotActivity.swift; sourceTree = "<group>"; };
+		1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotIsland.swift; sourceTree = "<group>"; };
+		F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCapture.swift; sourceTree = "<group>"; };
+		388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotLiveActivity.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -185,6 +196,10 @@
 				4853F82B4B2C9B627BF47532 /* FlowControls.swift */,
 				629E0F2A3B3A3A1371AEBEBC /* Info.plist */,
 				92F3FB60ECA85E978EF49C54 /* OpenQuickChatIntent.swift */,
+				D5954A37A3FCFEF9D9E1E287 /* ScreenshotActivity.swift */,
+				1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */,
+				F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */,
+				388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */,
 			);
 			path = FlowControls;
 			sourceTree = "<group>";
@@ -495,6 +510,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				BE4A31F2CF8879AE183C3B7F /* OpenQuickChatIntent.swift in Sources */,
+				4BE771C10C3E063BBEE3474A /* ScreenshotActivity.swift in Sources */,
+				007CED2E946FC8EF32E04D7C /* ScreenshotIsland.swift in Sources */,
+				70ECE9AE59424F94552BE0FE /* VoiceCapture.swift in Sources */,
 				14F53B5D1379AA7582FD057C /* main.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -505,6 +523,10 @@
 			files = (
 				92199B742AFFCE6D0B788ADC /* FlowControls.swift in Sources */,
 				885D6481814F4BBC198D7187 /* OpenQuickChatIntent.swift in Sources */,
+				137C30D9FCA4E0540B21A962 /* ScreenshotActivity.swift in Sources */,
+				242089FB78AA8D9A5ED35D1F /* ScreenshotIsland.swift in Sources */,
+				8941AF5E3BF5BC86DD194D38 /* VoiceCapture.swift in Sources */,
+				C4FFCAF6978BF5C822AB5487 /* ScreenshotLiveActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -629,6 +651,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas;
 				PRODUCT_NAME = "flow";
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) FLOW_APP";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
@@ -789,6 +812,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas;
 				PRODUCT_NAME = "flow";
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) FLOW_APP";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;

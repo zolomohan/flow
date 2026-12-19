@@ -444,6 +444,19 @@ function Shell() {
         if (url.startsWith('flowapp://quick')) {
           setDrawer(false);
           setAddChat(true);
+        } else if (url.startsWith('flowapp://capture')) {
+          // The Dynamic Island, tapped: the transaction it logged, or the
+          // capture waiting in the Inbox when it couldn't be logged.
+          const q = new URLSearchParams(url.split('?')[1] ?? '');
+          const tx = q.get('tx');
+          const id = q.get('id');
+          setDrawer(false);
+          if (tx) {
+            setViewTransaction(tx);
+          } else {
+            setRoute('siri');
+            if (id) setEditCapture(id);
+          }
         } else if (url.startsWith('flowapp://inbox')) {
           // A notification's Open Inbox, or the Open flow Inbox shortcut.
           setDrawer(false);
@@ -462,7 +475,7 @@ function Shell() {
       window.removeEventListener('focus', take);
       void off.then((f) => f());
     };
-  }, [phone, setDrawer, setRoute]);
+  }, [phone, setDrawer, setRoute, setViewTransaction, setEditCapture]);
   /* A long press on + is the manual form. A ref, because the listener is set
      up once and `newTransaction` is declared further down. */
   const newTransactionRef = useRef<() => void>(() => {});

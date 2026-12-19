@@ -30,5 +30,10 @@ struct LogExpenseControl: ControlWidget {
 struct FlowControlsBundle: WidgetBundle {
   var body: some Widget {
     LogExpenseControl()
+    // Say it instead: listens in the Dynamic Island (VoiceCapture.swift).
+    VoiceControl()
+    VoiceWidget()
+    // Back Tap's screenshot and the voice widget, in the Island.
+    ScreenshotLiveActivity()
   }
 }

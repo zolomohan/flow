@@ -14,6 +14,7 @@ mod db;
 mod demo;
 mod folders;
 mod import;
+mod island;
 mod models;
 mod people;
 mod plans;
@@ -1534,6 +1535,9 @@ pub fn run() {
             }
             #[cfg(target_os = "ios")]
             hide_edge_blur(app);
+            // The book is open: Back Tap's screenshot can be read into the
+            // Dynamic Island now (island.rs).
+            island::ready(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

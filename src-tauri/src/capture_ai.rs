@@ -353,12 +353,37 @@ pub fn parse(response: &Value) -> Result<Reading> {
 
 /// Asks Claude to read one capture.
 pub async fn read(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Result<Reading> {
+    send(body(ctx, text, image), if image.is_some() { IMAGE_TIMEOUT } else { TIMEOUT }).await
+}
+
+/// How long the Dynamic Island's read may take. iOS gives an app woken by a
+/// Shortcut about half a minute before it is suspended again, and the
+/// reading has to be back, filed and shown inside that.
+pub const QUICK_TIMEOUT: Duration = Duration::from_secs(22);
+
+/// The same reading, asked for at medium effort so it comes back while iOS
+/// still lets the app run: Back Tap's screenshot, or what was said to the
+/// voice widget, read for the Dynamic Island. A payment screen or a spoken
+/// line is rarely the hard case high effort is for, and the Island shows
+/// the reading before anything is logged.
+pub fn quick_body(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Value {
+    let mut b = body(ctx, text, image);
+    b["output_config"]["effort"] = json!("medium");
+    b
+}
+
+/// Reads one capture for the Dynamic Island. See `quick_body`.
+pub async fn read_quick(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Result<Reading> {
+    send(quick_body(ctx, text, image), QUICK_TIMEOUT).await
+}
+
+async fn send(request: Value, timeout: Duration) -> Result<Reading> {
     let cred = tauri::async_runtime::spawn_blocking(ai::credential)
         .await
         .map_err(|e| e.to_string())??;
-    let client = ai::client(if image.is_some() { IMAGE_TIMEOUT } else { TIMEOUT })?;
+    let client = ai::client(timeout)?;
     let resp = ai::request(&client, reqwest::Method::POST, "/v1/messages", &cred, &[])
-        .json(&body(ctx, text, image))
+        .json(&request)
         .send()
         .await
         .map_err(|e| format!("Couldn't reach Claude: {e}"))?;
@@ -402,6 +427,16 @@ mod tests {
         let b = body(&ctx(), None, Some(&img));
         assert_eq!(b["messages"][0]["content"][0]["type"], "document");
         assert_eq!(b["messages"][0]["content"][1]["type"], "text");
+    }
+
+    #[test]
+    fn the_islands_read_is_the_same_request_at_medium_effort() {
+        let img = Image { media_type: "image/jpeg".into(), data: "AAAA".into() };
+        let quick = quick_body(&ctx(), None, Some(&img));
+        let full = body(&ctx(), None, Some(&img));
+        assert_eq!(quick["output_config"]["effort"], "medium");
+        assert_eq!(quick["messages"], full["messages"]);
+        assert_eq!(quick["output_config"]["format"], full["output_config"]["format"]);
     }
 
     #[test]

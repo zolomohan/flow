@@ -64,6 +64,22 @@
 		</dict>
 	</array>
 
+	<!-- The Dynamic Island: Back Tap's screenshot and the voice widget put
+	     up a Live Activity (gen/apple/FlowControls/ScreenshotIsland.swift,
+	     VoiceCapture.swift). The voice widget records with flow in the
+	     background, which needs the audio background mode, and turns it
+	     into words on the phone with speech recognition. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Hear what you spent when you tap Say an expense or Add context.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turn what you say into words for Claude to log, on your iPhone where it can.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+
 	<!-- The book is the point of the app; a phone backup that skipped it
 	     would restore an empty one. -->
 	<key>ITSAppUsesNonExemptEncryption</key>

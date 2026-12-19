@@ -52,6 +52,16 @@
 	<string>Take a photo of a receipt or bill for Claude to log.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Offer the people in your contacts, with their photos, when you name who you paid, split with or lent to.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Hear what you spent when you tap Say an expense or Add context.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turn what you say into words for Claude to log, on your iPhone where it can.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

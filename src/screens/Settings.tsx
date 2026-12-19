@@ -798,8 +798,19 @@ function LogAnywhereCard() {
         <CardHead title="Shortcuts" hint="Ready-made, already installed with flow" />
         <p className="setting-foot">
           Tell flow, Log a spend, Log income and Log bank message work with Siri and Spotlight
-          from the start. Open them to add one to the Home Screen, make the bank SMS
-          automation, or put Tell flow on Back Tap.
+          from the start. Open them to add one to the Home Screen or make the bank SMS
+          automation.
+        </p>
+        <p className="setting-foot">
+          <strong>Back Tap a screenshot.</strong> In Shortcuts, make a shortcut with Take
+          Screenshot, then flow’s Read screenshot. Then in Settings → Accessibility → Touch →
+          Back Tap, set Double Tap to it. Claude reads the screen and logs it, and the Dynamic
+          Island shows what went in, with Add context to correct it.
+        </p>
+        <p className="setting-foot">
+          <strong>Say an expense.</strong> Add flow’s Say an expense widget to the Home Screen,
+          or its control to Control Center or the Action button. Tap it, speak, and tap Done in
+          the Island.
         </p>
         <div className="setting-cta">
           <Button tone="primary" icon="sparkles" onClick={() => void showShortcuts()}>

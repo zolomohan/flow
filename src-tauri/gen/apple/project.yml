@@ -41,6 +41,12 @@ targets:
       - path: LaunchScreen.storyboard
       # The Lock Screen control's intent, which runs in the app.
       - path: FlowControls/OpenQuickChatIntent.swift
+      # Back Tap's screenshot and the voice widget in the Dynamic Island:
+      # the Live Activity's types and the intents iOS runs in the app. The
+      # app-only parts are behind FLOW_APP (set below).
+      - path: FlowControls/ScreenshotActivity.swift
+      - path: FlowControls/ScreenshotIsland.swift
+      - path: FlowControls/VoiceCapture.swift
     info:
       path: midas_iOS/Info.plist
       properties:
@@ -58,6 +64,12 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
+        # The Dynamic Island: Back Tap's screenshot and the voice widget.
+        NSSupportsLiveActivities: true
+        NSMicrophoneUsageDescription: Hear what you spent when you tap Say an expense or Add context.
+        NSSpeechRecognitionUsageDescription: Turn what you say into words for Claude to log, on your iPhone where it can.
+        # Listening goes on while the Island shows it, with flow in the background.
+        UIBackgroundModes: [audio]
     entitlements:
       path: midas_iOS/midas_iOS.entitlements
       properties:
@@ -70,6 +82,8 @@ targets:
       base:
         DEVELOPMENT_TEAM: UV3UK25NGU
         SWIFT_VERSION: "5.0"
+        # Compiles the app-only half of the files shared with FlowControls.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) FLOW_APP
         ENABLE_BITCODE: false
         ARCHS: [arm64]
         VALID_ARCHS: arm64 
@@ -142,8 +156,10 @@ targets:
         SKIP_INSTALL: YES
         DEVELOPMENT_TEAM: UV3UK25NGU
         SWIFT_VERSION: "5.0"
-  # The Lock Screen / Control Center / Action Button control: Log an
-  # expense, which opens quick chat. See FlowControls/FlowControls.swift.
+  # The Lock Screen / Control Center / Action Button controls (Log an
+  # expense, which opens quick chat; Say an expense, which listens in the
+  # Island), the voice Home Screen widget, and the Dynamic Island's Live
+  # Activity. See FlowControls/FlowControls.swift.
   FlowControls:
     type: app-extension
     platform: iOS

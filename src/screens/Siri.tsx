@@ -389,6 +389,7 @@ const SOURCE_ICON: Record<string, string> = {
   image: 'receipt',
   sms: 'messages-square',
   typed: 'pencil',
+  voice: 'mic',
 };
 
 /**
@@ -467,7 +468,7 @@ function ReviewCard({
     () => pendingTransaction(captureInput(capture), accounts, categories),
     [capture, accounts, categories],
   );
-  const source = capture.source === 'siri' ? 'Siri' : capture.source === 'share' ? 'Shared' : capture.source === 'sms' ? 'Bank SMS' : capture.source === 'image' ? 'Photo' : 'Shortcut';
+  const source = capture.source === 'siri' ? 'Siri' : capture.source === 'share' ? 'Shared' : capture.source === 'sms' ? 'Bank SMS' : capture.source === 'image' ? 'Photo' : capture.source === 'voice' ? 'Voice' : 'Shortcut';
   const missing = (field: string) => capture.unresolved.includes(field);
   const tint = tx.categoryColor ?? (tx.kind === 'income' ? 'var(--green)' : tx.kind === 'transfer' ? 'var(--transfer)' : 'var(--ink-3)');
   const icon = tx.categoryIcon ?? (tx.kind === 'transfer' ? 'arrow-left-right' : tx.kind === 'income' ? 'arrow-down-left' : 'receipt');

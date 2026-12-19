@@ -1,0 +1,266 @@
+import ActivityKit
+import AppIntents
+import Foundation
+
+#if FLOW_APP
+  import AVFoundation
+  import Speech
+  import UIKit
+#endif
+
+/*
+ Say it to the Island: the voice widget.
+
+ Tap the Home Screen widget, the Control Center control or the Action
+ button, and flow starts listening without opening: the Dynamic Island
+ shows a red mic and a timer. Say what you spent ("450 auto to office,
+ paid cash"), tap Done in the Island, and the words are transcribed on the
+ phone and read by Claude like the screenshot is, and logged. The Island
+ then shows what went in.
+
+ The same intent is the Island's Add context, with the capture it adds to:
+ it listens in the Island that is already up, and on Done Claude reads the
+ screenshot or the first words again with what was added, and the same
+ entry is changed to match.
+
+ StartVoiceIntent is an AudioRecordingIntent, the one kind of intent iOS
+ lets start the microphone from a widget, provided a Live Activity shows
+ for as long as it records. It and the Island's Done (StopVoiceIntent) are
+ built into the app and the widget extension both; iOS runs them inside
+ the app, and what only the app can do is behind FLOW_APP.
+
+ The first time, iOS has to ask for the microphone and for speech
+ recognition, which it only does with flow open, so that first tap opens
+ flow to ask, then listens.
+ */
+
+@available(iOS 18.0, *)
+struct StartVoiceIntent: AudioRecordingIntent {
+  static var title: LocalizedStringResource = "Say an expense"
+  static var description = IntentDescription(
+    "Listens in the Dynamic Island. Say what you spent, tap Done, and Claude reads it into a transaction.")
+  static var openAppWhenRun = false
+
+  /// Set by the Island's Add context: the capture what is said adds to.
+  @Parameter(title: "Adding to")
+  var captureID: String?
+
+  init() {}
+
+  init(addingTo captureID: String) {
+    self.captureID = captureID
+  }
+
+  func perform() async throws -> some IntentResult {
+    #if FLOW_APP
+      if !(await VoiceRecorder.allowed()) {
+        throw needsToContinueInForegroundError("flow needs to ask to hear you, once.") {
+          _ = await VoiceRecorder.askToHear()
+        }
+      }
+      try await VoiceRecorder.start(addingTo: captureID)
+    #endif
+    return .result()
+  }
+}
+
+/// The Island's Done: stops listening and sends what was said to Claude.
+@available(iOS 17.0, *)
+struct StopVoiceIntent: LiveActivityIntent {
+  static var title: LocalizedStringResource = "Done speaking"
+  static var openAppWhenRun = false
+  static var isDiscoverable = false
+
+  func perform() async throws -> some IntentResult {
+    #if FLOW_APP
+      await VoiceRecorder.finish()
+    #endif
+    return .result()
+  }
+}
+
+/// The Island's Cancel while listening: stops and keeps nothing.
+@available(iOS 17.0, *)
+struct CancelVoiceIntent: LiveActivityIntent {
+  static var title: LocalizedStringResource = "Cancel"
+  static var openAppWhenRun = false
+  static var isDiscoverable = false
+
+  func perform() async throws -> some IntentResult {
+    #if FLOW_APP
+      await VoiceRecorder.cancel()
+    #endif
+    return .result()
+  }
+}
+
+#if FLOW_APP
+  @available(iOS 17.0, *)
+  @MainActor
+  enum VoiceRecorder {
+    private static var recorder: AVAudioRecorder?
+    private static var activity: Activity<ScreenshotActivityAttributes>?
+    /// Adding context: the Island as it stood before listening.
+    private static var adding: ScreenshotActivityAttributes.ContentState?
+    private static var limit: Task<Void, Never>?
+    /// Long enough for a sentence or three; it stops by itself after this.
+    private static let longest: TimeInterval = 45
+
+    nonisolated static func allowed() async -> Bool {
+      AVAudioApplication.shared.recordPermission == .granted
+        && SFSpeechRecognizer.authorizationStatus() == .authorized
+    }
+
+    /// Asks for the microphone and speech recognition, with flow open.
+    nonisolated static func askToHear() async -> Bool {
+      let mic = await AVAudioApplication.requestRecordPermission()
+      let speech = await withCheckedContinuation { done in
+        SFSpeechRecognizer.requestAuthorization { done.resume(returning: $0 == .authorized) }
+      }
+      return mic && speech
+    }
+
+    static func start(addingTo captureID: String?) async throws {
+      // A second tap while listening is Done.
+      if recorder != nil {
+        await finish()
+        return
+      }
+      guard ScreenshotIsland.enabled else {
+        throw IslandError.message("Turn on Live Activities for flow in Settings → flow, so it can listen in the Island.")
+      }
+      let existing = captureID.flatMap { id in
+        Activity<ScreenshotActivityAttributes>.activities.first { $0.content.state.captureID == id }
+      }
+      if let existing {
+        // Add context: the Island that is up listens, figures and all.
+        adding = existing.content.state
+        var s = existing.content.state
+        s.phase = "recording"
+        s.adding = true
+        s.since = Date()
+        s.summary = ""
+        await existing.update(ActivityContent(state: s, staleDate: Date().addingTimeInterval(15 * 60)))
+        activity = existing
+      } else {
+        adding = nil
+        activity = ScreenshotIsland.start("recording")
+      }
+      let session = AVAudioSession.sharedInstance()
+      try session.setCategory(.record, mode: .spokenAudio)
+      try session.setActive(true)
+      let file = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a")
+      let settings: [String: Any] = [
+        AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+        AVSampleRateKey: 16_000,
+        AVNumberOfChannelsKey: 1,
+        AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
+      ]
+      let r = try AVAudioRecorder(url: file, settings: settings)
+      guard r.record() else {
+        await stopIsland()
+        throw IslandError.message("flow couldn't start listening.")
+      }
+      recorder = r
+      limit = Task {
+        try? await Task.sleep(for: .seconds(longest))
+        if !Task.isCancelled { await finish() }
+      }
+    }
+
+    static func cancel() async {
+      limit?.cancel()
+      recorder?.stop()
+      if let url = recorder?.url { try? FileManager.default.removeItem(at: url) }
+      recorder = nil
+      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      if let was = adding, let a = activity {
+        // Back to what it showed: nothing was added.
+        adding = nil
+        activity = nil
+        await a.update(ActivityContent(state: was, staleDate: Date().addingTimeInterval(30 * 60)))
+        return
+      }
+      await stopIsland()
+    }
+
+    private static func stopIsland() async {
+      let a = activity ?? Activity<ScreenshotActivityAttributes>.activities
+        .first { $0.content.state.phase == "recording" }
+      await a?.end(nil, dismissalPolicy: .immediate)
+      activity = nil
+    }
+
+    /// Stops, transcribes on the phone, and hands the words to Claude.
+    static func finish() async {
+      limit?.cancel()
+      guard let r = recorder else { return }
+      r.stop()
+      recorder = nil
+      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      let island = activity ?? Activity<ScreenshotActivityAttributes>.activities
+        .first { $0.content.state.phase == "recording" }
+      let was = adding
+      activity = nil
+      adding = nil
+      // While Claude reads, the Island says so; adding to an entry, its
+      // figures stay up.
+      func reading(_ summary: String) -> ScreenshotActivityAttributes.ContentState {
+        var s = was ?? .init(phase: "reading")
+        s.phase = "reading"
+        s.adding = was != nil
+        s.since = nil
+        s.summary = summary
+        return s
+      }
+      await island?.update(
+        ActivityContent(state: reading("Listening back…"), staleDate: Date().addingTimeInterval(15 * 60)))
+      let url = r.url
+      ScreenshotIsland.running {
+        let words = await transcribe(url)
+        try? FileManager.default.removeItem(at: url)
+        guard let words, !words.isEmpty else {
+          if var back = was {
+            back.summary = "Nothing was heard, so it's kept as it was."
+            await ScreenshotIsland.show(island, back)
+          } else {
+            await ScreenshotIsland.show(
+              island, .init(phase: "skipped", summary: "Nothing was heard. Try again a little closer."))
+          }
+          return
+        }
+        await island?.update(
+          ActivityContent(state: reading("“\(words)”"), staleDate: Date().addingTimeInterval(15 * 60)))
+        if let was {
+          await ScreenshotIsland.amend(was, words: words, activity: island)
+        } else {
+          await ScreenshotIsland.say(words, activity: island)
+        }
+      }
+    }
+
+    /// The recording as words, on the phone where it can be: Indian English
+    /// first, for rupees and place names, then the phone's own language.
+    nonisolated static func transcribe(_ url: URL) async -> String? {
+      let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-IN")) ?? SFSpeechRecognizer()
+      guard let recognizer, recognizer.isAvailable else { return nil }
+      let request = SFSpeechURLRecognitionRequest(url: url)
+      request.shouldReportPartialResults = false
+      if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+      request.contextualStrings = ["rupees", "UPI", "GPay", "PhonePe", "Swiggy", "Zomato", "auto", "cash"]
+      return await withCheckedContinuation { done in
+        var answered = false
+        recognizer.recognitionTask(with: request) { result, error in
+          guard !answered else { return }
+          if let result, result.isFinal {
+            answered = true
+            done.resume(returning: result.bestTranscription.formattedString)
+          } else if error != nil {
+            answered = true
+            done.resume(returning: nil)
+          }
+        }
+      }
+    }
+  }
+#endif
