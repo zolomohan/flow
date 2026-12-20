@@ -301,7 +301,7 @@ private struct Logged: View {
         .hero("figure")
         .padding(.top, 6)
       if !s.account.isEmpty {
-        Account(s: s, color: ink).padding(.top, 2)
+        Account(s: s, color: ink).padding(.top, -6)
       }
       Spacer(minLength: 0)
       Text(s.title).font(.system(size: 18, weight: .bold)).foregroundStyle(ink).lineLimit(2).hero("title")
