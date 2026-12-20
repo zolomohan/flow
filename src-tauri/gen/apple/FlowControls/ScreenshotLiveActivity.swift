@@ -440,13 +440,14 @@ struct ScreenshotLiveActivity: Widget {
           .animation(.smooth(duration: 0.35), value: s.phase)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          Words(s: s)
-            .padding(.horizontal, 6)
-            .padding(.top, 4)
-            .opacity(listening ? 0 : 1)
-            .frame(maxHeight: listening ? 0 : nil, alignment: .top)
-            .clipped()
-            .animation(.smooth(duration: 0.35), value: s.phase)
+          // Nothing at all while listening: even an empty region leaves a
+          // gap under the row, and the row sits high.
+          if !listening {
+            Words(s: s)
+              .padding(.horizontal, 6)
+              .padding(.top, 4)
+              .transition(.opacity)
+          }
         }
       } compactLeading: {
         CompactLeading(s: s)
