@@ -46,6 +46,7 @@ private struct Mark: View {
 @available(iOS 18.0, *)
 private struct Spinner: View {
   let from: Date
+  var size: CGFloat
   var body: some View {
     ProgressView(
       timerInterval: from...from.addingTimeInterval(25), countsDown: false,
@@ -53,6 +54,8 @@ private struct Spinner: View {
     )
     .progressViewStyle(.circular)
     .tint(.white)
+    // Left to itself, a timer ring fills all the room it is given.
+    .frame(width: size, height: size)
   }
 }
 
@@ -115,7 +118,7 @@ private struct Ring<Inner: View>: View {
       Circle().strokeBorder(.white, lineWidth: 3)
       inner
     }
-    .frame(width: 46, height: 46)
+    .frame(width: 40, height: 40)
   }
 }
 
@@ -156,20 +159,20 @@ private struct Trailing: View {
   var body: some View {
     switch s.phase {
     case "reading":
-      Spinner(from: s.since ?? startedAt)
+      Spinner(from: s.since ?? startedAt, size: 20)
     case "logged":
       HStack(spacing: 10) {
         if s.amount > 0 {
           Text(s.figure)
-            .font(.system(size: 24, weight: .semibold, design: .rounded))
+            .font(.system(size: 20, weight: .semibold, design: .rounded))
             .monospacedDigit()
             .lineLimit(1)
             .fixedSize()
         }
         Image(systemName: "checkmark")
-          .font(.system(size: 14, weight: .bold))
+          .font(.system(size: 11, weight: .bold))
           .foregroundStyle(.black)
-          .frame(width: 30, height: 30)
+          .frame(width: 22, height: 22)
           .background(green, in: Circle())
       }
     case "check":
@@ -177,9 +180,9 @@ private struct Trailing: View {
         Button(intent: StartVoiceIntent(addingTo: s.captureID)) {
           Ring {
             Image(systemName: "mic.fill")
-              .font(.system(size: 16, weight: .semibold))
+              .font(.system(size: 14, weight: .semibold))
               .foregroundStyle(.black)
-              .frame(width: 34, height: 34)
+              .frame(width: 29, height: 29)
               .background(amber, in: Circle())
           }
         }
@@ -188,7 +191,7 @@ private struct Trailing: View {
       }
     case "failed":
       Image(systemName: "exclamationmark.circle.fill")
-        .font(.system(size: 26))
+        .font(.system(size: 20))
         .foregroundStyle(amber)
     default:
       EmptyView()
@@ -205,38 +208,40 @@ private struct Row: View {
   var body: some View {
     HStack(spacing: 12) {
       if s.phase == "recording" {
-        Waveform(levels: s.levels, slots: 36, bar: 3, gap: 3, tall: 30, dots: true)
+        Waveform(levels: s.levels, slots: 34, bar: 3, gap: 3, tall: 26, dots: true)
           .frame(maxWidth: .infinity, alignment: .leading)
-        if let since = s.since { Clock(from: since, size: 26) }
+        if let since = s.since { Clock(from: since, size: 22) }
         Button(intent: StopVoiceIntent()) {
           Ring {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
               .fill(red)
-              .frame(width: 20, height: 20)
+              .frame(width: 17, height: 17)
           }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Done")
       } else {
-        Mark(height: 24)
+        Mark(height: 15)
         VStack(alignment: .leading, spacing: 1) {
           Text(heading(s))
-            .font(.system(size: 17, weight: .semibold))
+            .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(s.phase == "check" ? amber : .white)
             .lineLimit(1)
+            .minimumScaleFactor(0.85)
           let line = caption(s)
           if !line.isEmpty {
             Text(line)
-              .font(.system(size: 14))
+              .font(.system(size: 13))
               .foregroundStyle(faint)
               .lineLimit(["failed", "skipped"].contains(s.phase) ? 2 : 1)
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .layoutPriority(1)
         Trailing(s: s, startedAt: startedAt)
       }
     }
-    .frame(minHeight: 46)
+    .frame(minHeight: 40)
   }
 }
 
@@ -249,10 +254,10 @@ private struct CompactLeading: View {
     if s.phase == "recording" {
       Waveform(levels: s.levels, slots: 11, bar: 2, gap: 2, tall: 14)
     } else {
-      Mark(height: 16)
+      Mark(height: 11)
         .overlay(alignment: .topTrailing) {
           if s.phase == "check" {
-            Circle().fill(amber).frame(width: 8, height: 8).offset(x: 7, y: -2)
+            Circle().fill(amber).frame(width: 6, height: 6).offset(x: 5, y: -2)
           }
         }
     }
@@ -269,13 +274,14 @@ private struct CompactTrailing: View {
     case "recording":
       if let since = s.since { Clock(from: since, size: 17) }
     case "reading":
-      Spinner(from: s.since ?? startedAt)
+      Spinner(from: s.since ?? startedAt, size: 14)
     case "logged", "check", "duplicate":
       if s.amount > 0 {
         Text(s.figure)
           .font(.system(size: 15, weight: .semibold, design: .rounded))
           .monospacedDigit()
           .lineLimit(1)
+          .minimumScaleFactor(0.6)
           .foregroundStyle(s.phase == "check" ? amber : s.phase == "duplicate" ? faint : .white)
       }
     case "failed":
@@ -311,8 +317,8 @@ struct ScreenshotLiveActivity: Widget {
       } minimal: {
         switch s.phase {
         case "recording": Waveform(levels: s.levels, slots: 4, bar: 2, gap: 2, tall: 12)
-        case "reading": Spinner(from: s.since ?? context.attributes.startedAt)
-        default: Mark(height: 12)
+        case "reading": Spinner(from: s.since ?? context.attributes.startedAt, size: 14)
+        default: Mark(height: 10)
         }
       }
       .widgetURL(s.openURL)

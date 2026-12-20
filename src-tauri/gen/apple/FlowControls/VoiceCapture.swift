@@ -34,8 +34,12 @@ import Foundation
  flow to ask, then listens.
  */
 
+/// Also a LiveActivityIntent so that iOS runs it in the app, where the
+/// recorder is, when it is tapped in the Island or the widget. As an
+/// AudioRecordingIntent alone it would run in the widget extension, which
+/// can't record, and nothing would happen.
 @available(iOS 18.0, *)
-struct StartVoiceIntent: AudioRecordingIntent {
+struct StartVoiceIntent: AudioRecordingIntent, LiveActivityIntent {
   static var title: LocalizedStringResource = "Say an expense"
   static var description = IntentDescription(
     "Listens in the Dynamic Island. Say what you spent, tap Done, and Claude reads it into a transaction.")
