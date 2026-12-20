@@ -178,6 +178,7 @@ private struct Figure: View {
   var body: some View {
     Text(s.figure)
       .font(.custom("GeneralSans-Semibold", fixedSize: size))
+      .contentTransition(.numericText())
       .foregroundStyle(color)
       .lineLimit(1)
       .minimumScaleFactor(0.6)
@@ -408,35 +409,44 @@ struct ScreenshotLiveActivity: Widget {
         // the words below it. Listening is one row, with no icon.
         // Listening is like Voice Memos: the waveform left of the camera,
         // the timer and Done right of it, one row with nothing below.
+        // Both sides keep the same views in every phase, one faded over
+        // the other, so a change of phase is a crossfade in place rather
+        // than one view tree swapped for another.
         DynamicIslandExpandedRegion(.leading) {
-          if listening {
+          ZStack(alignment: .leading) {
+            AppTile(size: 40)
+              .padding(.leading, 6)
+              .opacity(listening ? 0 : 1)
             Waveform(levels: s.levels, slots: 18, bar: 3, gap: 3, tall: 26, dots: true)
-              .frame(maxHeight: .infinity)
               .padding(.leading, 8)
-          } else {
-            AppTile(size: 40).padding(.leading, 6).padding(.top, 2)
+              .opacity(listening ? 1 : 0)
           }
+          .frame(height: 44)
+          .animation(.smooth(duration: 0.35), value: listening)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          if listening {
+          ZStack(alignment: .trailing) {
+            Status(s: s, startedAt: context.attributes.startedAt)
+              .opacity(listening ? 0 : 1)
             HStack(spacing: 10) {
               if let since = s.since { Clock(from: since, size: 20) }
               DoneButton()
             }
-            .frame(maxHeight: .infinity)
-            .padding(.trailing, 6)
-          } else {
-            Status(s: s, startedAt: context.attributes.startedAt)
-              .padding(.trailing, 6)
-              .padding(.top, 2)
+            .opacity(listening ? 1 : 0)
           }
+          .padding(.trailing, 6)
+          .frame(height: 44)
+          .animation(.smooth(duration: 0.35), value: listening)
+          .animation(.smooth(duration: 0.35), value: s.phase)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          if !listening {
-            Words(s: s)
-              .padding(.horizontal, 6)
-              .padding(.top, 4)
-          }
+          Words(s: s)
+            .padding(.horizontal, 6)
+            .padding(.top, 4)
+            .opacity(listening ? 0 : 1)
+            .frame(maxHeight: listening ? 0 : nil, alignment: .top)
+            .clipped()
+            .animation(.smooth(duration: 0.35), value: s.phase)
         }
       } compactLeading: {
         CompactLeading(s: s)
