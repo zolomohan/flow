@@ -131,7 +131,7 @@
       let message: [String: Any] = [
         "kind": "state", "id": id, "phase": s.phase, "captureID": s.captureID, "words": words,
         "figure": s.amount == 0 ? "" : s.figure, "title": s.title, "detail": s.detail,
-        "summary": s.summary, "headline": s.headline,
+        "summary": s.summary, "headline": s.headline, "account": s.account,
       ]
       let session = WCSession.default
       guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }

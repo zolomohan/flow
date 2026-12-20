@@ -14,9 +14,9 @@ import WatchKit
  Action button or the stop button is pressed.
 
    idle ─press─▶ recording ─pause / press / stop─▶ sending ─▶ reading
-        ◀─────────────── Dismiss / after a while ◀─ result (logged, check, …)
-                                                     │ Add context
-                                                     ▼ recording (adding)
+        ◀──────────── closes / after a while ◀─ result (logged, …)
+                                                  │ check: Claude's question
+                                                  ▼ recording (adding), at once
  */
 
 /// What the iPhone sent back, as the Watch shows it.
@@ -28,6 +28,8 @@ struct Shown: Equatable {
   var title = ""
   var detail = ""
   var summary = ""
+  /// The account it went on, for its bank's mark.
+  var account = ""
 
   init(phase: String, summary: String = "") {
     self.phase = phase
@@ -41,6 +43,7 @@ struct Shown: Equatable {
     title = m["title"] as? String ?? ""
     detail = m["detail"] as? String ?? ""
     summary = m["summary"] as? String ?? ""
+    account = m["account"] as? String ?? ""
   }
 }
 
@@ -66,6 +69,8 @@ final class Capture: NSObject, ObservableObject {
   @Published private(set) var words = ""
   /// Adding context to this entry rather than logging a new one.
   @Published private(set) var adding: String?
+  /// Claude's question, shown while flow listens for the answer.
+  @Published private(set) var asking: Shown?
 
   private var recorder: AVAudioRecorder?
   private var meter: Task<Void, Never>?
@@ -97,22 +102,10 @@ final class Capture: NSObject, ObservableObject {
     }
   }
 
-  /// The result's Add context: listens again, for the same entry.
-  func addContext(_ captureID: String) {
-    Task { await start(adding: captureID) }
-  }
-
-  /// The result's Dismiss: the entry stays in the Inbox as it is.
-  func dismiss() {
-    if case .result(let s) = phase, !s.captureID.isEmpty {
-      tell(["kind": "dismiss", "capture": s.captureID])
-    }
-    reset()
-  }
-
   func reset() {
     waiting?.cancel()
     adding = nil
+    asking = nil
     words = ""
     phase = .idle
   }
@@ -206,7 +199,10 @@ final class Capture: NSObject, ObservableObject {
     WKInterfaceDevice.current().play(.stop)
     guard heard else {
       try? FileManager.default.removeItem(at: r.url)
-      show(Shown(phase: "skipped", summary: "Nothing was heard. Try again a little closer."))
+      show(
+        Shown(
+          phase: "skipped",
+          summary: adding == nil ? "Try a little closer." : "Nothing was heard, so it's kept in your Inbox."))
       return
     }
     send(r.url)
@@ -238,7 +234,7 @@ final class Capture: NSObject, ObservableObject {
         session.sendMessage(["kind": "wake"], replyHandler: { _ in }, errorHandler: nil)
       }
       Task { @MainActor in
-        if self.current == id, self.phase == .sending { self.phase = .queued }
+        if self.current == id, self.phase == .sending { self.queued(id) }
       }
     }
     if session.isReachable, audio.count < 60_000 {
@@ -267,13 +263,26 @@ final class Capture: NSObject, ObservableObject {
     waiting = Task {
       try? await Task.sleep(for: .seconds(45))
       guard !Task.isCancelled, current == id, phase == .reading else { return }
-      phase = .queued
+      queued(id)
+    }
+  }
+
+  /// Saved for later: watchOS sends it on by itself, so flow closes to the
+  /// watch face after a glance, as it does once something is logged.
+  private func queued(_ id: String) {
+    phase = .queued
+    waiting?.cancel()
+    waiting = Task {
+      try? await Task.sleep(for: .seconds(4))
+      guard !Task.isCancelled, current == id, phase == .queued else { return }
+      exit(0)
     }
   }
 
   private func show(_ s: Shown) {
     waiting?.cancel()
     adding = nil
+    asking = nil
     phase = .result(s)
     let device = WKInterfaceDevice.current()
     switch s.phase {
@@ -282,11 +291,23 @@ final class Capture: NSObject, ObservableObject {
     case "failed": device.play(.failure)
     default: device.play(.click)
     }
+    // Claude has a question: it shows, and flow listens for the answer
+    // straight away, adding it to the same entry. Nothing said, and the
+    // entry waits in the Inbox.
+    if s.phase == "check", !s.captureID.isEmpty {
+      asking = s
+      waiting = Task {
+        try? await Task.sleep(for: .milliseconds(700))
+        guard !Task.isCancelled, phase == .result(s) else { return }
+        await start(adding: s.captureID)
+        asking = s
+      }
+      return
+    }
     // Nothing to do on a logged entry: it shows long enough to glance at,
     // then flow closes and the watch face is back, as after a timer. watchOS
     // has no call for that; ending the app is the one way, and nothing is
     // left to send by then. Anything else waits to be read, then resets.
-    guard s.phase != "check" else { return }
     let done = s.phase == "logged" || s.phase == "duplicate"
     waiting = Task {
       try? await Task.sleep(for: .seconds(done ? 3 : 8))
