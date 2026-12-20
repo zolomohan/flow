@@ -4,6 +4,7 @@ import Foundation
 
 #if FLOW_APP
   import AVFoundation
+  import Security
   import Speech
   import UIKit
 #endif
@@ -165,12 +166,34 @@ struct StopVoiceIntent: LiveActivityIntent {
   public func flowVoiceLaunched() {
     // The Watch's Say an expense sends its recordings here (WatchLink.swift).
     if #available(iOS 17.0, *) { WatchLink.activate() }
+    claudeKeyAfterFirstUnlock()
     NotificationCenter.default.addObserver(
       forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
     ) { _ in
+      claudeKeyAfterFirstUnlock()
       if #available(iOS 17.0, *) {
         Task { @MainActor in await VoiceRecorder.askIfNeverAsked() }
       }
+    }
+  }
+
+  /// The Claude key (saved by `ai.rs` through the keyring crate) is kept
+  /// readable once the phone has been unlocked since it started, not only
+  /// while it is unlocked. The Watch wakes flow with the iPhone usually
+  /// locked in a pocket, and with the Keychain's default the key couldn't be
+  /// read then, so Claude looked signed out. Run each time flow comes to the
+  /// front (when the phone is unlocked and the key readable), so a key saved
+  /// since is moved over too.
+  func claudeKeyAfterFirstUnlock() {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "flow.claude",
+      kSecAttrAccount as String: "api-key",
+    ]
+    let change: [String: Any] = [kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+    let status = SecItemUpdate(query as CFDictionary, change as CFDictionary)
+    if status != errSecSuccess, status != errSecItemNotFound {
+      IslandLog.note("claude key: couldn't keep it readable while locked (\(status))")
     }
   }
 
