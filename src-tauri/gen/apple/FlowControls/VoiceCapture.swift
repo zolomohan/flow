@@ -321,7 +321,7 @@ struct StopVoiceIntent: LiveActivityIntent {
     private static let pause: TimeInterval = 1.6
     /// Nothing said at all in this long, and it stops (and says nothing was
     /// heard) rather than waiting out the 45 seconds.
-    private static let nothingSaid: TimeInterval = 8
+    private static let nothingSaid: TimeInterval = 15
 
     private static func listen() async {
       var tick = 0
