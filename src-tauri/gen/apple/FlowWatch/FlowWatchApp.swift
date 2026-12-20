@@ -39,8 +39,46 @@ struct FlowWatchApp: App {
 
 struct CaptureView: View {
   @EnvironmentObject var capture: Capture
+  @Namespace private var space
 
   var body: some View {
+    ZStack {
+      // One background for every screen, so its colour sweeps from one to
+      // the next rather than cutting.
+      background.ignoresSafeArea()
+      glow.ignoresSafeArea().opacity(capture.phase == .idle ? 1 : 0)
+      screen
+    }
+    .environment(\.heroSpace, space)
+    .animation(.spring(response: 0.55, dampingFraction: 0.86), value: capture.phase)
+    .animation(.spring(response: 0.55, dampingFraction: 0.86), value: capture.asking)
+  }
+
+  private var background: Color {
+    switch capture.phase {
+    case .recording: capture.asking == nil ? .black : amber
+    case .result(let s):
+      switch s.phase {
+      case "logged": green
+      case "duplicate": Color(white: 0.23)
+      case "check": amber
+      default: graphite
+      }
+    default: .black
+    }
+  }
+
+  private var glow: some View {
+    RadialGradient(
+      stops: [
+        .init(color: purple.opacity(0.55), location: 0),
+        .init(color: purple.opacity(0.12), location: 0.45),
+        .init(color: .clear, location: 0.75),
+      ],
+      center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: 170)
+  }
+
+  @ViewBuilder private var screen: some View {
     Group {
       switch capture.phase {
       case .idle: Ready()
@@ -57,13 +95,50 @@ struct CaptureView: View {
         }
       }
     }
-    .animation(.smooth(duration: 0.3), value: capture.phase)
+    .transition(.opacity)
+  }
+}
+
+// MARK: Morphing
+
+/// The parts every screen shares morph from one screen to the next: the
+/// big number (₹, the timer, the amount), the badge above it, the line at
+/// the bottom, and the waveform. The rest fades.
+private struct HeroSpace: EnvironmentKey {
+  static let defaultValue: Namespace.ID? = nil
+}
+
+extension EnvironmentValues {
+  fileprivate var heroSpace: Namespace.ID? {
+    get { self[HeroSpace.self] }
+    set { self[HeroSpace.self] = newValue }
+  }
+}
+
+/// Words glide to their new place and cross-fade at their own size (a
+/// frame that morphs would cut them short mid-way); shapes morph whole.
+private struct Hero: ViewModifier {
+  @Environment(\.heroSpace) private var space
+  let id: String
+  let properties: MatchedGeometryProperties
+
+  func body(content: Content) -> some View {
+    if let space {
+      content.matchedGeometryEffect(id: id, in: space, properties: properties)
+    } else {
+      content
+    }
+  }
+}
+
+extension View {
+  fileprivate func hero(_ id: String, whole: Bool = false) -> some View {
+    modifier(Hero(id: id, properties: whole ? .frame : .position))
   }
 }
 
 /// A screen of the flow: its colour to the edges, the words at the bottom.
 private struct Screen<Content: View>: View {
-  var background: Color = .black
   @ViewBuilder var content: Content
 
   var body: some View {
@@ -71,7 +146,6 @@ private struct Screen<Content: View>: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
       .padding(.horizontal, 6)
       .padding(.bottom, 4)
-      .background(background.ignoresSafeArea())
   }
 }
 
@@ -89,6 +163,7 @@ private struct Ready: View {
         Text("₹")
           .font(.system(size: 56, weight: .semibold, design: .rounded))
           .foregroundStyle(.white)
+          .hero("figure")
           .frame(width: 128, height: 128)
           .contentShape(Circle())
       }
@@ -97,19 +172,9 @@ private struct Ready: View {
       .padding(8)
       .overlay(Circle().strokeBorder(purple, lineWidth: 8))
       .accessibilityLabel("Log Expense")
-      Text("Log Expense").font(.system(size: 17, weight: .bold))
+      Text("Log Expense").font(.system(size: 17, weight: .bold)).hero("title")
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(
-      RadialGradient(
-        stops: [
-          .init(color: purple.opacity(0.55), location: 0),
-          .init(color: purple.opacity(0.12), location: 0.45),
-          .init(color: .black, location: 0.75),
-        ],
-        center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: 170
-      )
-      .ignoresSafeArea())
   }
 }
 
@@ -125,10 +190,12 @@ private struct Recording: View {
         .font(rounded(44))
         .monospacedDigit()
         .foregroundStyle(red)
+        .hero("figure")
       Waveform(levels: capture.levels, color: red, bar: 5, gap: 4)
         .frame(height: 70)
+        .hero("wave", whole: true)
         .frame(maxHeight: .infinity)
-      Text("Tap to finish").font(.system(size: 13)).foregroundStyle(faint)
+      Text("Tap to finish").font(.system(size: 13)).foregroundStyle(faint).hero("title")
     }
     .contentShape(Rectangle())
     .onTapGesture { capture.finish() }
@@ -174,7 +241,7 @@ private struct Reading: View {
   var body: some View {
     Screen {
       HStack(alignment: .lastTextBaseline, spacing: 6) {
-        Text("₹").font(rounded(56)).foregroundStyle(purple)
+        Text("₹").font(rounded(56)).foregroundStyle(purple).hero("figure")
         Dots().padding(.bottom, 8)
       }
       Spacer(minLength: 0)
@@ -184,7 +251,7 @@ private struct Reading: View {
           .foregroundStyle(faint)
           .lineLimit(3)
       }
-      Text(line).font(.system(size: 18, weight: .bold))
+      Text(line).font(.system(size: 18, weight: .bold)).hero("title")
     }
   }
 }
@@ -220,18 +287,20 @@ private struct Logged: View {
   var body: some View {
     let fresh = s.phase == "logged"
     let ink = fresh ? greenInk : Color.white
-    Screen(background: fresh ? green : Color(white: 0.23)) {
+    Screen {
       Label(fresh ? "Logged" : "Already logged", systemImage: fresh ? "checkmark" : "equal")
         .font(.system(size: 15, weight: .bold))
         .foregroundStyle(ink)
+        .hero("badge")
       Text(s.figure.isEmpty ? "₹" : s.figure)
         .font(rounded(56))
         .foregroundStyle(ink)
         .lineLimit(1)
         .minimumScaleFactor(0.5)
+        .hero("figure")
         .padding(.top, 6)
       Spacer(minLength: 0)
-      Text(s.title).font(.system(size: 18, weight: .bold)).foregroundStyle(ink).lineLimit(2)
+      Text(s.title).font(.system(size: 18, weight: .bold)).foregroundStyle(ink).lineLimit(2).hero("title")
       Where(s: s, color: fresh ? greenSub : faint)
     }
   }
@@ -279,14 +348,16 @@ private struct Asking: View {
   let s: Shown
 
   var body: some View {
-    Screen(background: amber) {
+    Screen {
       Label("Needs a look", systemImage: "exclamationmark.triangle")
         .font(.system(size: 15, weight: .bold))
+        .hero("badge")
       if !s.figure.isEmpty {
         Text(s.figure)
           .font(rounded(44))
           .lineLimit(1)
           .minimumScaleFactor(0.5)
+          .hero("figure")
           .padding(.top, 6)
       }
       Spacer(minLength: 0)
@@ -294,6 +365,7 @@ private struct Asking: View {
         .font(.system(size: 16, weight: .bold))
         .lineLimit(3)
         .fixedSize(horizontal: false, vertical: true)
+        .hero("title")
       HStack(spacing: 8) {
         Circle()
           .fill(Color(red: 0.784, green: 0.063, blue: 0.18))
@@ -301,6 +373,7 @@ private struct Asking: View {
           .opacity(capture.phase == .recording ? 1 : 0.4)
         Waveform(levels: capture.levels, color: amberInk, bar: 3, gap: 3)
           .frame(height: 18)
+          .hero("wave", whole: true)
       }
       .padding(.vertical, 8)
       .padding(.horizontal, 12)
@@ -321,11 +394,12 @@ private struct Missed: View {
   let s: Shown
 
   var body: some View {
-    Screen(background: graphite) {
-      PuzzledFace().frame(width: 64, height: 64)
+    Screen {
+      PuzzledFace().frame(width: 64, height: 64).hero("figure")
       Spacer(minLength: 0)
       Text(s.phase == "failed" ? "Not logged yet" : "Didn’t catch that")
         .font(.system(size: 22, weight: .bold))
+        .hero("title")
       if !s.summary.isEmpty {
         Text(s.summary)
           .font(.system(size: 13))
@@ -351,9 +425,9 @@ private struct Missed: View {
 private struct Queued: View {
   var body: some View {
     Screen {
-      PaperPlane().frame(width: 76, height: 60)
+      PaperPlane().frame(width: 76, height: 60).hero("figure")
       Spacer(minLength: 0)
-      Text("Saved for later").font(.system(size: 22, weight: .bold))
+      Text("Saved for later").font(.system(size: 22, weight: .bold)).hero("title")
       Text("Logs when iPhone’s near").font(.system(size: 13)).foregroundStyle(faint)
     }
   }
