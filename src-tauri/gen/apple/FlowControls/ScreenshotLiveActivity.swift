@@ -161,7 +161,7 @@ private func bankMark(_ account: String) -> String? {
   let key = account.lowercased().filter { $0.isLetter }
   if key.hasPrefix("cash") { return "bank-wallet" }
   let marks: [(String, String)] = [
-    ("hdfc", "bank-hdfc"), ("icici", "bank-icici"), ("federal", "bank-federal"),
+    ("axis", "bank-axis"), ("hdfc", "bank-hdfc"), ("icici", "bank-icici"), ("federal", "bank-federal"),
     ("indianbank", "bank-indian"), ("swiggy", "bank-swiggy"), ("amazon", "bank-amazon"),
     ("starbucks", "bank-starbucks"), ("groww", "bank-groww"),
   ]

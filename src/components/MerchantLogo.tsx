@@ -55,6 +55,8 @@ export function accountLogo(
  * Separate from the ledger's merchant logos, which fill their tile instead.
  */
 const ACCOUNT_LOGOS: Record<string, string> = {
+  axis: 'axis.svg',
+  axisbank: 'axis.svg',
   hdfc: 'hdfc.svg',
   hdfcbank: 'hdfc.svg',
   icici: 'icici.svg',
