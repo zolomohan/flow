@@ -234,8 +234,21 @@ struct StopVoiceIntent: LiveActivityIntent {
         s.since = Date()
         s.levels = []
         s.summary = ""
-        await existing.update(ActivityContent(state: s, staleDate: Date().addingTimeInterval(15 * 60)))
-        activity = existing
+        let content = ActivityContent(state: s, staleDate: Date().addingTimeInterval(15 * 60))
+        // iOS lets an AudioRecordingIntent turn the mic on from the
+        // background only once it has *started* a Live Activity; updating
+        // the one that is up isn't enough ("Session activation failed").
+        // So the Island is started afresh for listening, and the old one
+        // goes.
+        if ScreenshotIsland.enabled,
+          let fresh = try? Activity.request(attributes: existing.attributes, content: content, pushType: nil)
+        {
+          await existing.end(nil, dismissalPolicy: .immediate)
+          activity = fresh
+        } else {
+          await existing.update(content)
+          activity = existing
+        }
       } else {
         adding = nil
         activity = ScreenshotIsland.start("recording")
@@ -274,8 +287,11 @@ struct StopVoiceIntent: LiveActivityIntent {
     private static func startRecording() throws -> AVAudioRecorder {
       let session = AVAudioSession.sharedInstance()
       // `.spokenAudio` is a playback mode: with `.record` iOS refuses it with
-      // OSStatus -50 (a bad parameter), and nothing records.
-      try session.setCategory(.record, mode: .default)
+      // OSStatus -50 (a bad parameter), and nothing records. From the
+      // background, iOS only activates a session that mixes with others
+      // (`.mixWithOthers`, which only `.playAndRecord` takes for recording);
+      // a session that would interrupt is refused.
+      try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
       try session.setActive(true)
       let file = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a")
       let settings: [String: Any] = [
