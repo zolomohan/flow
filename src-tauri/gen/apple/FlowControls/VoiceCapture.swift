@@ -59,10 +59,13 @@ struct StartVoiceIntent: AudioRecordingIntent, LiveActivityIntent {
     #if FLOW_APP
       IslandLog.note("start ran in the app, adding to \(captureID ?? "nothing")")
       if !(await VoiceRecorder.allowed()) {
+        // Not "continue in flow" to ask: from the Island or a widget iOS
+        // can't bring flow forward, and the tap did nothing at all. flow
+        // asks when it is next opened (flowVoiceLaunched); until then the
+        // Island says so.
         IslandLog.note("not allowed yet: \(VoiceRecorder.permissions())")
-        throw needsToContinueInForegroundError("flow needs to ask to hear you, once.") {
-          _ = await VoiceRecorder.askToHear()
-        }
+        await VoiceRecorder.tell(captureID, VoiceRecorder.howToAllow())
+        return .result()
       }
       do {
         try await VoiceRecorder.start(addingTo: captureID)
@@ -125,6 +128,20 @@ struct StopVoiceIntent: LiveActivityIntent {
 }
 
 #if FLOW_APP
+  /// Called from main.mm before the app starts: each time flow comes to the
+  /// front, it asks for the microphone and speech once if it never has, so
+  /// Add context and the voice widget can listen from the Island.
+  @_cdecl("flow_voice_launched")
+  public func flowVoiceLaunched() {
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+    ) { _ in
+      if #available(iOS 17.0, *) {
+        Task { @MainActor in await VoiceRecorder.askIfNeverAsked() }
+      }
+    }
+  }
+
   @available(iOS 17.0, *)
   @MainActor
   enum VoiceRecorder {
@@ -141,6 +158,44 @@ struct StopVoiceIntent: LiveActivityIntent {
 
     nonisolated static func permissions() -> String {
       "microphone \(AVAudioApplication.shared.recordPermission.rawValue), speech \(SFSpeechRecognizer.authorizationStatus().rawValue)"
+    }
+
+    /// What to do so flow can listen, in the Island's words.
+    nonisolated static func howToAllow() -> String {
+      let never =
+        AVAudioApplication.shared.recordPermission == .undetermined
+        || SFSpeechRecognizer.authorizationStatus() == .notDetermined
+      return never
+        ? "Open flow once to let it hear you, then tap Add context again."
+        : "Allow the Microphone and Speech Recognition for flow in Settings."
+    }
+
+    /// Puts a line in the Island: on the entry being added to, or a new one.
+    static func tell(_ captureID: String?, _ line: String) async {
+      if let captureID,
+        let a = Activity<ScreenshotActivityAttributes>.activities.first(where: {
+          $0.content.state.captureID == captureID
+        })
+      {
+        var s = a.content.state
+        s.summary = line
+        await a.update(ActivityContent(state: s, staleDate: Date().addingTimeInterval(30 * 60)))
+      } else {
+        await ScreenshotIsland.show(
+          ScreenshotIsland.start("skipped", summary: line), .init(phase: "skipped", summary: line))
+      }
+    }
+
+    /// Asks for the microphone and speech recognition the first time flow
+    /// comes to the front without them, which is the only time iOS will ask.
+    static func askIfNeverAsked() async {
+      let never =
+        AVAudioApplication.shared.recordPermission == .undetermined
+        || SFSpeechRecognizer.authorizationStatus() == .notDetermined
+      if never {
+        let ok = await askToHear()
+        IslandLog.note("asked to hear on opening: \(ok ? "allowed" : "not allowed")")
+      }
     }
 
     nonisolated static func allowed() async -> Bool {

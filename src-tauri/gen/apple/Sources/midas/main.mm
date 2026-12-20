@@ -2,6 +2,10 @@
 #include <stdlib.h>
 #include "bindings/bindings.h"
 
+// FlowControls/VoiceCapture.swift: asks for the microphone and speech the
+// first time flow is opened without them.
+extern "C" void flow_voice_launched(void);
+
 int main(int argc, char * argv[]) {
 	@autoreleasepool {
 		// The book lives in the App Group container, where the share
@@ -14,6 +18,7 @@ int main(int argc, char * argv[]) {
 			setenv("FLOW_BOOK_DIR", group.path.fileSystemRepresentation, 1);
 		}
 	}
+	flow_voice_launched();
 	ffi::start_app();
 	return 0;
 }
