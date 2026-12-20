@@ -225,6 +225,74 @@ pub fn book_text(conn: &Connection) -> Result<String> {
     Ok(out)
 }
 
+/// The people this book knows by name: those in the people table (linked to
+/// the phone's Contacts, or typed in), and anyone a debt was ever opened
+/// with. Offered to Claude, and what "a friend" is checked against.
+pub fn known_people(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT name FROM people
+             UNION SELECT DISTINCT counterparty FROM debts
+             ORDER BY 1 COLLATE NOCASE",
+        )
+        .map_err(oops)?;
+    let rows = stmt.query_map([], |r| r.get::<_, String>(0)).map_err(oops)?;
+    rows.collect::<std::result::Result<Vec<_>, _>>().map_err(oops)
+}
+
+/// Whether a category is Friends or one under it.
+fn in_friends(conn: &Connection, category_id: &str) -> Result<bool> {
+    let names: Option<(String, Option<String>)> = conn
+        .query_row(
+            "SELECT c.name, p.name FROM categories c LEFT JOIN categories p ON p.id = c.parent_id
+             WHERE c.id = ?1",
+            params![category_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(oops)?;
+    Ok(names.is_some_and(|(name, parent)| {
+        name.eq_ignore_ascii_case("friends") || parent.is_some_and(|p| p.eq_ignore_ascii_case("friends"))
+    }))
+}
+
+/// Whether money with `who` can be filed under Friends: they are one of your
+/// people (by full name, or by first name when that is all the payment shows),
+/// your notes on people name them, the book has filed them under Friends
+/// before, or the words themselves say it was a friend.
+fn a_friend(conn: &Connection, who: &str, said: &str) -> Result<bool> {
+    let who = who.trim().to_lowercase();
+    if who.is_empty() || said.to_lowercase().contains("friend") {
+        return Ok(true);
+    }
+    let first = |n: &str| n.split_whitespace().next().unwrap_or("").to_string();
+    let who_first = first(&who);
+    for person in known_people(conn)? {
+        let person = person.trim().to_lowercase();
+        if person == who || (who_first.len() >= 3 && first(&person) == who_first) {
+            return Ok(true);
+        }
+    }
+    if let Some(notes) = db::setting(conn, PEOPLE_SETTING)? {
+        let notes = notes.to_lowercase();
+        if notes.contains(&who) || (who_first.len() >= 3 && notes.split(|c: char| !c.is_alphanumeric()).any(|w| w == who_first)) {
+            return Ok(true);
+        }
+    }
+    let before: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM transactions t
+             JOIN categories c ON c.id = t.category_id
+             LEFT JOIN categories p ON p.id = c.parent_id
+             WHERE t.merchant = ?1 COLLATE NOCASE
+               AND (c.name = 'Friends' COLLATE NOCASE OR p.name = 'Friends' COLLATE NOCASE)",
+            params![who],
+            |r| r.get(0),
+        )
+        .map_err(oops)?;
+    Ok(before > 0)
+}
+
 /// Everyone this book has recorded money with, most seen first.
 ///
 /// Transfers are left out: their merchant is bookkeeping — "Transfer",
@@ -1402,6 +1470,13 @@ fn resolve(conn: &Connection, spoken: &Spoken) -> Result<Resolved> {
         let named = match spoken.hints.category.as_deref() {
             Some(name) => category_named(conn, name, &kind)?,
             None => None,
+        };
+        // Friends is for people you know. A name Claude read off a payment
+        // screen is not reason enough: someone you've never dealt with, who
+        // isn't among your people, is asked about rather than filed there.
+        let named = match named {
+            Some(id) if read_by_model && in_friends(conn, &id)? && !a_friend(conn, &merchant, said)? => None,
+            other => other,
         };
         match named {
             Some(named) => Some(named),

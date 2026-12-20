@@ -44,6 +44,8 @@ pub struct Context {
     pub income_categories: Vec<String>,
     pub merchants: Vec<String>,
     pub people: Option<String>,
+    /// The people the book knows by name (`capture::known_people`).
+    pub known_people: Vec<String>,
     /// One line per recent posting, led by its id.
     pub recent: Vec<String>,
     pub today: String,
@@ -89,6 +91,7 @@ pub fn context(conn: &Connection) -> Result<Context> {
         income_categories: categories("income")?,
         merchants: capture::known_merchants(conn, Some(60))?,
         people: crate::db::setting(conn, capture::PEOPLE_SETTING)?.filter(|p| !p.trim().is_empty()),
+        known_people: capture::known_people(conn)?,
         recent,
         today: chrono::Local::now().format("%Y-%m-%d %A %H:%M").to_string(),
     })
@@ -249,6 +252,10 @@ saying what it shows, such as \"UPI payment of ₹450 to Swiggy\".\n\
 numbers in an SMS (\"A/c XX1234\", \"card ending 1234\") to the account whose name carries them. \
 to_account is only for transfers.\n\
 - category must be one listed for that kind, or null. Never file a transfer.\n\
+- Friends, and the categories under it, is only for money with someone in the Known people \
+list or the People notes, or when the person says it was a friend. A payment to a person's \
+name that is on neither is someone they may not know: file it by what it was for, or null, \
+never Friends because the payee is a person.\n\
 - merchant: a clean counterparty name. Prefer the spelling in the known merchants list.\n\
 - when: the date the money moved as YYYY-MM-DD, or null for today. On a transfer, the day it was sent.\n\
 - received: transfers only. The day it arrived in to_account as YYYY-MM-DD, when the capture \
@@ -288,11 +295,12 @@ notes to yourself, no abbreviations, no more than about 12 words. An empty strin
 is true.\n\
 - What the person added beside a picture is theirs: follow it over what the picture shows.\n\n\
 Accounts:\n{}\n\nExpense categories:\n{}\n\nIncome categories:\n{}\n\nKnown merchants:\n{}\n\n\
-People and how money with them is filed:\n{}",
+Known people:\n{}\n\nPeople and how money with them is filed:\n{}",
         list(&ctx.accounts),
         list(&ctx.expense_categories),
         list(&ctx.income_categories),
         list(&ctx.merchants),
+        list(&ctx.known_people),
         ctx.people.as_deref().unwrap_or("(none)"),
     )
 }
@@ -406,6 +414,7 @@ mod tests {
             income_categories: vec![],
             merchants: vec!["Swiggy".into()],
             people: None,
+            known_people: Vec::new(),
             recent: vec![],
             today: "2026-11-28 Saturday 15:00".into(),
         }

@@ -196,6 +196,9 @@ pub fn question(c: &Capture) -> String {
         ["how much it was"] => return "How much was it?".into(),
         ["which card or account paid"] => return "Which card or account did you pay with?".into(),
         ["which account it went to"] => return "Which account did it go to?".into(),
+        ["what it was for"] if !c.merchant.is_empty() && c.kind.as_deref() != Some("income") => {
+            return format!("What did you pay {} for?", c.merchant)
+        }
         ["what it was for"] if !c.merchant.is_empty() => return format!("What was {} for?", c.merchant),
         ["what it was for"] => return "What was it for?".into(),
         [first @ .., last] => return format!("Say {} and {}.", first.join(", "), last),
@@ -544,6 +547,34 @@ mod tests {
         assert_eq!(draft.state, "logged");
         let t = db::get_transaction(&conn, draft.transaction_id.as_deref().unwrap()).unwrap();
         assert_eq!(t.splits.len(), 2);
+    }
+
+    #[test]
+    fn a_stranger_is_never_filed_under_friends() {
+        let conn = book();
+        conn.execute_batch(
+            "INSERT INTO categories (id, kind, name, icon, color) VALUES ('fr', 'expense', 'Friends', 'users', '#888');
+             INSERT INTO categories (id, kind, name, icon, color, parent_id)
+               VALUES ('fh', 'expense', 'Hangouts', 'party-popper', '#888', 'fr');",
+        )
+        .unwrap();
+        let mut r = reading(&conn, 450.0);
+        r.merchant = Some("Ravi Kumar".into());
+        r.category = Some("Friends > Hangouts".into());
+        let draft = file(&conn, "A screenshot", "image", r.clone()).unwrap();
+        assert_eq!(draft.state, "check");
+        assert_eq!(draft.category, "");
+        assert_eq!(draft.summary, "What did you pay Ravi Kumar for?");
+
+        // Someone you know is.
+        conn.execute(
+            "INSERT INTO people (id, name, created_at, updated_at) VALUES ('p1', 'Ravi Kumar', '2026-01-01', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+        let draft = file(&conn, "Another screenshot", "image", r).unwrap();
+        assert_eq!(draft.state, "logged", "{draft:?}");
+        assert!(draft.category.contains("Hangouts"));
     }
 
     #[test]
