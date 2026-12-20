@@ -279,7 +279,8 @@ private struct Dots: View {
 
 // MARK: Results
 
-/// Logged: the screen goes green, the amount on top, then where it went.
+/// Logged: the screen goes green, the amount on top with the account it
+/// went on, then what it was and its category.
 /// Already logged: the same, in grey.
 private struct Logged: View {
   let s: Shown
@@ -299,15 +300,22 @@ private struct Logged: View {
         .minimumScaleFactor(0.5)
         .hero("figure")
         .padding(.top, 6)
+      if !s.account.isEmpty {
+        Account(s: s, color: ink).padding(.top, 2)
+      }
       Spacer(minLength: 0)
       Text(s.title).font(.system(size: 18, weight: .bold)).foregroundStyle(ink).lineLimit(2).hero("title")
-      Where(s: s, color: fresh ? greenSub : faint)
+      // An older iPhone build sends no category: show what it sent.
+      let below = s.account.isEmpty && s.category.isEmpty ? s.detail : s.category
+      if !below.isEmpty {
+        Text(below).font(.system(size: 12)).foregroundStyle(fresh ? greenSub : faint).lineLimit(1)
+      }
     }
   }
 }
 
-/// Under the title: the bank's mark, then account and category.
-private struct Where: View {
+/// Under the amount: the bank's mark and the account it went on.
+private struct Account: View {
   let s: Shown
   let color: Color
 
@@ -321,9 +329,8 @@ private struct Where: View {
           .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
           .accessibilityHidden(true)
       }
-      Text(s.detail).font(.system(size: 12)).foregroundStyle(color).lineLimit(1)
+      Text(s.account).font(.system(size: 13, weight: .semibold)).foregroundStyle(color).lineLimit(1)
     }
-    .padding(.top, 2)
   }
 }
 

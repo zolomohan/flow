@@ -30,6 +30,7 @@ struct Shown: Equatable {
   var summary = ""
   /// The account it went on, for its bank's mark.
   var account = ""
+  var category = ""
 
   init(phase: String, summary: String = "") {
     self.phase = phase
@@ -44,6 +45,7 @@ struct Shown: Equatable {
     detail = m["detail"] as? String ?? ""
     summary = m["summary"] as? String ?? ""
     account = m["account"] as? String ?? ""
+    category = m["category"] as? String ?? ""
   }
 }
 
