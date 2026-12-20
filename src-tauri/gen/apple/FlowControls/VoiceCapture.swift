@@ -13,10 +13,10 @@ import Foundation
 
  Tap the Home Screen widget, the Control Center control or the Action
  button, and flow starts listening without opening: the Dynamic Island
- shows a red mic and a timer. Say what you spent ("450 auto to office,
- paid cash"), tap Done in the Island, and the words are transcribed on the
- phone and read by Claude like the screenshot is, and logged. The Island
- then shows what went in.
+ shows a red waveform and a timer, as Voice Memos does. Say what you spent
+ ("450 auto to office, paid cash"), tap the stop button (Done), and the
+ words are transcribed on the phone and read by Claude like the screenshot
+ is, and logged. The Island then shows what went in.
 
  The same intent is the Island's Add context, with the capture it adds to:
  it listens in the Island that is already up, and on Done Claude reads the
@@ -87,21 +87,6 @@ struct StopVoiceIntent: LiveActivityIntent {
   }
 }
 
-/// The Island's Cancel while listening: stops and keeps nothing.
-@available(iOS 17.0, *)
-struct CancelVoiceIntent: LiveActivityIntent {
-  static var title: LocalizedStringResource = "Cancel"
-  static var openAppWhenRun = false
-  static var isDiscoverable = false
-
-  func perform() async throws -> some IntentResult {
-    #if FLOW_APP
-      await VoiceRecorder.cancel()
-    #endif
-    return .result()
-  }
-}
-
 #if FLOW_APP
   @available(iOS 17.0, *)
   @MainActor
@@ -111,6 +96,9 @@ struct CancelVoiceIntent: LiveActivityIntent {
     /// Adding context: the Island as it stood before listening.
     private static var adding: ScreenshotActivityAttributes.ContentState?
     private static var limit: Task<Void, Never>?
+    /// How loud it is, sampled for the Island's waveform.
+    private static var meter: Task<Void, Never>?
+    private static var levels: [Int] = []
     /// Long enough for a sentence or three; it stops by itself after this.
     private static let longest: TimeInterval = 45
 
@@ -147,6 +135,7 @@ struct CancelVoiceIntent: LiveActivityIntent {
         s.phase = "recording"
         s.adding = true
         s.since = Date()
+        s.levels = []
         s.summary = ""
         await existing.update(ActivityContent(state: s, staleDate: Date().addingTimeInterval(15 * 60)))
         activity = existing
@@ -165,31 +154,45 @@ struct CancelVoiceIntent: LiveActivityIntent {
         AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
       ]
       let r = try AVAudioRecorder(url: file, settings: settings)
+      r.isMeteringEnabled = true
       guard r.record() else {
         await stopIsland()
         throw IslandError.message("flow couldn't start listening.")
       }
       recorder = r
+      levels = []
+      meter = Task { await listen() }
       limit = Task {
         try? await Task.sleep(for: .seconds(longest))
         if !Task.isCancelled { await finish() }
       }
     }
 
-    static func cancel() async {
-      limit?.cancel()
-      recorder?.stop()
-      if let url = recorder?.url { try? FileManager.default.removeItem(at: url) }
-      recorder = nil
-      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-      if let was = adding, let a = activity {
-        // Back to what it showed: nothing was added.
-        adding = nil
-        activity = nil
-        await a.update(ActivityContent(state: was, staleDate: Date().addingTimeInterval(30 * 60)))
-        return
+    /// The waveform: a bar for every quarter second, the loudest of the
+    /// two readings in it, sent to the Island twice a second (often enough
+    /// to look live, seldom enough for iOS to keep up).
+    private static func listen() async {
+      var tick = 0
+      var loudest = 0
+      while !Task.isCancelled, let r = recorder {
+        try? await Task.sleep(for: .milliseconds(125))
+        r.updateMeters()
+        // Speech sits around -30 to -10 dB; a quiet room near -50.
+        let db = r.averagePower(forChannel: 0)
+        let level = Int((max(0, min(1, (db + 50) / 40)) * 100).rounded())
+        loudest = max(loudest, level)
+        tick += 1
+        guard tick % 2 == 0 else { continue }
+        levels.append(loudest)
+        loudest = 0
+        if levels.count > 48 { levels.removeFirst(levels.count - 48) }
+        guard tick % 4 == 0, !Task.isCancelled, let a = activity,
+          a.content.state.phase == "recording"
+        else { continue }
+        var s = a.content.state
+        s.levels = levels
+        await a.update(ActivityContent(state: s, staleDate: Date().addingTimeInterval(15 * 60)))
       }
-      await stopIsland()
     }
 
     private static func stopIsland() async {
@@ -202,6 +205,8 @@ struct CancelVoiceIntent: LiveActivityIntent {
     /// Stops, transcribes on the phone, and hands the words to Claude.
     static func finish() async {
       limit?.cancel()
+      meter?.cancel()
+      meter = nil
       guard let r = recorder else { return }
       r.stop()
       recorder = nil
@@ -213,11 +218,13 @@ struct CancelVoiceIntent: LiveActivityIntent {
       adding = nil
       // While Claude reads, the Island says so; adding to an entry, its
       // figures stay up.
+      let readingSince = Date()
       func reading(_ summary: String) -> ScreenshotActivityAttributes.ContentState {
         var s = was ?? .init(phase: "reading")
         s.phase = "reading"
         s.adding = was != nil
-        s.since = nil
+        s.since = readingSince
+        s.levels = []
         s.summary = summary
         return s
       }

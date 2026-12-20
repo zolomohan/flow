@@ -8,8 +8,9 @@ import Foundation
 
  Built into the app and into the widget extension both. The extension draws
  the Island (ScreenshotLiveActivity.swift) and needs these types to do it;
- the app starts and updates the activity. Its one button, Add context, is
- StartVoiceIntent (VoiceCapture.swift), which iOS runs inside the app, where
+ the app starts and updates the activity. Its buttons, Add context when an
+ entry needs review and Done while listening, are StartVoiceIntent and
+ StopVoiceIntent (VoiceCapture.swift), which iOS runs inside the app, where
  the book is. What only the app can do is behind FLOW_APP, set for the app
  target alone.
  */
@@ -39,8 +40,11 @@ struct ScreenshotActivityAttributes: ActivityAttributes {
     /// While recording: adding context to `captureID` rather than starting
     /// a new capture.
     var adding: Bool = false
-    /// While recording: when it started, for the timer.
+    /// When recording or reading started, for the timer and the spinner.
     var since: Date? = nil
+    /// While recording: how loud each quarter second was, 0–100, the most
+    /// recent last. The Island draws these as its waveform.
+    var levels: [Int] = []
   }
 
   /// When the screenshot was taken: the reading timer counts from here.

@@ -9,20 +9,24 @@ nothing, or swiping the Island away, leaves it logged.
   screen (GPay, a bank app, an order). The Island shows Claude reading, then
   opens out with what went in: amount, merchant, account, category.
 - **Say an expense.** Tap the Home Screen widget, the Control Center control
-  or the Action button. The Island shows a red mic and a timer. Say "450
-  auto to office, paid cash" and tap **Done**.
+  or the Action button. The Island records the way Voice Memos does: a red
+  waveform, a timer and a stop button. Say "450 auto to office, paid cash"
+  and tap stop (**Done**).
 
-The card that comes back has one button, **Add context**. It listens in the
-Island; say what Claude got wrong or left out ("it was the HDFC card",
-"that's groceries, not dining") and tap Done. Claude reads the screenshot,
-or the first words, again with what you added, and **the same transaction
-is changed** to match. Tapping anywhere else on the card opens flow on the
-transaction.
+The Island is one row in Voice Memos' look: flow's script, what happened,
+and at most one round button. **Logged** shows the amount with a green tick
+and no button, and closes by itself after a few seconds: it is in the
+ledger.
 
-What can't be logged unaided waits in the Inbox instead, and the card says
-so: no account Claude could name, a bill split between people, or a
-screenshot that may not be a payment. Add context can fill that in, and it
-is logged then. A payment that is already in the book isn't logged twice.
+What can't be logged unaided waits in the Inbox instead, and the Island
+stays up with the question in amber and one button, **Add context**: no
+account Claude could name, a bill split between people, or a screenshot
+that may not be a payment. Add context listens in the Island; say what's
+missing ("it was the HDFC card") and tap stop. Claude reads the screenshot,
+or the first words, again with what you added, and **the same entry is
+changed** to match, and logged once it's complete. Tapping anywhere else
+opens flow on the entry. A payment that is already in the book isn't logged
+twice.
 
 ## Setting it up (once)
 
@@ -75,13 +79,18 @@ Shortcut / widget  ──▶  App Intent, run inside flow in the background
   after 45 seconds.
 - **The screenshot** is kept in the app's temporary folder while the Island
   is up, so Add context can have Claude look at it again.
-- **Ending.** A logged card stays up for Add context until you open flow or
-  it goes stale; opening flow clears it, since the entry is in front of you
-  then.
+- **Ending.** Logged, already logged, nothing found and couldn't-read go
+  after a few seconds. An entry that needs review stays up for Add context
+  until you open flow or it goes stale; opening flow clears it, since the
+  entry is in front of you then.
+- **The waveform** is the recorder's level, a bar every quarter second, sent
+  to the Island twice a second (`ContentState.levels`). flow's script is
+  drawn from the app icon's path (`FlowWordmark.swift`), so nothing is
+  bundled for it.
 
 Source: `src-tauri/src/island.rs`, `src-tauri/gen/apple/FlowControls/`
 (`ScreenshotActivity.swift`, `ScreenshotIsland.swift`, `VoiceCapture.swift`,
-`ScreenshotLiveActivity.swift`). The app target compiles the shared Swift
+`ScreenshotLiveActivity.swift`, `FlowWordmark.swift`). The app target compiles the shared Swift
 files with `FLOW_APP`; the widget extension builds only the parts it draws.
 
 ## Not yet tried on a phone

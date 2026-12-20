@@ -34,6 +34,7 @@
 		242089FB78AA8D9A5ED35D1F /* ScreenshotIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */; };
 		8941AF5E3BF5BC86DD194D38 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */; };
 		C4FFCAF6978BF5C822AB5487 /* ScreenshotLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */; };
+		DA940F7E899DA6F10AED7893 /* FlowWordmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F5D6641FCD9C6D62C5BEE78 /* FlowWordmark.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -142,6 +143,7 @@
 		1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotIsland.swift; sourceTree = "<group>"; };
 		F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCapture.swift; sourceTree = "<group>"; };
 		388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotLiveActivity.swift; sourceTree = "<group>"; };
+		3F5D6641FCD9C6D62C5BEE78 /* FlowWordmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowWordmark.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -200,6 +202,7 @@
 				1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */,
 				F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */,
 				388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */,
+				3F5D6641FCD9C6D62C5BEE78 /* FlowWordmark.swift */,
 			);
 			path = FlowControls;
 			sourceTree = "<group>";
@@ -527,6 +530,7 @@
 				242089FB78AA8D9A5ED35D1F /* ScreenshotIsland.swift in Sources */,
 				8941AF5E3BF5BC86DD194D38 /* VoiceCapture.swift in Sources */,
 				C4FFCAF6978BF5C822AB5487 /* ScreenshotLiveActivity.swift in Sources */,
+				DA940F7E899DA6F10AED7893 /* FlowWordmark.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

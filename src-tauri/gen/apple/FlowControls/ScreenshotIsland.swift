@@ -117,10 +117,14 @@
         sound: .default)
       await activity.update(content, alertConfiguration: alert)
       Task { @MainActor in watch() }
-      // Nothing to add to these, so they go by themselves. A logged one stays
-      // a while for Add context, and is logged either way.
-      if ["duplicate", "skipped"].contains(state.phase) {
-        await activity.end(content, dismissalPolicy: .after(Date().addingTimeInterval(6)))
+      // Only an entry that needs a look stays up, for Add context. The rest
+      // have nothing to do: they show for a few seconds and go. Ending takes
+      // the Island down at once, so it waits first.
+      if state.phase != "check" {
+        try? await Task.sleep(for: .seconds(state.phase == "failed" ? 8 : 5))
+        if activity.content.state.phase == state.phase {
+          await activity.end(content, dismissalPolicy: .immediate)
+        }
       }
     }
 

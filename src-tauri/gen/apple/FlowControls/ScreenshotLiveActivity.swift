@@ -5,154 +5,284 @@ import WidgetKit
 
 /*
  The Dynamic Island and Lock Screen for Back Tap's screenshot and the voice
- widget: listening, Claude reading, then what was logged with one button,
- Add context. Tapping anywhere else opens flow on the entry
- (`flowapp://capture?id=…`). Drawn by the widget extension; the app moves
- it from one phase to the next (ScreenshotIsland.swift, VoiceCapture.swift).
+ widget, in Voice Memos' look: one row, flow's script on the left, colour
+ only where something is happening, and at most one round button on the
+ right.
+
+   Reading        flow  Reading screenshot / A few seconds         spinner
+   Logged         flow  Starbucks / HDFC Millennia · Coffee   ₹450  tick
+   Needs review   flow  Which card was this on? / ₹1,240 · …   Add context
+   Listening      red waveform filling into dots         0:04   Done
+   Updating       flow  Updating / “It was the ICICI card”         spinner
+
+ Logged has no button and goes by itself (ScreenshotIsland.show); only an
+ entry that wasn't logged offers Add context. Tapping anywhere else opens
+ flow on the entry (`flowapp://capture?id=…`). Drawn by the widget
+ extension; the app moves it from one phase to the next
+ (ScreenshotIsland.swift, VoiceCapture.swift).
  */
 
 private let flowPurple = Color(red: 0.42, green: 0.36, blue: 0.95)
+private let red = Color(red: 1.0, green: 0.353, blue: 0.31)
+private let amber = Color(red: 1.0, green: 0.702, blue: 0.251)
+private let green = Color(red: 0.188, green: 0.82, blue: 0.345)
+private let faint = Color(red: 0.92, green: 0.92, blue: 0.96).opacity(0.6)
+private let dim = Color(red: 0.92, green: 0.92, blue: 0.96).opacity(0.35)
 
 @available(iOS 18.0, *)
-private struct PhaseIcon: View {
-  let state: ScreenshotActivityAttributes.ContentState
+private typealias State = ScreenshotActivityAttributes.ContentState
 
+/// flow's script, as on the app icon, at a given height.
+@available(iOS 18.0, *)
+private struct Mark: View {
+  var height: CGFloat
+  var color: Color = .white
   var body: some View {
-    switch state.phase {
-    case "recording":
-      Image(systemName: "mic.fill").foregroundStyle(.red)
-    case "reading":
-      Image(systemName: "sparkles").foregroundStyle(flowPurple)
-    case "logged":
-      Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-    case "check":
-      Image(systemName: "tray.full.fill").foregroundStyle(.orange)
-    case "duplicate":
-      Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
-    default:
-      Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
-    }
+    FlowWordmark().fill(color).frame(width: height * FlowWordmark.aspect, height: height)
   }
 }
 
+/// Claude reading: a ring that fills over the time a read takes.
 @available(iOS 18.0, *)
-private struct Elapsed: View {
+private struct Spinner: View {
   let from: Date
   var body: some View {
+    ProgressView(
+      timerInterval: from...from.addingTimeInterval(25), countsDown: false,
+      label: { EmptyView() }, currentValueLabel: { EmptyView() }
+    )
+    .progressViewStyle(.circular)
+    .tint(.white)
+  }
+}
+
+/// The time since listening started, in red.
+@available(iOS 18.0, *)
+private struct Clock: View {
+  let from: Date
+  var size: CGFloat
+  var body: some View {
     Text(timerInterval: from...Date.distantFuture, countsDown: false)
+      .font(.system(size: size, weight: .medium, design: .rounded))
       .monospacedDigit()
-      .frame(maxWidth: 44)
+      .foregroundStyle(red)
+      .multilineTextAlignment(.trailing)
+      .lineLimit(1)
+      .frame(width: size * 2.2, alignment: .trailing)
+  }
+}
+
+/// What was heard, as Voice Memos draws it: red bars up to a red cursor,
+/// then, in the open Island, grey dots for the room still left.
+@available(iOS 18.0, *)
+private struct Waveform: View {
+  let levels: [Int]
+  /// Bars that fit, cursor included.
+  var slots: Int
+  var bar: CGFloat
+  var gap: CGFloat
+  /// The tallest bar.
+  var tall: CGFloat
+  var dots = false
+
+  var body: some View {
+    // With dots, the cursor walks to three fifths of the way and then the
+    // bars scroll under it; without, the bars fill to the end.
+    let room = dots ? slots * 3 / 5 : slots - 1
+    let shown = Array(levels.suffix(room))
+    let left = dots ? slots - shown.count - 1 : 0
+    HStack(spacing: gap) {
+      ForEach(Array(shown.enumerated()), id: \.offset) { _, level in
+        Capsule()
+          .fill(red)
+          .frame(width: bar, height: max(bar, tall * CGFloat(min(level, 100)) / 100))
+      }
+      Capsule().fill(red).frame(width: bar, height: tall)
+      ForEach(0..<max(left, 0), id: \.self) { _ in
+        Circle().fill(dim).frame(width: bar, height: bar)
+      }
+    }
+    .frame(height: tall)
+  }
+}
+
+/// The one round button: a white ring around what it does.
+@available(iOS 18.0, *)
+private struct Ring<Inner: View>: View {
+  @ViewBuilder var inner: Inner
+  var body: some View {
+    ZStack {
+      Circle().strokeBorder(.white, lineWidth: 3)
+      inner
+    }
+    .frame(width: 46, height: 46)
   }
 }
 
 @available(iOS 18.0, *)
-private struct PillLabel: View {
-  let title: String
-  let symbol: String
-  var tint: Color = flowPurple
-  var body: some View {
-    Label(title, systemImage: symbol)
-      .font(.subheadline.weight(.semibold))
-      .padding(.horizontal, 14)
-      .padding(.vertical, 8)
-      .frame(maxWidth: .infinity)
-      .background(tint.opacity(0.22), in: Capsule())
-      .foregroundStyle(tint == .red ? Color.red : Color.white)
+private func heading(_ s: State) -> String {
+  switch s.phase {
+  case "reading":
+    if s.adding { return "Updating" }
+    return s.summary.isEmpty ? "Reading screenshot" : "Reading what you said"
+  case "check": return s.summary.isEmpty ? "Needs a look in flow" : s.summary
+  case "duplicate": return "Already logged"
+  case "skipped": return "Nothing logged"
+  case "failed": return "Not read yet"
+  default: return s.title
   }
 }
 
-/// The buttons under the figures: Done and Cancel while listening, Add
-/// context once there is an entry to add to.
 @available(iOS 18.0, *)
-private struct Actions: View {
-  let state: ScreenshotActivityAttributes.ContentState
+private func caption(_ s: State) -> String {
+  switch s.phase {
+  case "reading":
+    return s.summary.isEmpty ? "A few seconds" : s.summary
+  case "logged":
+    return s.detail.isEmpty ? s.summary : s.detail
+  case "check", "duplicate":
+    return [s.amount > 0 ? s.figure : "", s.title].filter { !$0.isEmpty }.joined(separator: " · ")
+  default:
+    return s.summary
+  }
+}
+
+/// The right end of the row: what is happening, or the one thing to do.
+@available(iOS 18.0, *)
+private struct Trailing: View {
+  let s: State
+  let startedAt: Date
 
   var body: some View {
-    switch state.phase {
-    case "recording":
-      HStack(spacing: 8) {
-        Button(intent: CancelVoiceIntent()) {
-          PillLabel(title: "Cancel", symbol: "xmark", tint: .gray)
+    switch s.phase {
+    case "reading":
+      Spinner(from: s.since ?? startedAt)
+    case "logged":
+      HStack(spacing: 10) {
+        if s.amount > 0 {
+          Text(s.figure)
+            .font(.system(size: 24, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
         }
-        .buttonStyle(.plain)
-        Button(intent: StopVoiceIntent()) {
-          PillLabel(title: "Done", symbol: "stop.fill", tint: .red)
-        }
-        .buttonStyle(.plain)
+        Image(systemName: "checkmark")
+          .font(.system(size: 14, weight: .bold))
+          .foregroundStyle(.black)
+          .frame(width: 30, height: 30)
+          .background(green, in: Circle())
       }
-    case "logged", "check":
-      if !state.captureID.isEmpty {
-        Button(intent: StartVoiceIntent(addingTo: state.captureID)) {
-          PillLabel(title: "Add context", symbol: "mic.fill")
+    case "check":
+      if !s.captureID.isEmpty {
+        Button(intent: StartVoiceIntent(addingTo: s.captureID)) {
+          Ring {
+            Image(systemName: "mic.fill")
+              .font(.system(size: 16, weight: .semibold))
+              .foregroundStyle(.black)
+              .frame(width: 34, height: 34)
+              .background(amber, in: Circle())
+          }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Add context")
       }
+    case "failed":
+      Image(systemName: "exclamationmark.circle.fill")
+        .font(.system(size: 26))
+        .foregroundStyle(amber)
     default:
       EmptyView()
     }
   }
 }
 
-/// The line under the title, for the phase it is in.
+/// The open Island's row, and the Lock Screen's.
 @available(iOS 18.0, *)
-private func caption(_ s: ScreenshotActivityAttributes.ContentState) -> String {
-  switch s.phase {
-  case "recording":
-    return s.adding ? "Say what to change or add" : "Say what you spent"
-  case "reading":
-    return s.summary.isEmpty ? "Claude is reading it…" : s.summary
-  case "logged":
-    return [s.detail, s.summary].filter { !$0.isEmpty }.joined(separator: " · ")
-  default:
-    return s.summary.isEmpty ? s.detail : s.summary
-  }
-}
-
-@available(iOS 18.0, *)
-private func heading(_ s: ScreenshotActivityAttributes.ContentState) -> String {
-  switch s.phase {
-  case "recording": return s.adding ? "Add context" : "Listening"
-  case "reading": return s.adding ? "Updating \(s.title)" : "Claude is reading"
-  case "failed": return "Not read yet"
-  case "skipped": return "Nothing logged"
-  default: return s.title
-  }
-}
-
-@available(iOS 18.0, *)
-private func hasFigure(_ s: ScreenshotActivityAttributes.ContentState) -> Bool {
-  s.amount > 0 && !["recording", "failed", "skipped"].contains(s.phase)
-}
-
-/// The Lock Screen, and the banner on a phone without the Island.
-@available(iOS 18.0, *)
-private struct LockView: View {
-  let context: ActivityViewContext<ScreenshotActivityAttributes>
+private struct Row: View {
+  let s: State
+  let startedAt: Date
 
   var body: some View {
-    let s = context.state
-    VStack(alignment: .leading, spacing: 12) {
-      HStack(alignment: .center, spacing: 12) {
-        PhaseIcon(state: s).font(.title2)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(heading(s)).font(.headline).lineLimit(1)
-          Text(caption(s)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+    HStack(spacing: 12) {
+      if s.phase == "recording" {
+        Waveform(levels: s.levels, slots: 36, bar: 3, gap: 3, tall: 30, dots: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        if let since = s.since { Clock(from: since, size: 26) }
+        Button(intent: StopVoiceIntent()) {
+          Ring {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+              .fill(red)
+              .frame(width: 20, height: 20)
+          }
         }
-        Spacer(minLength: 8)
-        if s.phase == "recording", let since = s.since {
-          Elapsed(from: since).font(.title3.weight(.semibold)).foregroundStyle(.red)
-        } else if hasFigure(s) {
-          Text(s.figure).font(.title3.weight(.semibold)).monospacedDigit()
-        } else if s.phase == "reading" {
-          Elapsed(from: context.attributes.startedAt).font(.subheadline).foregroundStyle(.secondary)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Done")
+      } else {
+        Mark(height: 24)
+        VStack(alignment: .leading, spacing: 1) {
+          Text(heading(s))
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(s.phase == "check" ? amber : .white)
+            .lineLimit(1)
+          let line = caption(s)
+          if !line.isEmpty {
+            Text(line)
+              .font(.system(size: 14))
+              .foregroundStyle(faint)
+              .lineLimit(["failed", "skipped"].contains(s.phase) ? 2 : 1)
+          }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Trailing(s: s, startedAt: startedAt)
       }
-      Actions(state: s)
     }
-    .padding(16)
-    .activityBackgroundTint(Color.black.opacity(0.55))
-    .activitySystemActionForegroundColor(.white)
-    .widgetURL(s.openURL)
+    .frame(minHeight: 46)
+  }
+}
+
+/// The closed Island's left: the waveform while listening, otherwise
+/// flow's script, with an amber dot when an entry needs a look.
+@available(iOS 18.0, *)
+private struct CompactLeading: View {
+  let s: State
+  var body: some View {
+    if s.phase == "recording" {
+      Waveform(levels: s.levels, slots: 11, bar: 2, gap: 2, tall: 14)
+    } else {
+      Mark(height: 16)
+        .overlay(alignment: .topTrailing) {
+          if s.phase == "check" {
+            Circle().fill(amber).frame(width: 8, height: 8).offset(x: 7, y: -2)
+          }
+        }
+    }
+  }
+}
+
+/// The closed Island's right: the timer, the spinner or the amount.
+@available(iOS 18.0, *)
+private struct CompactTrailing: View {
+  let s: State
+  let startedAt: Date
+  var body: some View {
+    switch s.phase {
+    case "recording":
+      if let since = s.since { Clock(from: since, size: 17) }
+    case "reading":
+      Spinner(from: s.since ?? startedAt)
+    case "logged", "check", "duplicate":
+      if s.amount > 0 {
+        Text(s.figure)
+          .font(.system(size: 15, weight: .semibold, design: .rounded))
+          .monospacedDigit()
+          .lineLimit(1)
+          .foregroundStyle(s.phase == "check" ? amber : s.phase == "duplicate" ? faint : .white)
+      }
+    case "failed":
+      Image(systemName: "exclamationmark.circle.fill").foregroundStyle(amber)
+    default:
+      EmptyView()
+    }
   }
 }
 
@@ -160,45 +290,33 @@ private struct LockView: View {
 struct ScreenshotLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: ScreenshotActivityAttributes.self) { context in
-      LockView(context: context)
+      // The Lock Screen, and the banner on a phone without the Island.
+      Row(s: context.state, startedAt: context.attributes.startedAt)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+        .activityBackgroundTint(Color.black.opacity(0.8))
+        .activitySystemActionForegroundColor(.white)
+        .widgetURL(context.state.openURL)
     } dynamicIsland: { context in
       let s = context.state
       return DynamicIsland {
-        DynamicIslandExpandedRegion(.leading) {
-          PhaseIcon(state: s).font(.title2).padding(.leading, 4)
-        }
-        DynamicIslandExpandedRegion(.trailing) {
-          if s.phase == "recording", let since = s.since {
-            Elapsed(from: since).font(.title3.weight(.semibold)).foregroundStyle(.red)
-          } else if hasFigure(s) {
-            Text(s.figure).font(.title3.weight(.semibold)).monospacedDigit().lineLimit(1)
-          }
-        }
-        DynamicIslandExpandedRegion(.center) {
-          VStack(spacing: 2) {
-            Text(heading(s)).font(.headline).lineLimit(1)
-            Text(caption(s)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-              .multilineTextAlignment(.center)
-          }
-        }
         DynamicIslandExpandedRegion(.bottom) {
-          Actions(state: s).padding(.top, 4)
+          Row(s: s, startedAt: context.attributes.startedAt)
+            .padding(.horizontal, 4)
         }
       } compactLeading: {
-        PhaseIcon(state: s)
+        CompactLeading(s: s)
       } compactTrailing: {
-        if s.phase == "recording", let since = s.since {
-          Elapsed(from: since).foregroundStyle(.red)
-        } else if s.phase == "reading" {
-          Elapsed(from: context.attributes.startedAt).foregroundStyle(flowPurple)
-        } else if hasFigure(s) {
-          Text(s.figure).monospacedDigit().lineLimit(1)
-        }
+        CompactTrailing(s: s, startedAt: context.attributes.startedAt)
       } minimal: {
-        PhaseIcon(state: s)
+        switch s.phase {
+        case "recording": Waveform(levels: s.levels, slots: 4, bar: 2, gap: 2, tall: 12)
+        case "reading": Spinner(from: s.since ?? context.attributes.startedAt)
+        default: Mark(height: 12)
+        }
       }
       .widgetURL(s.openURL)
-      .keylineTint(s.phase == "recording" ? .red : flowPurple)
+      .keylineTint(s.phase == "recording" ? red : s.phase == "check" ? amber : .white)
     }
   }
 }

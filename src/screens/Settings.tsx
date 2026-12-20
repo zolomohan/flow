@@ -805,11 +805,11 @@ function LogAnywhereCard() {
           <strong>Back Tap a screenshot.</strong> In Shortcuts, make a shortcut with Take
           Screenshot, then flow’s Read screenshot. Then in Settings → Accessibility → Touch →
           Back Tap, set Double Tap to it. Claude reads the screen and logs it, and the Dynamic
-          Island shows what went in, with Add context to correct it.
+          Island shows what went in. When something needs a look, Add context lets you say it.
         </p>
         <p className="setting-foot">
           <strong>Say an expense.</strong> Add flow’s Say an expense widget to the Home Screen,
-          or its control to Control Center or the Action button. Tap it, speak, and tap Done in
+          or its control to Control Center or the Action button. Tap it, speak, and tap stop in
           the Island.
         </p>
         <div className="setting-cta">
