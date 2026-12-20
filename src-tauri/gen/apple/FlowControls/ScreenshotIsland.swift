@@ -98,7 +98,8 @@
     static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
     /// The spinner: an Island only animates between updates, so while it
-    /// says reading the app turns it half a turn every half second.
+    /// says reading the app turns it once a second. Seldom, so iOS doesn't
+    /// throttle the Island and cut short the result's alert after it.
     @MainActor private static var spinners: [String: Task<Void, Never>] = [:]
 
     @MainActor static func spin(_ activity: Activity<ScreenshotActivityAttributes>?) {
@@ -106,7 +107,7 @@
       spinners[activity.id] = Task { @MainActor in
         defer { if Task.isCancelled == false { spinners[activity.id] = nil } }
         while !Task.isCancelled {
-          try? await Task.sleep(for: .milliseconds(500))
+          try? await Task.sleep(for: .seconds(1))
           if Task.isCancelled { return }
           var s = activity.content.state
           guard s.phase == "reading", activity.activityState == .active else { return }
@@ -138,6 +139,9 @@
     static func show(_ activity: Activity<ScreenshotActivityAttributes>?, _ state: State) async {
       guard let activity else { return }
       await stopSpinning(activity)
+      // A breath after the last turn, so the alert isn't folded into it
+      // and the Island stays open for Add context.
+      try? await Task.sleep(for: .milliseconds(300))
       let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(30 * 60))
       let alert = AlertConfiguration(
         title: "\(state.headline)",

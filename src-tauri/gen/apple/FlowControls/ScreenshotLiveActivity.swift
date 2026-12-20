@@ -48,7 +48,7 @@ private struct Mark: View {
 /// Claude reading: a ring that fills over the time a read takes.
 @available(iOS 18.0, *)
 private struct Spinner: View {
-  /// Half turns so far: the app ticks them (ScreenshotIsland.spin) and
+  /// Turns so far: the app ticks them (ScreenshotIsland.spin) and
   /// the Island animates from one to the next.
   let turns: Int
   var size: CGFloat
@@ -58,8 +58,8 @@ private struct Spinner: View {
       Circle()
         .trim(from: 0, to: 0.3)
         .stroke(Color.white, style: StrokeStyle(lineWidth: max(2, size * 0.12), lineCap: .round))
-        .rotationEffect(.degrees(Double(turns) * 180))
-        .animation(.linear(duration: 0.5), value: turns)
+        .rotationEffect(.degrees(Double(turns) * 360))
+        .animation(.linear(duration: 1), value: turns)
     }
     .frame(width: size, height: size)
   }
@@ -279,7 +279,7 @@ private struct Words: View {
           }
           .buttonStyle(.plain)
           Button(intent: StartVoiceIntent(addingTo: s.captureID)) {
-            Label("Add context", systemImage: "mic.fill")
+            Text("Add context")
               .font(.system(size: 15, weight: .semibold))
               .foregroundStyle(.black)
               .frame(maxWidth: .infinity)
@@ -305,17 +305,25 @@ private struct Listening: View {
       Waveform(levels: s.levels, slots: 34, bar: 3, gap: 3, tall: 26, dots: true)
         .frame(maxWidth: .infinity, alignment: .leading)
       if let since = s.since { Clock(from: since, size: 22) }
-      Button(intent: StopVoiceIntent()) {
-        Ring {
-          RoundedRectangle(cornerRadius: 5, style: .continuous)
-            .fill(red)
-            .frame(width: 17, height: 17)
-        }
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Done")
+      DoneButton()
     }
     .frame(minHeight: 40)
+  }
+}
+
+/// Stops listening: the red square in a ring, as in Voice Memos.
+@available(iOS 18.0, *)
+private struct DoneButton: View {
+  var body: some View {
+    Button(intent: StopVoiceIntent()) {
+      Ring {
+        RoundedRectangle(cornerRadius: 5, style: .continuous)
+          .fill(red)
+          .frame(width: 17, height: 17)
+      }
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Done")
   }
 }
 
@@ -398,22 +406,37 @@ struct ScreenshotLiveActivity: Widget {
       return DynamicIsland {
         // The icon top left and the amount top right, beside the camera;
         // the words below it. Listening is one row, with no icon.
+        // Listening is like Voice Memos: the waveform left of the camera,
+        // the timer and Done right of it, one row with nothing below.
         DynamicIslandExpandedRegion(.leading) {
-          if !listening { AppTile(size: 40).padding(.leading, 6).padding(.top, 2) }
+          if listening {
+            Waveform(levels: s.levels, slots: 18, bar: 3, gap: 3, tall: 26, dots: true)
+              .frame(maxHeight: .infinity)
+              .padding(.leading, 8)
+          } else {
+            AppTile(size: 40).padding(.leading, 6).padding(.top, 2)
+          }
         }
         DynamicIslandExpandedRegion(.trailing) {
-          if !listening {
+          if listening {
+            HStack(spacing: 10) {
+              if let since = s.since { Clock(from: since, size: 20) }
+              DoneButton()
+            }
+            .frame(maxHeight: .infinity)
+            .padding(.trailing, 6)
+          } else {
             Status(s: s, startedAt: context.attributes.startedAt)
               .padding(.trailing, 6)
               .padding(.top, 2)
           }
         }
         DynamicIslandExpandedRegion(.bottom) {
-          Group {
-            if listening { Listening(s: s) } else { Words(s: s) }
+          if !listening {
+            Words(s: s)
+              .padding(.horizontal, 6)
+              .padding(.top, 4)
           }
-          .padding(.horizontal, 6)
-          .padding(.top, 4)
         }
       } compactLeading: {
         CompactLeading(s: s)
