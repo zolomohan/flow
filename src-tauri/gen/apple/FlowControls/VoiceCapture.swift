@@ -57,12 +57,22 @@ struct StartVoiceIntent: AudioRecordingIntent, LiveActivityIntent {
 
   func perform() async throws -> some IntentResult {
     #if FLOW_APP
+      IslandLog.note("start ran in the app, adding to \(captureID ?? "nothing")")
       if !(await VoiceRecorder.allowed()) {
+        IslandLog.note("not allowed yet: \(VoiceRecorder.permissions())")
         throw needsToContinueInForegroundError("flow needs to ask to hear you, once.") {
           _ = await VoiceRecorder.askToHear()
         }
       }
-      try await VoiceRecorder.start(addingTo: captureID)
+      do {
+        try await VoiceRecorder.start(addingTo: captureID)
+        IslandLog.note("start finished")
+      } catch {
+        IslandLog.note("start threw: \(error)")
+        throw error
+      }
+    #else
+      IslandLog.note("start ran in the widget extension, which can't record")
     #endif
     return .result()
   }
@@ -75,6 +85,29 @@ struct StartVoiceIntent: AudioRecordingIntent, LiveActivityIntent {
   @available(iOS 18.0, *)
   extension StartVoiceIntent: ForegroundContinuableIntent {}
 #endif
+
+/// A few lines on what Add context and the voice widget did, in the App
+/// Group, where the app and the widget extension can both write. Read it
+/// off the phone with `xcrun devicectl device copy from --domain-type
+/// appGroupDataContainer --domain-identifier group.com.mohanraj.midas
+/// --source island.log`.
+enum IslandLog {
+  static func note(_ line: String) {
+    guard
+      let dir = FileManager.default.containerURL(
+        forSecurityApplicationGroupIdentifier: "group.com.mohanraj.midas")
+    else { return }
+    let url = dir.appendingPathComponent("island.log")
+    let data = Data("\(ISO8601DateFormatter().string(from: Date())) \(line)\n".utf8)
+    if let h = try? FileHandle(forWritingTo: url) {
+      _ = try? h.seekToEnd()
+      try? h.write(contentsOf: data)
+      try? h.close()
+    } else {
+      try? data.write(to: url)
+    }
+  }
+}
 
 /// The Island's Done: stops listening and sends what was said to Claude.
 @available(iOS 17.0, *)
@@ -105,6 +138,10 @@ struct StopVoiceIntent: LiveActivityIntent {
     private static var levels: [Int] = []
     /// Long enough for a sentence or three; it stops by itself after this.
     private static let longest: TimeInterval = 45
+
+    nonisolated static func permissions() -> String {
+      "microphone \(AVAudioApplication.shared.recordPermission.rawValue), speech \(SFSpeechRecognizer.authorizationStatus().rawValue)"
+    }
 
     nonisolated static func allowed() async -> Bool {
       AVAudioApplication.shared.recordPermission == .granted
@@ -154,6 +191,7 @@ struct StopVoiceIntent: LiveActivityIntent {
         // Say so in the Island rather than leave it listening to nothing:
         // the entry goes back to how it was, with why.
         let why = "flow couldn't listen (\(error.localizedDescription)). Open flow to add it there."
+        IslandLog.note("recorder failed: \(error)")
         if var back = adding, let a = activity {
           back.summary = why
           adding = nil
