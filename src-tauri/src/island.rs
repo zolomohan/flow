@@ -89,21 +89,26 @@ fn find(conn: &Connection, id: &str) -> R<Option<Capture>> {
 }
 
 /// Whether a waiting capture can go into the ledger as it stands, with
-/// nothing more than a tap: every field a posting needs, no split or share
-/// to look over, and nothing the resolver is unsure of beyond a confirm.
+/// nothing more than a tap: every field a posting needs, and nothing the
+/// resolver is unsure of beyond a confirm. A split is trusted as Claude read
+/// it, once every part has a category and the parts add up; the ledger
+/// checks the sum again when it is posted.
 fn complete(c: &Capture) -> bool {
     let kind = c.kind.as_deref().unwrap_or("");
+    let parts_filed = !c.splits.is_empty()
+        && c.splits.iter().all(|p| p.category_id.is_some())
+        && c.splits.iter().map(|p| p.amount).sum::<i64>() == c.amount;
     let filed = match kind {
-        "transfer" => c.to_account_id.is_some(),
-        "income" | "expense" => c.category_id.is_some(),
+        "transfer" => c.to_account_id.is_some() && c.splits.is_empty(),
+        "income" | "expense" => c.category_id.is_some() || parts_filed,
         _ => false,
     };
+    let split_ok = c.splits.is_empty() || parts_filed;
     c.status == "pending"
         && c.amount > 0
         && c.account_id.is_some()
         && filed
-        && c.splits.is_empty()
-        && c.shares.is_empty()
+        && split_ok
         && c.unresolved.iter().all(|u| u == "confirm")
 }
 
@@ -121,7 +126,12 @@ pub fn draft(conn: &Connection, id: &str, said: &str) -> R<Draft> {
     };
     let summary = match state {
         // Claude's note on what it guessed, if it left one; the figures say the rest.
-        "logged" => c.review.clone().map(|r| format!("{}.", r.trim_end_matches('.'))).unwrap_or_default(),
+        "logged" => c
+            .review
+            .clone()
+            .filter(|r| !r.trim().is_empty())
+            .map(|r| if r.ends_with('?') { r } else { format!("{}.", r.trim_end_matches('.')) })
+            .unwrap_or_default(),
         // One question you can answer by talking, not Claude's notes to itself.
         "check" => question(&c),
         _ => said.to_string(),
@@ -163,7 +173,9 @@ pub fn question(c: &Capture) -> String {
     }
     if c.kind.as_deref() == Some("transfer") && (c.to_account_id.is_none() || missing("destination")) {
         gaps.push("which account it went to");
-    } else if c.kind.as_deref() != Some("transfer") && (c.category_id.is_none() || missing("category")) {
+    } else if c.kind.as_deref() != Some("transfer")
+        && (missing("category") || (c.category_id.is_none() && c.splits.iter().all(|p| p.category_id.is_none())))
+    {
         gaps.push("what it was for");
     }
     match gaps.as_slice() {
@@ -174,6 +186,10 @@ pub fn question(c: &Capture) -> String {
         ["what it was for"] if !c.merchant.is_empty() => return format!("What was {} for?", c.merchant),
         ["what it was for"] => return "What was it for?".into(),
         [first @ .., last] => return format!("Say {} and {}.", first.join(", "), last),
+    }
+    // Claude's own question about what it guessed, when it asked one.
+    if let Some(review) = c.review.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
+        return review.to_string();
     }
     if !c.shares.is_empty() {
         let with: Vec<&str> = c.shares.iter().map(|s| s.counterparty.as_str()).collect();
@@ -210,8 +226,8 @@ pub fn input_for(conn: &Connection, id: &str) -> R<TransactionInput> {
             .occurred_at
             .unwrap_or_else(|| chrono::Local::now().format("%Y-%m-%dT%H:%M").to_string()),
         received_at: c.received_at,
-        splits: None,
-        shares: None,
+        splits: (!c.splits.is_empty()).then_some(c.splits),
+        shares: (!c.shares.is_empty()).then_some(c.shares),
         label_ids: None,
         refund_of: None,
         cashback: None,
@@ -228,7 +244,9 @@ pub fn file(conn: &Connection, said: &str, source: &str, reading: capture_ai::Re
     capture::save_asked(conn, &id, &capture::Asked { hold: true, ..Default::default() })?;
     let done = capture::file_reading(conn, &id, Ok(reading))?;
     if let Ok(input) = input_for(conn, &id) {
-        capture::post(conn, &id, input)?;
+        // A posting the ledger refuses (a split whose parts don't add up)
+        // waits in the Inbox like anything else that needs a look.
+        let _ = capture::post(conn, &id, input);
     }
     draft(conn, &id, &done.summary)
 }
@@ -488,6 +506,20 @@ mod tests {
         let not_a_payment = capture_ai::Reading { is_transaction: false, said: "A chat".into(), ..Default::default() };
         assert_eq!(file(&conn, "A screenshot", "image", not_a_payment.clone()).unwrap().state, "check");
         assert_eq!(file(&conn, "what's the time", "voice", not_a_payment).unwrap().state, "skipped");
+    }
+
+    #[test]
+    fn a_split_claude_is_sure_of_is_logged_with_its_parts() {
+        let conn = book();
+        let mut r = reading(&conn, 450.0);
+        r.splits = vec![
+            capture_ai::ReadSplit { amount: 300.0, category: Some(category(&conn)), note: Some("Oil".into()) },
+            capture_ai::ReadSplit { amount: 150.0, category: Some(category(&conn)), note: Some("Fee".into()) },
+        ];
+        let draft = file(&conn, "A screenshot", "image", r).unwrap();
+        assert_eq!(draft.state, "logged");
+        let t = db::get_transaction(&conn, draft.transaction_id.as_deref().unwrap()).unwrap();
+        assert_eq!(t.splits.len(), 2);
     }
 
     #[test]

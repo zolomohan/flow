@@ -2985,7 +2985,9 @@ pub fn file_reading(
         Err(_) => String::new(),
     };
     conn.execute("UPDATE captures SET review = ?2 WHERE id = ?1", params![id, review]).map_err(oops)?;
-    let because = |fallback: String| if review.is_empty() { fallback } else { format!("{review}.") };
+    // Claude's review is a question now; a note from before still gets its full stop.
+    let stop = if review.ends_with('?') || review.ends_with('!') { "" } else { "." };
+    let because = |fallback: String| if review.is_empty() { fallback } else { format!("{review}{stop}") };
 
     let (spoken, sure, failed) = match &reading {
         Ok(r) => {
@@ -3065,8 +3067,37 @@ pub fn file_reading(
         ],
     )
     .map_err(oops)?;
-    // A bill divided between categories or people is never posted unseen:
-    // who owes what is a debt in someone's name, and worth a look first.
+    // A bill divided between categories or people is trusted as Claude read
+    // it, like any other reading: posted when it is complete and Claude is
+    // sure, with its parts. It waits only when a part has no category, the
+    // parts don't add up, or the ledger refuses it.
+    let parts_filed = splits.iter().all(|p| p.category_id.is_some())
+        && (splits.is_empty() || splits.iter().map(|p| p.amount).sum::<Paise>() == r.amount);
+    if (!splits.is_empty() || !shares.is_empty())
+        && parts_filed
+        && !hold
+        && failed.is_none()
+        && r.unresolved.iter().all(|u| u == "category" && !splits.is_empty())
+        && r.amount > 0
+        && r.account_id.is_some()
+        && sure
+        && auto(conn)?
+    {
+        let mut input = input_from(&r);
+        input.splits = (!splits.is_empty()).then(|| splits.clone());
+        input.shares = (!shares.is_empty()).then(|| shares.clone());
+        if let Ok(tx) = post(conn, id, input) {
+            let figure = format!("₹{:.2}", r.amount as f64 / 100.0);
+            let figure = figure.strip_suffix(".00").unwrap_or(&figure).to_string();
+            let what = if r.merchant.is_empty() { String::new() } else { format!(" at {}", r.merchant) };
+            return Ok(Ingested {
+                id: id.into(),
+                status: "posted".into(),
+                transaction_id: Some(tx.id),
+                summary: format!("Logged {figure}{what}, split."),
+            });
+        }
+    }
     if !splits.is_empty() || !shares.is_empty() {
         let with: Vec<&str> = shares.iter().map(|s| s.counterparty.as_str()).collect();
         let what = if with.is_empty() { "Split".to_string() } else { format!("Split with {}", with.join(", ")) };
@@ -3074,7 +3105,7 @@ pub fn file_reading(
         let summary = if review.is_empty() {
             format!("{what}: waiting in the Inbox for you to check.")
         } else {
-            format!("{what}. {review}.")
+            format!("{what}. {review}{stop}")
         };
         return done("pending", None, &unresolved, summary);
     }

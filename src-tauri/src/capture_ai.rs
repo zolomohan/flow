@@ -278,13 +278,14 @@ you. Spell people as the People list does. Otherwise an empty list.\n\
 - duplicate_of: the id of a recent posting that is the same payment (same amount, same \
 counterparty or account, within a day or two), or null.\n\
 - sure is true only when the amount, account and category are all clear from the capture \
-and the book, with no guessing between options.\n\
-- review: when sure is false, or when the capture is split or shared, or when is_transaction \
-is false, one short plain sentence telling whoever checks it what to look at. Say what is \
-missing (\"No account: the screenshot doesn't show how it was paid.\"), what was guessed \
-(\"Guessed Groceries; it could be Household.\"), or, when it all looks right and only wants \
-a second look, say just that (\"Looks right, just a second look at the items.\"). No more \
-than about 15 words. An empty string when sure is true and there is nothing to check.\n\
+and the book, with no guessing between options. A split or a share is no reason in itself to \
+be unsure: when every part's category is clear too, sure is true.\n\
+- review: when sure is false, or when is_transaction is false, one short question to the \
+person that they can answer in a few words, about the one thing that matters most. Ask about \
+what is missing (\"Which card or account did you pay with?\") or name what was guessed \
+(\"Paid with the Swiggy HDFC card?\", \"Is the engine oil Vehicle > Lube?\"). Plain words, no \
+notes to yourself, no abbreviations, no more than about 12 words. An empty string when sure \
+is true.\n\
 - What the person added beside a picture is theirs: follow it over what the picture shows.\n\n\
 Accounts:\n{}\n\nExpense categories:\n{}\n\nIncome categories:\n{}\n\nKnown merchants:\n{}\n\n\
 People and how money with them is filed:\n{}",
