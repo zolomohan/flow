@@ -163,6 +163,8 @@ struct StopVoiceIntent: LiveActivityIntent {
   /// Add context and the voice widget can listen from the Island.
   @_cdecl("flow_voice_launched")
   public func flowVoiceLaunched() {
+    // The Watch's Say an expense sends its recordings here (WatchLink.swift).
+    if #available(iOS 17.0, *) { WatchLink.activate() }
     NotificationCenter.default.addObserver(
       forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
     ) { _ in

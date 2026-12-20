@@ -185,15 +185,20 @@
 
     /// Reads what was said into the Island, which is already up (recording).
     static func say(_ words: String, activity: Activity<ScreenshotActivityAttributes>?) async {
+      await show(activity, await said(words))
+    }
+
+    /// What Claude made of the words, as the Island (or the Watch) shows it.
+    static func said(_ words: String) async -> State {
       let result = await call(flow_island_say, words)
       switch result {
-      case .success(let draft): await show(activity, state(draft))
+      case .success(let draft): return state(draft)
       case .failure(let error):
         // The words are kept for flow to read when it opens.
         try? leaveForFlow(text: words, files: [])
         var s = State(phase: "failed", summary: "\(error.localizedDescription) flow will read it when you open it.")
         s.merchant = words
-        await show(activity, s)
+        return s
       }
     }
 
@@ -206,19 +211,24 @@
     /// Add context: Claude reads the screenshot or the first words again
     /// with what was just said, and the same entry is changed to match.
     static func amend(_ was: State, words: String, activity: Activity<ScreenshotActivityAttributes>?) async {
+      await show(activity, await amended(was, words: words))
+    }
+
+    /// The entry as it stands once what was added has been read.
+    static func amended(_ was: State, words: String) async -> State {
       let result = await call {
         was.captureID.withCString { id in
           words.withCString { w in was.picture.withCString { p in flow_island_amend(id, w, p) } }
         }
       }
       switch result {
-      case .success(let draft): await show(activity, state(draft, picture: was.picture))
+      case .success(let draft): return state(draft, picture: was.picture)
       case .failure(let error):
         var s = was
         s.adding = false
         s.since = nil
         s.summary = "\(error.localizedDescription) It's kept as it was."
-        await show(activity, s)
+        return s
       }
     }
 

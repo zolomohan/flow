@@ -28,6 +28,29 @@ changed** to match, and logged once it's complete. Tapping anywhere else
 opens flow on the entry. A payment that is already in the book isn't logged
 twice.
 
+## From the Apple Watch
+
+**Say an expense** is on the Watch too, for the Action button on an Apple
+Watch Ultra. Press it and flow opens on the Watch listening: the same red
+waveform, timer and stop. Say what you spent; it stops by itself when you
+pause, or press the Action button again. The recording goes to flow on the
+iPhone, which turns it into words, has Claude read them and logs it, just
+as from the Island, and the Watch shows what went in. **Logged** gets a
+green tick and a tap on the wrist. What needs a look shows Claude's question
+in amber with **Add context** (say what's missing, and the same entry is
+changed) and **Dismiss** (it stays in the Inbox as it is).
+
+The iPhone has to be in reach (Bluetooth or the same Wi-Fi). Out of reach,
+the recording waits on the Watch and goes when it can.
+
+Set it up on the Watch: **Settings → Action Button → Controls → flow → Say
+an expense**. (Or **Shortcut → Say an expense**, if Controls isn't offered.)
+The first press asks for the microphone.
+
+The Watch app is `FlowWatch/` (Capture.swift records and talks to the
+iPhone), its control is `FlowWatchControls/`, and the iPhone's side is
+`FlowControls/WatchLink.swift`.
+
 ## Setting it up (once)
 
 **Back Tap**
