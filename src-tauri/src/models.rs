@@ -222,7 +222,7 @@ pub struct TransactionSplit {
     pub category_group_name: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TransactionSplitInput {
     pub id: Option<String>,
@@ -248,7 +248,7 @@ pub struct TransactionShare {
     pub settled: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TransactionShareInput {
     /// The debt this share already is, when the split is being edited.
@@ -356,7 +356,7 @@ pub struct LabelInput {
 /// the book managed to make of them. Everything the resolver worked out is
 /// optional, because a capture waiting for a person is precisely one where
 /// something could not be worked out.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Capture {
     pub id: String,

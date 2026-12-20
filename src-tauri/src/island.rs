@@ -112,6 +112,23 @@ fn complete(c: &Capture) -> bool {
         && c.unresolved.iter().all(|u| u == "confirm")
 }
 
+/// The category beside the account. A bill split into parts has no one
+/// category (the first part's would be wrong), so it says how many parts,
+/// and one shared with people how many ways.
+fn category_line(c: &Capture) -> String {
+    let ways = c.shares.len() + 1;
+    match (c.splits.len(), c.shares.is_empty()) {
+        (0, true) => match (&c.category_group_name, &c.category_name) {
+            (_, None) => String::new(),
+            (Some(g), Some(n)) if g != n => format!("{g} › {n}"),
+            (_, Some(n)) => n.clone(),
+        },
+        (0, false) => format!("Split {ways} ways"),
+        (n, true) => format!("{n} items"),
+        (n, false) => format!("{n} items, split {ways} ways"),
+    }
+}
+
 /// The Island's view of one capture. `said` is what filing it said, kept
 /// for a capture that needs a look.
 pub fn draft(conn: &Connection, id: &str, said: &str) -> R<Draft> {
@@ -136,11 +153,7 @@ pub fn draft(conn: &Connection, id: &str, said: &str) -> R<Draft> {
         "check" => question(&c),
         _ => said.to_string(),
     };
-    let category = match (&c.category_group_name, &c.category_name) {
-        (_, None) => String::new(),
-        (Some(g), Some(n)) if g != n => format!("{g} › {n}"),
-        (_, Some(n)) => n.clone(),
-    };
+    let category = category_line(&c);
     Ok(Draft {
         capture_id: c.id.clone(),
         state: state.into(),
@@ -479,6 +492,17 @@ mod tests {
             sure: true,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_split_bill_counts_its_parts_instead_of_naming_one() {
+        let mut c = Capture { category_name: Some("Lube".into()), ..Default::default() };
+        assert_eq!(category_line(&c), "Lube");
+        c.splits = vec![Default::default(), Default::default(), Default::default()];
+        assert_eq!(category_line(&c), "3 items");
+        c.splits.clear();
+        c.shares = vec![Default::default()];
+        assert_eq!(category_line(&c), "Split 2 ways");
     }
 
     #[test]
