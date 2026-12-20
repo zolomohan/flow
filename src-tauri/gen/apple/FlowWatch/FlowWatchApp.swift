@@ -56,7 +56,7 @@ private struct Ready: View {
       Button {
         capture.press()
       } label: {
-        Image(systemName: "mic.fill")
+        Image(systemName: "indianrupeesign")
           .font(.system(size: 34, weight: .semibold))
           .foregroundStyle(.white)
           .frame(width: 84, height: 84)

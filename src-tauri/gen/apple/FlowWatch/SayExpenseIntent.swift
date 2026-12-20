@@ -36,7 +36,7 @@ struct SayExpenseIntent: AppIntent {
         intent: SayExpenseIntent(),
         phrases: ["Log expense in \(.applicationName)", "Log an expense in \(.applicationName)"],
         shortTitle: "Log Expense",
-        systemImageName: "mic.fill")
+        systemImageName: "indianrupeesign")
     }
   }
 #endif

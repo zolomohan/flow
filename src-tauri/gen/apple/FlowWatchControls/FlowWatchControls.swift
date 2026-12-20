@@ -16,7 +16,7 @@ struct SayExpenseControl: ControlWidget {
   var body: some ControlWidgetConfiguration {
     StaticControlConfiguration(kind: "com.mohanraj.midas.watchkitapp.controls.say-expense") {
       ControlWidgetButton(action: SayExpenseIntent()) {
-        Label("Log Expense", systemImage: "mic.fill")
+        Label("Log Expense", systemImage: "indianrupeesign")
       }
     }
     .displayName("Log Expense")
