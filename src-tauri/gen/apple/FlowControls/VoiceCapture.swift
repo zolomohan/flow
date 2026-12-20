@@ -338,9 +338,21 @@ struct StopVoiceIntent: LiveActivityIntent {
     /// The waveform: a bar for every quarter second, the loudest of the
     /// two readings in it, sent to the Island twice a second (often enough
     /// to look live, seldom enough for iOS to keep up).
+    /// Also listens for the end: once you have said something, a pause of
+    /// `pause` seconds is taken as Done, so you needn't tap stop. Quiet is
+    /// judged against how loud you were, so a noisy room still ends.
+    private static let pause: TimeInterval = 1.6
+    /// Nothing said at all in this long, and it stops (and says nothing was
+    /// heard) rather than waiting out the 45 seconds.
+    private static let nothingSaid: TimeInterval = 8
+
     private static func listen() async {
       var tick = 0
       var loudest = 0
+      var peak = 0
+      var heard = false
+      var quietFor: TimeInterval = 0
+      let step: TimeInterval = 0.125
       while !Task.isCancelled, let r = recorder {
         try? await Task.sleep(for: .milliseconds(125))
         r.updateMeters()
@@ -349,6 +361,20 @@ struct StopVoiceIntent: LiveActivityIntent {
         let level = Int((max(0, min(1, (db + 50) / 40)) * 100).rounded())
         loudest = max(loudest, level)
         tick += 1
+
+        // Speaking is anything well above the room; quiet is under a third
+        // of the loudest so far (and never above a fair speaking level).
+        peak = max(peak, level)
+        if level >= 35 { heard = true }
+        let quiet = level < min(30, max(12, peak / 3))
+        quietFor = quiet ? quietFor + step : 0
+        let elapsed = Double(tick) * step
+        if (heard && quietFor >= pause) || (!heard && elapsed >= nothingSaid) {
+          // In a task of its own: finish() cancels this one.
+          Task { await finish() }
+          return
+        }
+
         guard tick % 2 == 0 else { continue }
         levels.append(loudest)
         loudest = 0
