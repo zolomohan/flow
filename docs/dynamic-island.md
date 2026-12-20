@@ -30,7 +30,7 @@ twice.
 
 ## From the Apple Watch
 
-**Say an expense** is on the Watch too, for the Action button on an Apple
+**Log Expense** is Say an expense on the Watch, for the Action button on an Apple
 Watch Ultra. Press it and flow opens on the Watch listening: the same red
 waveform, timer and stop. Say what you spent; it stops by itself when you
 pause, or press the Action button again. The recording goes to flow on the
@@ -43,9 +43,11 @@ changed) and **Dismiss** (it stays in the Inbox as it is).
 The iPhone has to be in reach (Bluetooth or the same Wi-Fi). Out of reach,
 the recording waits on the Watch and goes when it can.
 
-Set it up on the Watch: **Settings → Action Button → Controls → flow → Say
-an expense**. (Or **Shortcut → Say an expense**, if Controls isn't offered.)
-The first press asks for the microphone.
+Set it up on the Watch: **Settings → Action Button → Action → Control**,
+then the **Control** row → **All Controls → flow → Log Expense** (not the
+flow under "From Your iPhone", which listens on the phone). The first press
+asks for the microphone. Once it's logged, flow closes back to the watch
+face after a few seconds.
 
 The Watch app is `FlowWatch/` (Capture.swift records and talks to the
 iPhone), its control is `FlowWatchControls/`, and the iPhone's side is

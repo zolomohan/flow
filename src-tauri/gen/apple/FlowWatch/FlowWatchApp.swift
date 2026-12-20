@@ -2,7 +2,7 @@ import SwiftUI
 import WatchKit
 
 /*
- flow on the Apple Watch: Say an expense, from the Action button.
+ flow on the Apple Watch: Log Expense, from the Action button.
 
  One screen that follows Capture (Capture.swift) the way the Dynamic Island
  follows the iPhone's listening: a red waveform, timer and stop while
@@ -63,8 +63,8 @@ private struct Ready: View {
           .background(flowPurple, in: Circle())
       }
       .buttonStyle(.plain)
-      .accessibilityLabel("Say an expense")
-      Text("Say an expense").font(.headline)
+      .accessibilityLabel("Log Expense")
+      Text("Log Expense").font(.headline)
       Text("Or press the Action button").font(.footnote).foregroundStyle(faint)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)

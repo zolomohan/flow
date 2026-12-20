@@ -4,7 +4,7 @@ import WatchConnectivity
 import WatchKit
 
 /*
- Say an expense on the Watch: records, sends the recording to flow on the
+ Log Expense on the Watch: records, sends the recording to flow on the
  iPhone, and shows what came back.
 
  The iPhone does the rest, as it does for the Dynamic Island

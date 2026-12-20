@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 /*
- flow's control on the Apple Watch: Say an expense. Put it on the Action
+ flow's control on the Apple Watch: Log Expense. Put it on the Action
  button (Settings → Action Button on the Watch), in Control Center or in
  the Smart Stack. It opens flow on the Watch listening (SayExpenseIntent,
  FlowWatch/), and pressing it again while listening is Done.
@@ -16,10 +16,10 @@ struct SayExpenseControl: ControlWidget {
   var body: some ControlWidgetConfiguration {
     StaticControlConfiguration(kind: "com.mohanraj.midas.watchkitapp.controls.say-expense") {
       ControlWidgetButton(action: SayExpenseIntent()) {
-        Label("Say an expense", systemImage: "mic.fill")
+        Label("Log Expense", systemImage: "mic.fill")
       }
     }
-    .displayName("Say an expense")
+    .displayName("Log Expense")
     .description("flow listens on your Watch. Claude logs what you say.")
   }
 }
