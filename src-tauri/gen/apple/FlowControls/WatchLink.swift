@@ -78,6 +78,11 @@
         // The entry stays in the Inbox as it is; an Island for it goes.
         guard let capture = message["capture"] as? String else { return }
         Task { _ = try? await DismissIslandIntent(captureID: capture).perform() }
+      case "wake":
+        // A recording too long for a message is coming as a file, which
+        // doesn't wake flow by itself: stay up for it to arrive.
+        IslandLog.note("watch: woken for a file")
+        ScreenshotIsland.running { try? await Task.sleep(for: .seconds(20)) }
       default:
         break
       }

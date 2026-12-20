@@ -164,6 +164,10 @@ final class Capture: NSObject, ObservableObject {
     var heard = false
     var quietFor: TimeInterval = 0
     let step: TimeInterval = 0.125
+    // The room's own level: the quietest of the last 3 s. A pause is
+    // measured against it, so a street or a TV in the background doesn't
+    // keep it listening to the 45 s limit.
+    var recent: [Int] = []
     while !Task.isCancelled, let r = recorder {
       try? await Task.sleep(for: .milliseconds(125))
       r.updateMeters()
@@ -172,8 +176,11 @@ final class Capture: NSObject, ObservableObject {
       loudest = max(loudest, level)
       peak = max(peak, level)
       tick += 1
-      if level >= 35 { heard = true }
-      let quiet = level < min(30, max(12, peak / 3))
+      recent.append(level)
+      if recent.count > 24 { recent.removeFirst() }
+      let floor = recent.min() ?? 0
+      if level >= max(35, floor + 20) { heard = true }
+      let quiet = level < max(12, floor + (peak - floor) * 2 / 5)
       quietFor = quiet ? quietFor + step : 0
       let elapsed = Double(tick) * step
       if (heard && quietFor >= pause) || (!heard && elapsed >= nothingSaid) || elapsed >= longest {
@@ -225,6 +232,11 @@ final class Capture: NSObject, ObservableObject {
       // Taken in the next time flow runs on the iPhone; the file has to
       // stay until it has gone, so it's left to the temporary folder.
       session.transferFile(url, metadata: about)
+      // A file doesn't wake flow on the iPhone; a message does, and once
+      // it's running the file comes straight in.
+      if session.isReachable {
+        session.sendMessage(["kind": "wake"], replyHandler: { _ in }, errorHandler: nil)
+      }
       Task { @MainActor in
         if self.current == id, self.phase == .sending { self.phase = .queued }
       }
