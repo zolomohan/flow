@@ -272,7 +272,9 @@ struct StopVoiceIntent: LiveActivityIntent {
     /// The microphone, recording to a temporary file.
     private static func startRecording() throws -> AVAudioRecorder {
       let session = AVAudioSession.sharedInstance()
-      try session.setCategory(.record, mode: .spokenAudio)
+      // `.spokenAudio` is a playback mode: with `.record` iOS refuses it with
+      // OSStatus -50 (a bad parameter), and nothing records.
+      try session.setCategory(.record, mode: .default)
       try session.setActive(true)
       let file = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a")
       let settings: [String: Any] = [
