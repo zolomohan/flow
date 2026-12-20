@@ -93,14 +93,15 @@ struct StartVoiceIntent: AudioRecordingIntent, LiveActivityIntent {
 /// Group, where the app and the widget extension can both write. Read it
 /// off the phone with `xcrun devicectl device copy from --domain-type
 /// appGroupDataContainer --domain-identifier group.com.mohanraj.midas
-/// --source island.log`.
+/// --source Library/island.log`.
 enum IslandLog {
   static func note(_ line: String) {
     guard
       let dir = FileManager.default.containerURL(
         forSecurityApplicationGroupIdentifier: "group.com.mohanraj.midas")
     else { return }
-    let url = dir.appendingPathComponent("island.log")
+    // Under Library: the only part of the App Group devicectl can read.
+    let url = dir.appendingPathComponent("Library/island.log")
     let data = Data("\(ISO8601DateFormatter().string(from: Date())) \(line)\n".utf8)
     if let h = try? FileHandle(forWritingTo: url) {
       _ = try? h.seekToEnd()
