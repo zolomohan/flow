@@ -282,11 +282,16 @@ final class Capture: NSObject, ObservableObject {
     case "failed": device.play(.failure)
     default: device.play(.click)
     }
-    // Nothing to do on a logged entry: back to ready after a while.
+    // Nothing to do on a logged entry: it shows long enough to glance at,
+    // then flow closes and the watch face is back, as after a timer. watchOS
+    // has no call for that; ending the app is the one way, and nothing is
+    // left to send by then. Anything else waits to be read, then resets.
     guard s.phase != "check" else { return }
+    let done = s.phase == "logged" || s.phase == "duplicate"
     waiting = Task {
-      try? await Task.sleep(for: .seconds(8))
+      try? await Task.sleep(for: .seconds(done ? 3 : 8))
       guard !Task.isCancelled, phase == .result(s) else { return }
+      if done { exit(0) }
       reset()
     }
   }
