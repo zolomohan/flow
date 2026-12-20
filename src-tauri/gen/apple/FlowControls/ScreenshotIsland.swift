@@ -268,7 +268,7 @@
   }
 
   /// "Read screenshot": what Back Tap's Shortcut runs after Take Screenshot.
-  @available(iOS 17.0, *)
+  @available(iOS 18.0, *)
   struct ReadScreenshotIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Read screenshot"
     static var description = IntentDescription(

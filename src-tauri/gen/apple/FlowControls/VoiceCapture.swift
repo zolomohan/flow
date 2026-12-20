@@ -64,6 +64,14 @@ struct StartVoiceIntent: AudioRecordingIntent {
   }
 }
 
+#if FLOW_APP
+  /// Lets the first run open flow to ask for the microphone, then listen.
+  /// Only the app may continue in the foreground, so the widget's copy of
+  /// this intent leaves it out.
+  @available(iOS 18.0, *)
+  extension StartVoiceIntent: ForegroundContinuableIntent {}
+#endif
+
 /// The Island's Done: stops listening and sends what was said to Claude.
 @available(iOS 17.0, *)
 struct StopVoiceIntent: LiveActivityIntent {
