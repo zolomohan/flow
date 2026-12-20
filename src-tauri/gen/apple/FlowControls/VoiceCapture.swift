@@ -175,7 +175,7 @@ struct StopVoiceIntent: LiveActivityIntent {
   @available(iOS 17.0, *)
   @MainActor
   enum VoiceRecorder {
-    private static var recorder: AVAudioRecorder?
+    private static var recorder: Mic?
     private static var activity: Activity<ScreenshotActivityAttributes>?
     /// Adding context: the Island as it stood before listening.
     private static var adding: ScreenshotActivityAttributes.ContentState?
@@ -282,9 +282,9 @@ struct StopVoiceIntent: LiveActivityIntent {
         adding = nil
         activity = ScreenshotIsland.start("recording")
       }
-      let r: AVAudioRecorder
+      let r: Mic
       do {
-        r = try startRecording()
+        r = try Mic.open()
       } catch {
         // Say so in the Island rather than leave it listening to nothing:
         // the entry goes back to how it was, with why.
@@ -312,29 +312,6 @@ struct StopVoiceIntent: LiveActivityIntent {
       }
     }
 
-    /// The microphone, recording to a temporary file.
-    private static func startRecording() throws -> AVAudioRecorder {
-      let session = AVAudioSession.sharedInstance()
-      // `.spokenAudio` is a playback mode: with `.record` iOS refuses it with
-      // OSStatus -50 (a bad parameter), and nothing records. From the
-      // background, iOS only activates a session that mixes with others
-      // (`.mixWithOthers`, which only `.playAndRecord` takes for recording);
-      // a session that would interrupt is refused.
-      try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
-      try session.setActive(true)
-      let file = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a")
-      let settings: [String: Any] = [
-        AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-        AVSampleRateKey: 16_000,
-        AVNumberOfChannelsKey: 1,
-        AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
-      ]
-      let r = try AVAudioRecorder(url: file, settings: settings)
-      r.isMeteringEnabled = true
-      guard r.record() else { throw IslandError.message("the recorder wouldn't start") }
-      return r
-    }
-
     /// The waveform: a bar for every quarter second, the loudest of the
     /// two readings in it, sent to the Island twice a second (often enough
     /// to look live, seldom enough for iOS to keep up).
@@ -355,9 +332,8 @@ struct StopVoiceIntent: LiveActivityIntent {
       let step: TimeInterval = 0.125
       while !Task.isCancelled, let r = recorder {
         try? await Task.sleep(for: .milliseconds(125))
-        r.updateMeters()
         // Speech sits around -30 to -10 dB; a quiet room near -50.
-        let db = r.averagePower(forChannel: 0)
+        let db = r.power()
         let level = Int((max(0, min(1, (db + 50) / 40)) * 100).rounded())
         loudest = max(loudest, level)
         tick += 1
@@ -472,6 +448,125 @@ struct StopVoiceIntent: LiveActivityIntent {
           }
         }
       }
+    }
+  }
+
+  /// The microphone, recording to a temporary file.
+  ///
+  /// Through Apple's voice processing where iOS allows it: the same unit
+  /// calls use, which cuts background noise, evens out the level, and puts
+  /// Mic Mode in Control Center while flow listens, so Voice Isolation can
+  /// be chosen there (iOS remembers it for flow; no app can choose it
+  /// itself). Where it won't start, a plain recorder, as before.
+  @available(iOS 17.0, *)
+  final class Mic {
+    let url: URL
+    private var engine: AVAudioEngine?
+    private var recorder: AVAudioRecorder?
+    private let lock = NSLock()
+    private var lastPower: Float = -160
+
+    private init(url: URL) { self.url = url }
+
+    static func open() throws -> Mic {
+      let session = AVAudioSession.sharedInstance()
+      // `.spokenAudio` is a playback mode: with `.record` iOS refuses it with
+      // OSStatus -50 (a bad parameter), and nothing records. From the
+      // background, iOS only activates a session that mixes with others
+      // (`.mixWithOthers`, which only `.playAndRecord` takes for recording);
+      // a session that would interrupt is refused.
+      try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
+      try session.setActive(true)
+      do {
+        let mic = try processed()
+        IslandLog.note("mic: voice processing")
+        return mic
+      } catch {
+        IslandLog.note("mic: voice processing failed (\(error)), plain recorder instead")
+        return try plain()
+      }
+    }
+
+    /// Voice processing, written as mono to a .caf the speech recogniser reads.
+    private static func processed() throws -> Mic {
+      let engine = AVAudioEngine()
+      let input = engine.inputNode
+      try input.setVoiceProcessingEnabled(true)
+      let format = input.outputFormat(forBus: 0)
+      // Voice processing can hand over more than one channel; the first is
+      // the voice.
+      guard
+        let mono = AVAudioFormat(
+          commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate, channels: 1, interleaved: false)
+      else { throw IslandError.message("no mono format") }
+      let mic = Mic(url: FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).caf"))
+      let file = try AVAudioFile(
+        forWriting: mic.url, settings: mono.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+      input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak mic] buffer, _ in
+        guard let mic, let from = buffer.floatChannelData?[0],
+          let out = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: buffer.frameLength),
+          let to = out.floatChannelData?[0]
+        else { return }
+        let n = Int(buffer.frameLength)
+        out.frameLength = buffer.frameLength
+        var sum: Float = 0
+        for i in 0..<n {
+          to[i] = from[i]
+          sum += from[i] * from[i]
+        }
+        try? file.write(from: out)
+        let rms = n > 0 ? (sum / Float(n)).squareRoot() : 0
+        let db = rms > 0 ? 20 * log10(rms) : -160
+        mic.lock.lock()
+        mic.lastPower = db
+        mic.lock.unlock()
+      }
+      engine.prepare()
+      do {
+        try engine.start()
+      } catch {
+        input.removeTap(onBus: 0)
+        try? input.setVoiceProcessingEnabled(false)
+        throw error
+      }
+      mic.engine = engine
+      return mic
+    }
+
+    private static func plain() throws -> Mic {
+      let mic = Mic(url: FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a"))
+      let settings: [String: Any] = [
+        AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+        AVSampleRateKey: 16_000,
+        AVNumberOfChannelsKey: 1,
+        AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
+      ]
+      let r = try AVAudioRecorder(url: mic.url, settings: settings)
+      r.isMeteringEnabled = true
+      guard r.record() else { throw IslandError.message("the recorder wouldn't start") }
+      mic.recorder = r
+      return mic
+    }
+
+    /// How loud it is now, in dB (0 is full scale).
+    func power() -> Float {
+      if let recorder {
+        recorder.updateMeters()
+        return recorder.averagePower(forChannel: 0)
+      }
+      lock.lock()
+      defer { lock.unlock() }
+      return lastPower
+    }
+
+    func stop() {
+      recorder?.stop()
+      if let engine {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        try? engine.inputNode.setVoiceProcessingEnabled(false)
+      }
+      engine = nil
     }
   }
 #endif
