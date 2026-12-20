@@ -36,6 +36,7 @@
 		C4FFCAF6978BF5C822AB5487 /* ScreenshotLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */; };
 		DA940F7E899DA6F10AED7893 /* FlowWordmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F5D6641FCD9C6D62C5BEE78 /* FlowWordmark.swift */; };
 		F5238736274A29181410CFA5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D93928F4979303A6B65436A5 /* Assets.xcassets */; };
+		D30E9DF454F7D45272FE6F94 /* GeneralSans-Semibold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 13E95994F6982687C0CD194B /* GeneralSans-Semibold.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -146,6 +147,7 @@
 		388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotLiveActivity.swift; sourceTree = "<group>"; };
 		3F5D6641FCD9C6D62C5BEE78 /* FlowWordmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowWordmark.swift; sourceTree = "<group>"; };
 		D93928F4979303A6B65436A5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		13E95994F6982687C0CD194B /* GeneralSans-Semibold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "GeneralSans-Semibold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -198,6 +200,7 @@
 			children = (
 				D93928F4979303A6B65436A5 /* Assets.xcassets */,
 				38E8184A26AAB2F0BA25A737 /* FlowControls.entitlements */,
+				13E95994F6982687C0CD194B /* GeneralSans-Semibold.ttf */,
 				4853F82B4B2C9B627BF47532 /* FlowControls.swift */,
 				629E0F2A3B3A3A1371AEBEBC /* Info.plist */,
 				92F3FB60ECA85E978EF49C54 /* OpenQuickChatIntent.swift */,
@@ -474,6 +477,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F5238736274A29181410CFA5 /* Assets.xcassets in Resources */,
+				D30E9DF454F7D45272FE6F94 /* GeneralSans-Semibold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -122,6 +122,8 @@ pub fn draft(conn: &Connection, id: &str, said: &str) -> R<Draft> {
     let summary = match state {
         // Claude's note on what it guessed, if it left one; the figures say the rest.
         "logged" => c.review.clone().map(|r| format!("{}.", r.trim_end_matches('.'))).unwrap_or_default(),
+        // One question you can answer by talking, not Claude's notes to itself.
+        "check" => question(&c),
         _ => said.to_string(),
     };
     let category = match (&c.category_group_name, &c.category_name) {
@@ -141,6 +143,49 @@ pub fn draft(conn: &Connection, id: &str, said: &str) -> R<Draft> {
         summary,
         transaction_id: c.transaction_id.clone(),
     })
+}
+
+/// What a capture waiting in the Inbox needs from you, as one plain question
+/// that Add context can answer: the Island shows it over that button.
+/// Claude's own note ("split. account assumed swiggy; category guessed")
+/// stays in the Inbox, where the row is in front of you.
+pub fn question(c: &Capture) -> String {
+    if c.problem.as_deref().is_some_and(|p| !p.trim().is_empty()) {
+        return "Claude couldn't read it. Say what you paid, and where.".into();
+    }
+    let missing = |what: &str| c.unresolved.iter().any(|u| u == what);
+    let mut gaps: Vec<&str> = Vec::new();
+    if c.amount <= 0 || missing("amount") {
+        gaps.push("how much it was");
+    }
+    if c.account_id.is_none() || missing("account") {
+        gaps.push("which card or account paid");
+    }
+    if c.kind.as_deref() == Some("transfer") && (c.to_account_id.is_none() || missing("destination")) {
+        gaps.push("which account it went to");
+    } else if c.kind.as_deref() != Some("transfer") && (c.category_id.is_none() || missing("category")) {
+        gaps.push("what it was for");
+    }
+    match gaps.as_slice() {
+        [] => {}
+        ["how much it was"] => return "How much was it?".into(),
+        ["which card or account paid"] => return "Which card or account did you pay with?".into(),
+        ["which account it went to"] => return "Which account did it go to?".into(),
+        ["what it was for"] if !c.merchant.is_empty() => return format!("What was {} for?", c.merchant),
+        ["what it was for"] => return "What was it for?".into(),
+        [first @ .., last] => return format!("Say {} and {}.", first.join(", "), last),
+    }
+    if !c.shares.is_empty() {
+        let with: Vec<&str> = c.shares.iter().map(|s| s.counterparty.as_str()).collect();
+        return format!("Split with {}? Say who owes what, or that it was all yours.", with.join(" and "));
+    }
+    if !c.splits.is_empty() {
+        return format!(
+            "Claude split this into {} categories. Say if it was all one thing.",
+            c.splits.len()
+        );
+    }
+    "Is this right? Say what to change.".into()
 }
 
 /// The posting a waiting capture becomes.
@@ -443,6 +488,21 @@ mod tests {
         let not_a_payment = capture_ai::Reading { is_transaction: false, said: "A chat".into(), ..Default::default() };
         assert_eq!(file(&conn, "A screenshot", "image", not_a_payment.clone()).unwrap().state, "check");
         assert_eq!(file(&conn, "what's the time", "voice", not_a_payment).unwrap().state, "skipped");
+    }
+
+    #[test]
+    fn a_waiting_one_asks_a_question_you_can_answer() {
+        let conn = book();
+        let mut r = reading(&conn, 450.0);
+        r.account = None;
+        let draft = file(&conn, "450 at third wave", "voice", r).unwrap();
+        assert_eq!(draft.summary, "Which card or account did you pay with?");
+
+        let mut r = reading(&conn, 450.0);
+        r.account = None;
+        r.category = None;
+        let draft = file(&conn, "450 at third wave", "voice", r).unwrap();
+        assert_eq!(draft.summary, "Say which card or account paid and what it was for.");
     }
 
     #[test]

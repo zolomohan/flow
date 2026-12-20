@@ -166,7 +166,8 @@ private func bankMark(_ account: String) -> String? {
   return marks.first { key.contains($0.0) }?.1
 }
 
-/// The amount, in the system's own figures.
+/// The amount, in General Sans, flow's own type (bundled with the
+/// extension, FlowControls/GeneralSans-Semibold.ttf).
 @available(iOS 18.0, *)
 private struct Figure: View {
   let s: State
@@ -174,8 +175,7 @@ private struct Figure: View {
   var color: Color = .white
   var body: some View {
     Text(s.figure)
-      .font(.system(size: size, weight: .semibold))
-      .monospacedDigit()
+      .font(.custom("GeneralSans-Semibold", fixedSize: size))
       .foregroundStyle(color)
       .lineLimit(1)
       .minimumScaleFactor(0.6)
@@ -206,7 +206,7 @@ private struct Status: View {
   var body: some View {
     switch s.phase {
     case "reading":
-      Spinner(from: s.since ?? startedAt, size: 22)
+      Spinner(from: s.since ?? startedAt, size: 30)
     case "logged", "check", "duplicate":
       VStack(alignment: .trailing, spacing: 2) {
         if s.amount > 0 {
@@ -333,14 +333,14 @@ private struct CompactLeading: View {
     if s.phase == "recording" {
       Waveform(levels: s.levels, slots: 11, bar: 2, gap: 2, tall: 14)
     } else {
-      AppTile(size: 22)
-        .overlay(alignment: .topTrailing) {
-          if s.phase == "check" {
-            Circle().fill(amber).frame(width: 8, height: 8)
-              .overlay(Circle().stroke(.black, lineWidth: 1.5))
-              .offset(x: 3, y: -3)
-          }
+      // The dot beside the icon, not over its corner: the Island clips
+      // anything past the edge of its region.
+      HStack(spacing: 4) {
+        AppTile(size: 22)
+        if s.phase == "check" {
+          Circle().fill(amber).frame(width: 7, height: 7)
         }
+      }
     }
   }
 }
@@ -355,7 +355,7 @@ private struct CompactTrailing: View {
     case "recording":
       if let since = s.since { Clock(from: since, size: 17) }
     case "reading":
-      Spinner(from: s.since ?? startedAt, size: 14)
+      Spinner(from: s.since ?? startedAt, size: 20)
     case "logged", "check", "duplicate":
       if s.amount > 0 {
         Figure(s: s, size: 15, color: s.phase == "check" ? amber : s.phase == "duplicate" ? faint : .white)
@@ -408,7 +408,7 @@ struct ScreenshotLiveActivity: Widget {
       } minimal: {
         switch s.phase {
         case "recording": Waveform(levels: s.levels, slots: 4, bar: 2, gap: 2, tall: 12)
-        case "reading": Spinner(from: s.since ?? context.attributes.startedAt, size: 12)
+        case "reading": Spinner(from: s.since ?? context.attributes.startedAt, size: 18)
         default: AppTile(size: 20)
         }
       }

@@ -147,6 +147,37 @@ struct StopVoiceIntent: LiveActivityIntent {
         adding = nil
         activity = ScreenshotIsland.start("recording")
       }
+      let r: AVAudioRecorder
+      do {
+        r = try startRecording()
+      } catch {
+        // Say so in the Island rather than leave it listening to nothing:
+        // the entry goes back to how it was, with why.
+        let why = "flow couldn't listen (\(error.localizedDescription)). Open flow to add it there."
+        if var back = adding, let a = activity {
+          back.summary = why
+          adding = nil
+          activity = nil
+          await a.update(ActivityContent(state: back, staleDate: Date().addingTimeInterval(30 * 60)))
+        } else {
+          let a = activity
+          activity = nil
+          await ScreenshotIsland.show(a, .init(phase: "failed", summary: why))
+        }
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        return
+      }
+      recorder = r
+      levels = []
+      meter = Task { await listen() }
+      limit = Task {
+        try? await Task.sleep(for: .seconds(longest))
+        if !Task.isCancelled { await finish() }
+      }
+    }
+
+    /// The microphone, recording to a temporary file.
+    private static func startRecording() throws -> AVAudioRecorder {
       let session = AVAudioSession.sharedInstance()
       try session.setCategory(.record, mode: .spokenAudio)
       try session.setActive(true)
@@ -159,17 +190,8 @@ struct StopVoiceIntent: LiveActivityIntent {
       ]
       let r = try AVAudioRecorder(url: file, settings: settings)
       r.isMeteringEnabled = true
-      guard r.record() else {
-        await stopIsland()
-        throw IslandError.message("flow couldn't start listening.")
-      }
-      recorder = r
-      levels = []
-      meter = Task { await listen() }
-      limit = Task {
-        try? await Task.sleep(for: .seconds(longest))
-        if !Task.isCancelled { await finish() }
-      }
+      guard r.record() else { throw IslandError.message("the recorder wouldn't start") }
+      return r
     }
 
     /// The waveform: a bar for every quarter second, the loudest of the
