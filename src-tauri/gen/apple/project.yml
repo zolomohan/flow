@@ -96,9 +96,6 @@ targets:
       groups: [app]
     dependencies:
       - target: FlowShare
-      # flow on the Apple Watch, embedded under Watch/ and installed with
-      # the app.
-      - target: FlowWatch
       - target: FlowIntents
       - target: FlowControls
       - framework: libapp.a
@@ -117,6 +114,12 @@ targets:
         outputFiles:
           - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
           - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+    # flow on the Apple Watch, put under Watch/ and installed with the app.
+    # Built by the script, not as a dependency: see embed-watch.sh.
+    postBuildScripts:
+      - script: "\"${SRCROOT}/embed-watch.sh\""
+        name: Embed Watch App
+        basedOnDependencyAnalysis: false
   # Flow in the share sheet: drops what is shared into the App Group folder
   # for the app to take in. See FlowShare/ShareViewController.swift.
   FlowShare:
@@ -206,7 +209,7 @@ targets:
         NSMicrophoneUsageDescription: Hear what you spent when you press the Action button.
     settings:
       base:
-        PRODUCT_NAME: flow
+        PRODUCT_NAME: FlowWatch
         PRODUCT_BUNDLE_IDENTIFIER: com.mohanraj.midas.watchkitapp
         DEVELOPMENT_TEAM: UV3UK25NGU
         SWIFT_VERSION: "5.0"

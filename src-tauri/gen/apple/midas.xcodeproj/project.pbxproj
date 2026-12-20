@@ -7,39 +7,55 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		08594CF3F9EA96CA06CF99F9 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = E422F1737CC92D712E1DED32 /* VoiceCapture.swift */; };
 		14F53B5D1379AA7582FD057C /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 32CBDA70AA5844CF4F557DCF /* main.mm */; };
+		1DDBF33ACAC604D4F1D16E23 /* FlowWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13574CB06158B938EC290AC2 /* FlowWatchApp.swift */; };
+		1F4A93242DE13BB81C966ECE /* ScreenshotIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DA67DCDCE0E573DF2425EBB /* ScreenshotIsland.swift */; };
+		23FE4A1DE4AF3021A7BD5DDC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6C8F3CBD0AC6AA80BC6F3330 /* Assets.xcassets */; };
 		2CFC6ABB1B5A0F5E54981104 /* FlowIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F120BD5BEE925C3B1E76A5E1 /* FlowIntents.swift */; };
 		2EC396C40B8D01715B20166C /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CCB5106184A147BCD859092A /* Security.framework */; };
+		2F952B30C2984153D8863E8A /* SayExpenseIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07F6323837EA63549503EA9 /* SayExpenseIntent.swift */; };
+		4287F9048AD06D77CDBB082C /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = E422F1737CC92D712E1DED32 /* VoiceCapture.swift */; };
 		4A99D947251165709261AE68 /* FlowControls.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F82BFD3861F0E7EEFA7B026F /* FlowControls.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		595A700E04D4E000BB532D73 /* FlowWatchControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F79EC654089E763EDFA9E2C /* FlowWatchControls.swift */; };
 		621FC953C6BADFAF31A099DB /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BBF09C8B3780575AD109A609 /* libapp.a */; };
 		6249F38EC1BFB237A9DF172D /* FlowIntents.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = 621C1336F04947EC5F8B508F /* FlowIntents.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		6B56EC6C2A04BF519634D326 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F37305DCA8D801EC6F474A13 /* MetalKit.framework */; };
+		6D5B8A315CD52C64B5B43645 /* GeneralSans-Semibold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FA11869C624A4BC6D9CB3A5D /* GeneralSans-Semibold.ttf */; };
 		710714ACDBC40EB52B2F8F0F /* FlowShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 04DB9F65C074A60B14D2CB19 /* FlowShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7FAC74DC1D91F3357777B02D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = C23A3DD6AB599C89F08CB10E /* LaunchScreen.storyboard */; };
 		81D87B886740BB3ADAAA2C37 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 51B5E42A060FD9230D096F54 /* UIKit.framework */; };
+		840883EC1C0ECFB4000C3950 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D6E9411836E4F4F5B3C91DE9 /* Assets.xcassets */; };
 		885D6481814F4BBC198D7187 /* OpenQuickChatIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92F3FB60ECA85E978EF49C54 /* OpenQuickChatIntent.swift */; };
 		92199B742AFFCE6D0B788ADC /* FlowControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4853F82B4B2C9B627BF47532 /* FlowControls.swift */; };
 		94F3BDDBFDA7492319A7DDF2 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 74159FFB421CA4F04A9C4849 /* Metal.framework */; };
+		995D6E1630ABCE90F28B953C /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 896FF161F27C3C3FAA33D590 /* WatchLink.swift */; };
+		A706657EA5B13533B381EB17 /* ScreenshotLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A91A57DA66026DEACFF4A3B /* ScreenshotLiveActivity.swift */; };
 		B0E646ADFD5C4594643E39BE /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C96C4C65626E6BA7D8F68F16 /* QuartzCore.framework */; };
+		B3D5A38FE4C221CDC18E97BD /* ScreenshotActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 561A76E507322B850BD43C00 /* ScreenshotActivity.swift */; };
+		B94A2B59BA1739BBFE754814 /* ScreenshotIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DA67DCDCE0E573DF2425EBB /* ScreenshotIsland.swift */; };
 		BE4A31F2CF8879AE183C3B7F /* OpenQuickChatIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92F3FB60ECA85E978EF49C54 /* OpenQuickChatIntent.swift */; };
+		C60903A36BA46D0E1CAB5A7B /* ScreenshotActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 561A76E507322B850BD43C00 /* ScreenshotActivity.swift */; };
 		D649724D56874C501A0340C0 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AAAE0140A30B91B7BB3E64D /* ShareViewController.swift */; };
 		DA5B4A10810D439D5E39924A /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 273D4BB0EA0DA9CA3FDCB2E9 /* CoreGraphics.framework */; };
 		DB8D03E1F40F67F4CDD77CE5 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 63E07ED8F7F2B18C30514465 /* WebKit.framework */; };
 		DC5586B4E508C69DDA8F3446 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 67410F6B3DEAA088CC8E49D8 /* assets */; };
+		E3F24A6D4EE9D7F3A36CDAB1 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 896FF161F27C3C3FAA33D590 /* WatchLink.swift */; };
+		E916180C3E9489774B917491 /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45C4A2F11E76D7D3C556D9A2 /* Capture.swift */; };
+		F5766B93D3DD0591B813575B /* FlowWordmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CAC43AE3D9094F77105862D /* FlowWordmark.swift */; };
 		FE5338FEC45D8786EB5AFB4B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7DBF5CB8C42AC4EA7A7C00EC /* Assets.xcassets */; };
-		4BE771C10C3E063BBEE3474A /* ScreenshotActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5954A37A3FCFEF9D9E1E287 /* ScreenshotActivity.swift */; };
-		007CED2E946FC8EF32E04D7C /* ScreenshotIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */; };
-		70ECE9AE59424F94552BE0FE /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */; };
-		137C30D9FCA4E0540B21A962 /* ScreenshotActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5954A37A3FCFEF9D9E1E287 /* ScreenshotActivity.swift */; };
-		242089FB78AA8D9A5ED35D1F /* ScreenshotIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */; };
-		8941AF5E3BF5BC86DD194D38 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */; };
-		C4FFCAF6978BF5C822AB5487 /* ScreenshotLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */; };
-		DA940F7E899DA6F10AED7893 /* FlowWordmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F5D6641FCD9C6D62C5BEE78 /* FlowWordmark.swift */; };
-		F5238736274A29181410CFA5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D93928F4979303A6B65436A5 /* Assets.xcassets */; };
-		D30E9DF454F7D45272FE6F94 /* GeneralSans-Semibold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 13E95994F6982687C0CD194B /* GeneralSans-Semibold.ttf */; };
+		FE8B8CC0111DCAB9BC1E6AAE /* FlowWatchControls.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 50B382164BD6A70D0F898449 /* FlowWatchControls.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		FF980437CFB51E8AE0445AB6 /* SayExpenseIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07F6323837EA63549503EA9 /* SayExpenseIntent.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		31328C765EC33330D3DF4C33 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D975C39B8437B6A5F6013AC4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 345B80E8A3DE978BA957E2F5;
+			remoteInfo = FlowWatchControls;
+		};
 		6D3589C086B06A7CA5ED0551 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = D975C39B8437B6A5F6013AC4 /* Project object */;
@@ -75,6 +91,17 @@
 			name = "Embed ExtensionKit Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E71306C85BD17D54F45B4385 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				FE8B8CC0111DCAB9BC1E6AAE /* FlowWatchControls.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		ED7BD5E79B025D37501E2AD7 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -92,38 +119,54 @@
 /* Begin PBXFileReference section */
 		04DB9F65C074A60B14D2CB19 /* FlowShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FlowShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		085D66E329FF2B654CD61FE1 /* chat_actions.rs */ = {isa = PBXFileReference; path = chat_actions.rs; sourceTree = "<group>"; };
+		0CAC43AE3D9094F77105862D /* FlowWordmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowWordmark.swift; sourceTree = "<group>"; };
+		0F79EC654089E763EDFA9E2C /* FlowWatchControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowWatchControls.swift; sourceTree = "<group>"; };
+		13574CB06158B938EC290AC2 /* FlowWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowWatchApp.swift; sourceTree = "<group>"; };
 		145DDE894F84E77C118660FB /* chat_files.rs */ = {isa = PBXFileReference; path = chat_files.rs; sourceTree = "<group>"; };
 		14777FEC1B3F1CEC521993D0 /* capture_ai.rs */ = {isa = PBXFileReference; path = capture_ai.rs; sourceTree = "<group>"; };
+		154D5688DCCC22A0A0776F3B /* FlowWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FlowWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1A91A57DA66026DEACFF4A3B /* ScreenshotLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotLiveActivity.swift; sourceTree = "<group>"; };
 		273D4BB0EA0DA9CA3FDCB2E9 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		323E40E70E5F369BEA03DA2D /* models.rs */ = {isa = PBXFileReference; path = models.rs; sourceTree = "<group>"; };
 		32CBDA70AA5844CF4F557DCF /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		38E8184A26AAB2F0BA25A737 /* FlowControls.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FlowControls.entitlements; sourceTree = "<group>"; };
 		3D3967810FDF24DC5342909E /* plans.rs */ = {isa = PBXFileReference; path = plans.rs; sourceTree = "<group>"; };
 		41071F8E6656C680FEE9415E /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		45C4A2F11E76D7D3C556D9A2 /* Capture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture.swift; sourceTree = "<group>"; };
 		4853F82B4B2C9B627BF47532 /* FlowControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowControls.swift; sourceTree = "<group>"; };
 		4D78CD7AF93AD1C8277D7200 /* midas_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = midas_iOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		50B382164BD6A70D0F898449 /* FlowWatchControls.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FlowWatchControls.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		51B5E42A060FD9230D096F54 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		561A76E507322B850BD43C00 /* ScreenshotActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotActivity.swift; sourceTree = "<group>"; };
 		59C4BBBE337B4EE70A69E5BF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		621C1336F04947EC5F8B508F /* FlowIntents.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = FlowIntents.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		629E0F2A3B3A3A1371AEBEBC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		63E07ED8F7F2B18C30514465 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		67410F6B3DEAA088CC8E49D8 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		6A60E345CF2F2E273111ACF3 /* island.rs */ = {isa = PBXFileReference; path = island.rs; sourceTree = "<group>"; };
 		6AAAE0140A30B91B7BB3E64D /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		6C8F3CBD0AC6AA80BC6F3330 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		74159FFB421CA4F04A9C4849 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		78E52AD10E9D4DE4A3963B25 /* FlowIntents.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FlowIntents.entitlements; sourceTree = "<group>"; };
 		7DBF5CB8C42AC4EA7A7C00EC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		862692668466532E3C954B49 /* prices.rs */ = {isa = PBXFileReference; path = prices.rs; sourceTree = "<group>"; };
 		870C50A746BC4718E9396BFF /* companion.rs */ = {isa = PBXFileReference; path = companion.rs; sourceTree = "<group>"; };
 		894664E74FE61321BEE769AF /* folders.rs */ = {isa = PBXFileReference; path = folders.rs; sourceTree = "<group>"; };
+		896FF161F27C3C3FAA33D590 /* WatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
 		8B5ACEF48A15EEDC838A1570 /* capture.rs */ = {isa = PBXFileReference; path = capture.rs; sourceTree = "<group>"; };
+		8DA67DCDCE0E573DF2425EBB /* ScreenshotIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotIsland.swift; sourceTree = "<group>"; };
 		8E502D89B7373C5C27300CC7 /* cards.rs */ = {isa = PBXFileReference; path = cards.rs; sourceTree = "<group>"; };
 		92F3FB60ECA85E978EF49C54 /* OpenQuickChatIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenQuickChatIntent.swift; sourceTree = "<group>"; };
+		93994AA0CDB463590B520055 /* people.rs */ = {isa = PBXFileReference; path = people.rs; sourceTree = "<group>"; };
 		944A319AB438E8FAB84751DD /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		A07F6323837EA63549503EA9 /* SayExpenseIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SayExpenseIntent.swift; sourceTree = "<group>"; };
 		A749B2C17B22991F1638E7ED /* backup.rs */ = {isa = PBXFileReference; path = backup.rs; sourceTree = "<group>"; };
 		AC80CDA6C9C9CE4321DFF691 /* shared.rs */ = {isa = PBXFileReference; path = shared.rs; sourceTree = "<group>"; };
+		AFBF4C790E747F5ECD670DE1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		B2D7C07754BF6B1715AE99AA /* chat.rs */ = {isa = PBXFileReference; path = chat.rs; sourceTree = "<group>"; };
 		B3D83CB02CBD7D6C5C485911 /* FlowShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FlowShare.entitlements; sourceTree = "<group>"; };
 		B4FA7BC365019A6CBA8D468B /* ai.rs */ = {isa = PBXFileReference; path = ai.rs; sourceTree = "<group>"; };
+		B8BC5092E5D9AB0ED11723DF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BBF09C8B3780575AD109A609 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
 		BC34C279CBB360D62CBD28DB /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
 		C23A3DD6AB599C89F08CB10E /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
@@ -132,22 +175,19 @@
 		CBC1461B28750F93269EB93D /* midas_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = midas_iOS.entitlements; sourceTree = "<group>"; };
 		CCB5106184A147BCD859092A /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		D02E5FFDDBA8D2698FD661A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		D1FB6B8129C6F50C9B383653 /* merge.rs */ = {isa = PBXFileReference; path = merge.rs; sourceTree = "<group>"; };
 		D3179F5579E80B4AB4C2C620 /* db.rs */ = {isa = PBXFileReference; path = db.rs; sourceTree = "<group>"; };
 		D34A15642AF6F1F275542A5F /* demo.rs */ = {isa = PBXFileReference; path = demo.rs; sourceTree = "<group>"; };
 		D4F09E03D4308B0F93A66656 /* tax.rs */ = {isa = PBXFileReference; path = tax.rs; sourceTree = "<group>"; };
 		D6202BCC6BF448BFD7634223 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		D6E9411836E4F4F5B3C91DE9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E422F1737CC92D712E1DED32 /* VoiceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCapture.swift; sourceTree = "<group>"; };
 		EDD6B92F332314D9A057B6B5 /* cashback.rs */ = {isa = PBXFileReference; path = cashback.rs; sourceTree = "<group>"; };
 		F120BD5BEE925C3B1E76A5E1 /* FlowIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowIntents.swift; sourceTree = "<group>"; };
 		F37305DCA8D801EC6F474A13 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		F82BFD3861F0E7EEFA7B026F /* FlowControls.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FlowControls.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA11869C624A4BC6D9CB3A5D /* GeneralSans-Semibold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "GeneralSans-Semibold.ttf"; sourceTree = "<group>"; };
 		FBB2756C6A43F9ADC33EC030 /* import.rs */ = {isa = PBXFileReference; path = import.rs; sourceTree = "<group>"; };
-		D5954A37A3FCFEF9D9E1E287 /* ScreenshotActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotActivity.swift; sourceTree = "<group>"; };
-		1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotIsland.swift; sourceTree = "<group>"; };
-		F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCapture.swift; sourceTree = "<group>"; };
-		388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotLiveActivity.swift; sourceTree = "<group>"; };
-		3F5D6641FCD9C6D62C5BEE78 /* FlowWordmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowWordmark.swift; sourceTree = "<group>"; };
-		D93928F4979303A6B65436A5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		13E95994F6982687C0CD194B /* GeneralSans-Semibold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "GeneralSans-Semibold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -179,6 +219,8 @@
 				0877CC888B6372CCB35490E6 /* FlowControls */,
 				B660DF42D976A8E8DBF6BF0F /* FlowIntents */,
 				1D5E8E524BC400BA39FD3FBE /* FlowShare */,
+				12E25037A5EB1CBA801A3CE0 /* FlowWatch */,
+				88E6A778B5F40892368E5BA8 /* FlowWatchControls */,
 				F78002A0F4B82097694DCB00 /* midas_iOS */,
 				0283A046B93FE8FF88C5733E /* Sources */,
 				9CBA0775401192E7A010D18D /* src */,
@@ -198,19 +240,32 @@
 		0877CC888B6372CCB35490E6 /* FlowControls */ = {
 			isa = PBXGroup;
 			children = (
-				D93928F4979303A6B65436A5 /* Assets.xcassets */,
+				6C8F3CBD0AC6AA80BC6F3330 /* Assets.xcassets */,
 				38E8184A26AAB2F0BA25A737 /* FlowControls.entitlements */,
-				13E95994F6982687C0CD194B /* GeneralSans-Semibold.ttf */,
 				4853F82B4B2C9B627BF47532 /* FlowControls.swift */,
+				0CAC43AE3D9094F77105862D /* FlowWordmark.swift */,
+				FA11869C624A4BC6D9CB3A5D /* GeneralSans-Semibold.ttf */,
 				629E0F2A3B3A3A1371AEBEBC /* Info.plist */,
 				92F3FB60ECA85E978EF49C54 /* OpenQuickChatIntent.swift */,
-				D5954A37A3FCFEF9D9E1E287 /* ScreenshotActivity.swift */,
-				1D763242F61F3C4C0F8630D3 /* ScreenshotIsland.swift */,
-				F3A17E7BECC322E8560B2323 /* VoiceCapture.swift */,
-				388A195CC150653833E353FB /* ScreenshotLiveActivity.swift */,
-				3F5D6641FCD9C6D62C5BEE78 /* FlowWordmark.swift */,
+				561A76E507322B850BD43C00 /* ScreenshotActivity.swift */,
+				8DA67DCDCE0E573DF2425EBB /* ScreenshotIsland.swift */,
+				1A91A57DA66026DEACFF4A3B /* ScreenshotLiveActivity.swift */,
+				E422F1737CC92D712E1DED32 /* VoiceCapture.swift */,
+				896FF161F27C3C3FAA33D590 /* WatchLink.swift */,
 			);
 			path = FlowControls;
+			sourceTree = "<group>";
+		};
+		12E25037A5EB1CBA801A3CE0 /* FlowWatch */ = {
+			isa = PBXGroup;
+			children = (
+				D6E9411836E4F4F5B3C91DE9 /* Assets.xcassets */,
+				45C4A2F11E76D7D3C556D9A2 /* Capture.swift */,
+				13574CB06158B938EC290AC2 /* FlowWatchApp.swift */,
+				AFBF4C790E747F5ECD670DE1 /* Info.plist */,
+				A07F6323837EA63549503EA9 /* SayExpenseIntent.swift */,
+			);
+			path = FlowWatch;
 			sourceTree = "<group>";
 		};
 		1D5E8E524BC400BA39FD3FBE /* FlowShare */ = {
@@ -229,9 +284,20 @@
 				F82BFD3861F0E7EEFA7B026F /* FlowControls.appex */,
 				621C1336F04947EC5F8B508F /* FlowIntents.appex */,
 				04DB9F65C074A60B14D2CB19 /* FlowShare.appex */,
+				154D5688DCCC22A0A0776F3B /* FlowWatch.app */,
+				50B382164BD6A70D0F898449 /* FlowWatchControls.appex */,
 				4D78CD7AF93AD1C8277D7200 /* midas_iOS.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		88E6A778B5F40892368E5BA8 /* FlowWatchControls */ = {
+			isa = PBXGroup;
+			children = (
+				0F79EC654089E763EDFA9E2C /* FlowWatchControls.swift */,
+				B8BC5092E5D9AB0ED11723DF /* Info.plist */,
+			);
+			path = FlowWatchControls;
 			sourceTree = "<group>";
 		};
 		999819D2FB4A09B8CEA608BC /* bindings */ = {
@@ -259,9 +325,12 @@
 				D34A15642AF6F1F275542A5F /* demo.rs */,
 				894664E74FE61321BEE769AF /* folders.rs */,
 				FBB2756C6A43F9ADC33EC030 /* import.rs */,
+				6A60E345CF2F2E273111ACF3 /* island.rs */,
 				944A319AB438E8FAB84751DD /* lib.rs */,
 				BC34C279CBB360D62CBD28DB /* main.rs */,
+				D1FB6B8129C6F50C9B383653 /* merge.rs */,
 				323E40E70E5F369BEA03DA2D /* models.rs */,
+				93994AA0CDB463590B520055 /* people.rs */,
 				3D3967810FDF24DC5342909E /* plans.rs */,
 				862692668466532E3C954B49 /* prices.rs */,
 				AC80CDA6C9C9CE4321DFF691 /* shared.rs */,
@@ -322,14 +391,14 @@
 			path = midas_iOS;
 			sourceTree = "<group>";
 		};
-		"TEMP_573FD69D-8960-426A-A639-BCA37F6991A7" /* x86_64 */ = {
+		"TEMP_30673DC1-0D06-48EC-B8B4-F4C9CFB156BD" /* x86_64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
 			path = x86_64;
 			sourceTree = "<group>";
 		};
-		"TEMP_7C1F1253-3D6C-4FF8-8309-2EAEB749B219" /* arm64 */ = {
+		"TEMP_D669467D-7D98-4701-B5EC-6E3D03B330A8" /* arm64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
@@ -339,12 +408,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		345B80E8A3DE978BA957E2F5 /* FlowWatchControls */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 16AAC220FC3C22F6DD36D88F /* Build configuration list for PBXNativeTarget "FlowWatchControls" */;
+			buildPhases = (
+				7B5A5A51D17C20AF4F72F1D8 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FlowWatchControls;
+			packageProductDependencies = (
+			);
+			productName = FlowWatchControls;
+			productReference = 50B382164BD6A70D0F898449 /* FlowWatchControls.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		403F1FAB8C8B0B6ADEFFF6FB /* FlowControls */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = D7F170BD6B3832D7427E3F99 /* Build configuration list for PBXNativeTarget "FlowControls" */;
 			buildPhases = (
 				D4D8CE9EF173D018D7ED369C /* Sources */,
-				370C4E85C31D41A566A8D44C /* Resources */,
+				D7520D407478A6014B1EDE54 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -391,6 +477,26 @@
 			productReference = 04DB9F65C074A60B14D2CB19 /* FlowShare.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		8876D90CC2DA9E608C7EC95E /* FlowWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4DFBBF03E4401E0658AAC8E5 /* Build configuration list for PBXNativeTarget "FlowWatch" */;
+			buildPhases = (
+				84194D7D111736079D952200 /* Sources */,
+				C41DC867E621976BCA083D37 /* Resources */,
+				E71306C85BD17D54F45B4385 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AE94CC3D2097371C2CC71D8E /* PBXTargetDependency */,
+			);
+			name = FlowWatch;
+			packageProductDependencies = (
+			);
+			productName = FlowWatch;
+			productReference = 154D5688DCCC22A0A0776F3B /* FlowWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 		BFEF269CE6DDE4D44C62347D /* midas_iOS */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = C2BF6478B5B2654AABDD8CE6 /* Build configuration list for PBXNativeTarget "midas_iOS" */;
@@ -401,6 +507,7 @@
 				0E88DF089F30582587B40B53 /* Frameworks */,
 				ED7BD5E79B025D37501E2AD7 /* Embed Foundation Extensions */,
 				9B8381F6742F8A57BE801502 /* Embed ExtensionKit Extensions */,
+				85E4990D12F6AEB1E4EDE06D /* Embed Watch App */,
 			);
 			buildRules = (
 			);
@@ -425,6 +532,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					345B80E8A3DE978BA957E2F5 = {
+						DevelopmentTeam = UV3UK25NGU;
+					};
 					403F1FAB8C8B0B6ADEFFF6FB = {
 						DevelopmentTeam = UV3UK25NGU;
 					};
@@ -432,6 +542,9 @@
 						DevelopmentTeam = UV3UK25NGU;
 					};
 					81F7B616819B3C90F4077A52 = {
+						DevelopmentTeam = UV3UK25NGU;
+					};
+					8876D90CC2DA9E608C7EC95E = {
 						DevelopmentTeam = UV3UK25NGU;
 					};
 					BFEF269CE6DDE4D44C62347D = {
@@ -457,6 +570,8 @@
 				81F7B616819B3C90F4077A52 /* FlowShare */,
 				802F8F0B637D3058CC3BA0FA /* FlowIntents */,
 				403F1FAB8C8B0B6ADEFFF6FB /* FlowControls */,
+				8876D90CC2DA9E608C7EC95E /* FlowWatch */,
+				345B80E8A3DE978BA957E2F5 /* FlowWatchControls */,
 			);
 		};
 /* End PBXProject section */
@@ -472,18 +587,45 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		370C4E85C31D41A566A8D44C /* Resources */ = {
+		C41DC867E621976BCA083D37 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F5238736274A29181410CFA5 /* Assets.xcassets in Resources */,
-				D30E9DF454F7D45272FE6F94 /* GeneralSans-Semibold.ttf in Resources */,
+				840883EC1C0ECFB4000C3950 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D7520D407478A6014B1EDE54 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				23FE4A1DE4AF3021A7BD5DDC /* Assets.xcassets in Resources */,
+				6D5B8A315CD52C64B5B43645 /* GeneralSans-Semibold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		85E4990D12F6AEB1E4EDE06D /* Embed Watch App */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed Watch App";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/embed-watch.sh\"";
+		};
 		E591039EBEC80E1D17DED24D /* Build Rust Code */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -524,14 +666,34 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7B5A5A51D17C20AF4F72F1D8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				595A700E04D4E000BB532D73 /* FlowWatchControls.swift in Sources */,
+				2F952B30C2984153D8863E8A /* SayExpenseIntent.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		84194D7D111736079D952200 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E916180C3E9489774B917491 /* Capture.swift in Sources */,
+				1DDBF33ACAC604D4F1D16E23 /* FlowWatchApp.swift in Sources */,
+				FF980437CFB51E8AE0445AB6 /* SayExpenseIntent.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		9816200FD79132FABCF7B1A8 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				BE4A31F2CF8879AE183C3B7F /* OpenQuickChatIntent.swift in Sources */,
-				4BE771C10C3E063BBEE3474A /* ScreenshotActivity.swift in Sources */,
-				007CED2E946FC8EF32E04D7C /* ScreenshotIsland.swift in Sources */,
-				70ECE9AE59424F94552BE0FE /* VoiceCapture.swift in Sources */,
+				B3D5A38FE4C221CDC18E97BD /* ScreenshotActivity.swift in Sources */,
+				B94A2B59BA1739BBFE754814 /* ScreenshotIsland.swift in Sources */,
+				08594CF3F9EA96CA06CF99F9 /* VoiceCapture.swift in Sources */,
+				995D6E1630ABCE90F28B953C /* WatchLink.swift in Sources */,
 				14F53B5D1379AA7582FD057C /* main.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -541,12 +703,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				92199B742AFFCE6D0B788ADC /* FlowControls.swift in Sources */,
+				F5766B93D3DD0591B813575B /* FlowWordmark.swift in Sources */,
 				885D6481814F4BBC198D7187 /* OpenQuickChatIntent.swift in Sources */,
-				137C30D9FCA4E0540B21A962 /* ScreenshotActivity.swift in Sources */,
-				242089FB78AA8D9A5ED35D1F /* ScreenshotIsland.swift in Sources */,
-				8941AF5E3BF5BC86DD194D38 /* VoiceCapture.swift in Sources */,
-				C4FFCAF6978BF5C822AB5487 /* ScreenshotLiveActivity.swift in Sources */,
-				DA940F7E899DA6F10AED7893 /* FlowWordmark.swift in Sources */,
+				C60903A36BA46D0E1CAB5A7B /* ScreenshotActivity.swift in Sources */,
+				1F4A93242DE13BB81C966ECE /* ScreenshotIsland.swift in Sources */,
+				A706657EA5B13533B381EB17 /* ScreenshotLiveActivity.swift in Sources */,
+				4287F9048AD06D77CDBB082C /* VoiceCapture.swift in Sources */,
+				E3F24A6D4EE9D7F3A36CDAB1 /* WatchLink.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -557,6 +720,11 @@
 			isa = PBXTargetDependency;
 			target = 403F1FAB8C8B0B6ADEFFF6FB /* FlowControls */;
 			targetProxy = A0C51DFACA7CBDF7E5F88FA0 /* PBXContainerItemProxy */;
+		};
+		AE94CC3D2097371C2CC71D8E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 345B80E8A3DE978BA957E2F5 /* FlowWatchControls */;
+			targetProxy = 31328C765EC33330D3DF4C33 /* PBXContainerItemProxy */;
 		};
 		D9B845DBC91B95275240988E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -571,6 +739,43 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		01F57A0B31166C408873AE64 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				DEVELOPMENT_TEAM = UV3UK25NGU;
+				INFOPLIST_FILE = FlowWatchControls/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas.watchkitapp.controls;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = release;
+		};
+		2E67C50A3BC657FBC0F6E1EB /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				DEVELOPMENT_TEAM = UV3UK25NGU;
+				INFOPLIST_FILE = FlowWatch/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas.watchkitapp;
+				PRODUCT_NAME = FlowWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) FLOW_WATCH_APP";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = release;
+		};
 		486E356A02C7C0B94224F92C /* release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -775,12 +980,28 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
 			};
 			name = release;
+		};
+		BEA0BECEF00C54769D0380B4 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				DEVELOPMENT_TEAM = UV3UK25NGU;
+				INFOPLIST_FILE = FlowWatch/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas.watchkitapp;
+				PRODUCT_NAME = FlowWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) FLOW_WATCH_APP";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = debug;
 		};
 		C0CBB4A359BFC7C13AA0E4D7 /* debug */ = {
 			isa = XCBuildConfiguration;
@@ -839,6 +1060,26 @@
 			};
 			name = release;
 		};
+		D1C73805ACDB3B3814DEEAE7 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				DEVELOPMENT_TEAM = UV3UK25NGU;
+				INFOPLIST_FILE = FlowWatchControls/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohanraj.midas.watchkitapp.controls;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = debug;
+		};
 		F94D73869EBC6B92639774A4 /* debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -895,7 +1136,6 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -905,11 +1145,29 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		16AAC220FC3C22F6DD36D88F /* Build configuration list for PBXNativeTarget "FlowWatchControls" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D1C73805ACDB3B3814DEEAE7 /* debug */,
+				01F57A0B31166C408873AE64 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
 		1D17613712EE532BA4A7664F /* Build configuration list for PBXProject "midas" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F94D73869EBC6B92639774A4 /* debug */,
 				ABB0693F64708B2AFC4532D5 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		4DFBBF03E4401E0658AAC8E5 /* Build configuration list for PBXNativeTarget "FlowWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BEA0BECEF00C54769D0380B4 /* debug */,
+				2E67C50A3BC657FBC0F6E1EB /* release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = debug;
