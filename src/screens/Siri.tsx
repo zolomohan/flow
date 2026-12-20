@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Icon, SiriMark } from '../components/Icon';
 import { Button, Card, Empty, GlassAction, Sheet } from '../components/ui';
 import { MerchantLogo } from '../components/MerchantLogo';
@@ -43,6 +43,32 @@ export function Siri({
   const reviewed = captures.find((c) => c.id === reviewing) ?? null;
   const [checking, setChecking] = useState(false);
   const phone = useMediaQuery(PHONE);
+  // Cards on their way out, by id: gone from the list the moment they are
+  // dismissed or accepted, so the card flies off at the tap rather than
+  // when the book answers, and the ones below glide up into its place.
+  // A failure puts it back (the store says what went wrong).
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  const leave = (id: string, work: () => Promise<unknown>) => {
+    setLeaving((was) => new Set(was).add(id));
+    work()
+      .catch(() => {
+        setLeaving((was) => {
+          const next = new Set(was);
+          next.delete(id);
+          return next;
+        });
+      })
+      .finally(() => {
+        // Once the list no longer has it, the id has nothing left to hide.
+        setLeaving((was) => {
+          if (!was.has(id)) return was;
+          const next = new Set(was);
+          next.delete(id);
+          return next;
+        });
+      });
+  };
+  const waiting = captures.filter((c) => !leaving.has(c.id));
 
   const check = async () => {
     setChecking(true);
@@ -96,7 +122,7 @@ export function Siri({
         </Button>
       )}
 
-      {captures.length === 0 ? (
+      {waiting.length === 0 ? (
         <Empty
           screen
           art="inbox"
@@ -114,16 +140,25 @@ export function Siri({
         // the phone), Edit (the transaction sheet on Claude's reading) and
         // Dismiss.
         <div className="rv inbox-rv">
-          {captures.map((capture) => (
-            <ReviewCard
-              key={capture.id}
-              capture={capture}
-              onReview={phone ? () => setDiscussCapture(capture.id) : undefined}
-              onEdit={() => setReviewing(capture.id)}
-              onAccept={() => accept(capture)}
-              onDismiss={() => dismissCapture(capture.id)}
-            />
-          ))}
+          <AnimatePresence initial={false} mode="popLayout">
+            {waiting.map((capture) => (
+              <motion.div
+                key={capture.id}
+                layout
+                className="rv-slot"
+                exit={{ x: '-115%', rotate: -6, opacity: 0, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
+                transition={spring}
+              >
+                <ReviewCard
+                  capture={capture}
+                  onReview={phone ? () => setDiscussCapture(capture.id) : undefined}
+                  onEdit={() => setReviewing(capture.id)}
+                  onAccept={() => accept(capture)}
+                  onDismiss={() => leave(capture.id, () => dismissCapture(capture.id))}
+                />
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
       )}
 

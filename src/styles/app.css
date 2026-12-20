@@ -10216,6 +10216,10 @@ html:not(#_) .hero.is-tinted .hero-label { color: rgba(255, 255, 255, 0.72); }
    answers across the foot, Review the stronger.
    ================================================================== */
 .rv { display: grid; gap: 12px; padding-bottom: 12px; }
+/* A dismissed card leaves out of the flow (AnimatePresence popLayout) while
+   the rest slide up, so the list is its positioning box. */
+.inbox-rv { position: relative; }
+.rv-slot { min-width: 0; }
 .rv-card {
   display: grid;
   gap: 12px;
