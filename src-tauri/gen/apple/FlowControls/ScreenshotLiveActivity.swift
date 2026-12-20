@@ -241,10 +241,12 @@ private struct Words: View {
   let s: State
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    // The open Island stops at about 160 points, so a two-line question and
+    // Add context have to share what is left under the icon.
+    VStack(alignment: .leading, spacing: 6) {
       VStack(alignment: .leading, spacing: 3) {
         Text(heading(s))
-          .font(.system(size: 17, weight: .semibold))
+          .font(.system(size: s.phase == "check" ? 15 : 17, weight: .semibold))
           .foregroundStyle(.white)
           // A question from Claude can run long: two lines rather than cut.
           .lineLimit(s.phase == "check" ? 2 : 1)
@@ -266,10 +268,10 @@ private struct Words: View {
       if s.phase == "check", !s.captureID.isEmpty {
         Button(intent: StartVoiceIntent(addingTo: s.captureID)) {
           Label("Add context", systemImage: "mic.fill")
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .frame(height: 40)
+            .frame(height: 32)
             .background(Color.white.opacity(0.14), in: Capsule())
         }
         .buttonStyle(.plain)
