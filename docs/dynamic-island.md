@@ -13,10 +13,10 @@ nothing, or swiping the Island away, leaves it logged.
   waveform, a timer and a stop button. Say "450 auto to office, paid cash"
   and tap stop (**Done**).
 
-The Island is one row in Voice Memos' look: flow's script, what happened,
-and at most one round button. **Logged** shows the amount with a green tick
-and no button, and closes by itself after a few seconds: it is in the
-ledger.
+Open, the Island has flow's icon top left and the amount top right, with
+the words below: the merchant, then the bank's mark, account and category.
+**Logged** shows a green tick and no button, and closes by itself after a
+few seconds: it is in the ledger. Listening is Voice Memos' one row.
 
 What can't be logged unaided waits in the Inbox instead, and the Island
 stays up with the question in amber and one button, **Add context**: no
@@ -85,8 +85,9 @@ Shortcut / widget  ──▶  App Intent, run inside flow in the background
   entry is in front of you then.
 - **The waveform** is the recorder's level, a bar every quarter second, sent
   to the Island twice a second (`ContentState.levels`). flow's script is
-  drawn from the app icon's path (`FlowWordmark.swift`), so nothing is
-  bundled for it.
+  drawn from the app icon's path (`FlowWordmark.swift`). Bank marks are
+  bundled in the extension (`FlowControls/Assets.xcassets`, `bank-*`), the
+  same marks as `public/accounts`, matched by account name.
 
 Source: `src-tauri/src/island.rs`, `src-tauri/gen/apple/FlowControls/`
 (`ScreenshotActivity.swift`, `ScreenshotIsland.swift`, `VoiceCapture.swift`,

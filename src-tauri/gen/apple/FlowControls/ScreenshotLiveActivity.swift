@@ -5,21 +5,23 @@ import WidgetKit
 
 /*
  The Dynamic Island and Lock Screen for Back Tap's screenshot and the voice
- widget, in Voice Memos' look: one row, flow's script on the left, colour
- only where something is happening, and at most one round button on the
- right.
+ widget. Open, flow's icon sits top left and the amount top right, beside
+ the camera, with the words below:
 
-   Reading        flow  Reading screenshot / A few seconds         spinner
-   Logged         flow  Starbucks / HDFC Millennia · Coffee   ₹450  tick
-   Needs review   flow  Which card was this on? / ₹1,240 · …   Add context
-   Listening      red waveform filling into dots         0:04   Done
-   Updating       flow  Updating / “It was the ICICI card”         spinner
+   Reading        [flow]  Reading screenshot / A few seconds     spinner
+   Logged         [flow]  Starbucks / (HDFC) HDFC Millennia · Coffee
+                                                    ₹450 / ✓ Logged
+   Needs review   [flow]  Which card was this on?     ₹1,240 / Swiggy
+                          [ Add context ]
+   Listening      red waveform filling into dots        0:04  (stop)
+   Updating       [flow]  Updating Swiggy / “It was the ICICI card”
 
- Logged has no button and goes by itself (ScreenshotIsland.show); only an
- entry that wasn't logged offers Add context. Tapping anywhere else opens
- flow on the entry (`flowapp://capture?id=…`). Drawn by the widget
- extension; the app moves it from one phase to the next
- (ScreenshotIsland.swift, VoiceCapture.swift).
+ Listening is Voice Memos' one row, with no icon. Logged has no button and
+ goes by itself (ScreenshotIsland.show); only an entry that wasn't logged
+ offers Add context. Tapping anywhere else opens flow on the entry
+ (`flowapp://capture?id=…`). Bank marks are the extension's own assets
+ (Assets.xcassets, bank-*). Drawn by the widget extension; the app moves
+ it from one phase to the next (ScreenshotIsland.swift, VoiceCapture.swift).
  */
 
 private let flowPurple = Color(red: 0.42, green: 0.36, blue: 0.95)
@@ -28,6 +30,7 @@ private let amber = Color(red: 1.0, green: 0.702, blue: 0.251)
 private let green = Color(red: 0.188, green: 0.82, blue: 0.345)
 private let faint = Color(red: 0.92, green: 0.92, blue: 0.96).opacity(0.6)
 private let dim = Color(red: 0.92, green: 0.92, blue: 0.96).opacity(0.35)
+private let navy = Color(red: 0.125, green: 0.161, blue: 0.298)
 
 @available(iOS 18.0, *)
 private typealias State = ScreenshotActivityAttributes.ContentState
@@ -127,72 +130,103 @@ private struct Ring<Inner: View>: View {
 private func heading(_ s: State) -> String {
   switch s.phase {
   case "reading":
-    if s.adding { return "Updating" }
+    if s.adding { return "Updating \(s.title)" }
     return s.summary.isEmpty ? "Reading screenshot" : "Reading what you said"
   case "check": return s.summary.isEmpty ? "Needs a look in flow" : s.summary
-  case "duplicate": return "Already logged"
   case "skipped": return "Nothing logged"
   case "failed": return "Not read yet"
   default: return s.title
   }
 }
 
+/// flow's app icon: the script on its navy tile.
 @available(iOS 18.0, *)
-private func caption(_ s: State) -> String {
-  switch s.phase {
-  case "reading":
-    return s.summary.isEmpty ? "A few seconds" : s.summary
-  case "logged":
-    return s.detail.isEmpty ? s.summary : s.detail
-  case "check", "duplicate":
-    return [s.amount > 0 ? s.figure : "", s.title].filter { !$0.isEmpty }.joined(separator: " · ")
-  default:
-    return s.summary
+private struct AppTile: View {
+  var size: CGFloat
+  var body: some View {
+    RoundedRectangle(cornerRadius: size * 0.29, style: .continuous)
+      .fill(navy)
+      .overlay { Mark(height: size * 0.4) }
+      .frame(width: size, height: size)
   }
 }
 
-/// The right end of the row: what is happening, or the one thing to do.
+/// The bank's mark for an account, by its name, from the extension's own
+/// assets (the app's are in its web bundle, out of reach here). The same
+/// marks as `accountLogo` in src/components/MerchantLogo.tsx.
 @available(iOS 18.0, *)
-private struct Trailing: View {
+private func bankMark(_ account: String) -> String? {
+  let key = account.lowercased().filter { $0.isLetter }
+  if key.hasPrefix("cash") { return "bank-wallet" }
+  let marks: [(String, String)] = [
+    ("hdfc", "bank-hdfc"), ("icici", "bank-icici"), ("federal", "bank-federal"),
+    ("indianbank", "bank-indian"), ("swiggy", "bank-swiggy"), ("amazon", "bank-amazon"),
+    ("starbucks", "bank-starbucks"), ("groww", "bank-groww"),
+  ]
+  return marks.first { key.contains($0.0) }?.1
+}
+
+/// The amount, in the system's own figures.
+@available(iOS 18.0, *)
+private struct Figure: View {
+  let s: State
+  var size: CGFloat
+  var color: Color = .white
+  var body: some View {
+    Text(s.figure)
+      .font(.system(size: size, weight: .semibold))
+      .monospacedDigit()
+      .foregroundStyle(color)
+      .lineLimit(1)
+      .minimumScaleFactor(0.6)
+  }
+}
+
+/// Under the title: the bank's mark, then account and category.
+@available(iOS 18.0, *)
+private struct Where: View {
+  let s: State
+  var body: some View {
+    HStack(spacing: 6) {
+      if let mark = bankMark(s.account) {
+        Image(mark).resizable().scaledToFit().frame(width: 16, height: 16)
+      }
+      Text(s.detail).font(.system(size: 14)).foregroundStyle(faint).lineLimit(1)
+    }
+  }
+}
+
+/// The open Island's top right, and the Lock Screen's: the amount and how
+/// it went, or the spinner while Claude reads.
+@available(iOS 18.0, *)
+private struct Status: View {
   let s: State
   let startedAt: Date
 
   var body: some View {
     switch s.phase {
     case "reading":
-      Spinner(from: s.since ?? startedAt, size: 20)
-    case "logged":
-      HStack(spacing: 10) {
+      Spinner(from: s.since ?? startedAt, size: 22)
+    case "logged", "check", "duplicate":
+      VStack(alignment: .trailing, spacing: 2) {
         if s.amount > 0 {
-          Text(s.figure)
-            .font(.system(size: 20, weight: .semibold, design: .rounded))
-            .monospacedDigit()
-            .lineLimit(1)
-            .fixedSize()
+          Figure(s: s, size: 24, color: s.phase == "check" ? amber : s.phase == "duplicate" ? faint : .white)
         }
-        Image(systemName: "checkmark")
-          .font(.system(size: 11, weight: .bold))
-          .foregroundStyle(.black)
-          .frame(width: 22, height: 22)
-          .background(green, in: Circle())
-      }
-    case "check":
-      if !s.captureID.isEmpty {
-        Button(intent: StartVoiceIntent(addingTo: s.captureID)) {
-          Ring {
-            Image(systemName: "mic.fill")
-              .font(.system(size: 14, weight: .semibold))
-              .foregroundStyle(.black)
-              .frame(width: 29, height: 29)
-              .background(amber, in: Circle())
-          }
+        switch s.phase {
+        case "logged":
+          Label("Logged", systemImage: "checkmark")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(green)
+            .labelStyle(.titleAndIcon)
+        case "duplicate":
+          Text("Already logged").font(.system(size: 13, weight: .semibold)).foregroundStyle(faint)
+        default:
+          Text(s.title).font(.system(size: 13)).foregroundStyle(faint).lineLimit(1)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Add context")
       }
     case "failed":
       Image(systemName: "exclamationmark.circle.fill")
-        .font(.system(size: 20))
+        .font(.system(size: 22))
         .foregroundStyle(amber)
     default:
       EmptyView()
@@ -200,56 +234,96 @@ private struct Trailing: View {
   }
 }
 
-/// The open Island's row, and the Lock Screen's.
+/// Below the camera, or on the Lock Screen beside the tile: what it is, and
+/// Add context when it wasn't logged.
 @available(iOS 18.0, *)
-private struct Row: View {
+private struct Words: View {
   let s: State
-  let startedAt: Date
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      VStack(alignment: .leading, spacing: 3) {
+        Text(heading(s))
+          .font(.system(size: 17, weight: .semibold))
+          .foregroundStyle(.white)
+          // A question from Claude can run long: two lines rather than cut.
+          .lineLimit(s.phase == "check" ? 2 : 1)
+          .fixedSize(horizontal: false, vertical: true)
+        switch s.phase {
+        case "logged", "duplicate":
+          if !s.detail.isEmpty { Where(s: s) }
+        case "reading":
+          Text(s.summary.isEmpty ? "A few seconds" : s.summary)
+            .font(.system(size: 14)).foregroundStyle(faint).lineLimit(1)
+        case "check":
+          EmptyView()
+        default:
+          if !s.summary.isEmpty {
+            Text(s.summary).font(.system(size: 14)).foregroundStyle(faint).lineLimit(2)
+          }
+        }
+      }
+      if s.phase == "check", !s.captureID.isEmpty {
+        Button(intent: StartVoiceIntent(addingTo: s.captureID)) {
+          Label("Add context", systemImage: "mic.fill")
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 40)
+            .background(Color.white.opacity(0.14), in: Capsule())
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// Listening, as Voice Memos draws it: the waveform, the timer and stop.
+@available(iOS 18.0, *)
+private struct Listening: View {
+  let s: State
 
   var body: some View {
     HStack(spacing: 12) {
-      if s.phase == "recording" {
-        Waveform(levels: s.levels, slots: 34, bar: 3, gap: 3, tall: 26, dots: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        if let since = s.since { Clock(from: since, size: 22) }
-        Button(intent: StopVoiceIntent()) {
-          Ring {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-              .fill(red)
-              .frame(width: 17, height: 17)
-          }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Done")
-      } else {
-        Mark(height: 15)
-        VStack(alignment: .leading, spacing: 1) {
-          Text(heading(s))
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(s.phase == "check" ? amber : .white)
-            // A question from Claude can run long: two lines rather than cut.
-            .lineLimit(s.phase == "check" ? 2 : 1)
-            .minimumScaleFactor(0.85)
-            .fixedSize(horizontal: false, vertical: true)
-          let line = caption(s)
-          if !line.isEmpty {
-            Text(line)
-              .font(.system(size: 13))
-              .foregroundStyle(faint)
-              .lineLimit(["failed", "skipped"].contains(s.phase) ? 2 : 1)
-          }
-        }
+      Waveform(levels: s.levels, slots: 34, bar: 3, gap: 3, tall: 26, dots: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .layoutPriority(1)
-        Trailing(s: s, startedAt: startedAt)
+      if let since = s.since { Clock(from: since, size: 22) }
+      Button(intent: StopVoiceIntent()) {
+        Ring {
+          RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(red)
+            .frame(width: 17, height: 17)
+        }
       }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Done")
     }
     .frame(minHeight: 40)
   }
 }
 
+/// The Lock Screen, and the banner on a phone without the Island.
+@available(iOS 18.0, *)
+private struct LockView: View {
+  let s: State
+  let startedAt: Date
+
+  var body: some View {
+    if s.phase == "recording" {
+      Listening(s: s)
+    } else {
+      HStack(alignment: .top, spacing: 12) {
+        AppTile(size: 40)
+        Words(s: s)
+        Status(s: s, startedAt: startedAt)
+      }
+    }
+  }
+}
+
 /// The closed Island's left: the waveform while listening, otherwise
-/// flow's script, with an amber dot when an entry needs a look.
+/// flow's icon, with an amber dot when an entry needs a look.
 @available(iOS 18.0, *)
 private struct CompactLeading: View {
   let s: State
@@ -257,12 +331,14 @@ private struct CompactLeading: View {
     if s.phase == "recording" {
       Waveform(levels: s.levels, slots: 11, bar: 2, gap: 2, tall: 14)
     } else {
-      HStack(alignment: .top, spacing: 2) {
-        Mark(height: 11)
-        if s.phase == "check" {
-          Circle().fill(amber).frame(width: 6, height: 6)
+      AppTile(size: 22)
+        .overlay(alignment: .topTrailing) {
+          if s.phase == "check" {
+            Circle().fill(amber).frame(width: 8, height: 8)
+              .overlay(Circle().stroke(.black, lineWidth: 1.5))
+              .offset(x: 3, y: -3)
+          }
         }
-      }
     }
   }
 }
@@ -280,12 +356,7 @@ private struct CompactTrailing: View {
       Spinner(from: s.since ?? startedAt, size: 14)
     case "logged", "check", "duplicate":
       if s.amount > 0 {
-        Text(s.figure)
-          .font(.system(size: 15, weight: .semibold, design: .rounded))
-          .monospacedDigit()
-          .lineLimit(1)
-          .minimumScaleFactor(0.6)
-          .foregroundStyle(s.phase == "check" ? amber : s.phase == "duplicate" ? faint : .white)
+        Figure(s: s, size: 15, color: s.phase == "check" ? amber : s.phase == "duplicate" ? faint : .white)
       }
     case "failed":
       Image(systemName: "exclamationmark.circle.fill").foregroundStyle(amber)
@@ -299,8 +370,7 @@ private struct CompactTrailing: View {
 struct ScreenshotLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: ScreenshotActivityAttributes.self) { context in
-      // The Lock Screen, and the banner on a phone without the Island.
-      Row(s: context.state, startedAt: context.attributes.startedAt)
+      LockView(s: context.state, startedAt: context.attributes.startedAt)
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
         .activityBackgroundTint(Color.black.opacity(0.8))
@@ -308,10 +378,26 @@ struct ScreenshotLiveActivity: Widget {
         .widgetURL(context.state.openURL)
     } dynamicIsland: { context in
       let s = context.state
+      let listening = s.phase == "recording"
       return DynamicIsland {
+        // The icon top left and the amount top right, beside the camera;
+        // the words below it. Listening is one row, with no icon.
+        DynamicIslandExpandedRegion(.leading) {
+          if !listening { AppTile(size: 40).padding(.leading, 6).padding(.top, 2) }
+        }
+        DynamicIslandExpandedRegion(.trailing) {
+          if !listening {
+            Status(s: s, startedAt: context.attributes.startedAt)
+              .padding(.trailing, 6)
+              .padding(.top, 2)
+          }
+        }
         DynamicIslandExpandedRegion(.bottom) {
-          Row(s: s, startedAt: context.attributes.startedAt)
-            .padding(.horizontal, 4)
+          Group {
+            if listening { Listening(s: s) } else { Words(s: s) }
+          }
+          .padding(.horizontal, 6)
+          .padding(.top, 4)
         }
       } compactLeading: {
         CompactLeading(s: s)
@@ -321,7 +407,7 @@ struct ScreenshotLiveActivity: Widget {
         switch s.phase {
         case "recording": Waveform(levels: s.levels, slots: 4, bar: 2, gap: 2, tall: 12)
         case "reading": Spinner(from: s.since ?? context.attributes.startedAt, size: 12)
-        default: Mark(height: 9)
+        default: AppTile(size: 20)
         }
       }
       .widgetURL(s.openURL)
