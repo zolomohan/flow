@@ -263,28 +263,18 @@ struct StopVoiceIntent: LiveActivityIntent {
         s.since = Date()
         s.levels = []
         s.summary = ""
-        let content = ActivityContent(state: s, staleDate: Date().addingTimeInterval(15 * 60))
-        // iOS lets an AudioRecordingIntent turn the mic on from the
-        // background only once it has *started* a Live Activity; updating
-        // the one that is up isn't enough ("Session activation failed").
-        // So the Island is started afresh for listening, and the old one
-        // goes.
-        if ScreenshotIsland.enabled,
-          let fresh = try? Activity.request(attributes: existing.attributes, content: content, pushType: nil)
-        {
-          await existing.end(nil, dismissalPolicy: .immediate)
-          activity = fresh
-        } else {
-          await existing.update(content)
-          activity = existing
-        }
+        // The Island that is up listens: changing it in place keeps it
+        // showing throughout. Swapping it for a new one emptied the Island
+        // between the two, and looked like listening had stopped.
+        await existing.update(ActivityContent(state: s, staleDate: Date().addingTimeInterval(15 * 60)))
+        activity = existing
       } else {
         adding = nil
         activity = ScreenshotIsland.start("recording")
       }
       let r: Mic
       do {
-        r = try Mic.open()
+        r = try await openMic()
       } catch {
         // Say so in the Island rather than leave it listening to nothing:
         // the entry goes back to how it was, with why.
@@ -309,6 +299,32 @@ struct StopVoiceIntent: LiveActivityIntent {
       limit = Task {
         try? await Task.sleep(for: .seconds(longest))
         if !Task.isCancelled { await finish() }
+      }
+    }
+
+    /// The mic, from the Island that is up. If iOS won't start it from the
+    /// background that way ("Session activation failed": it may want an
+    /// Island this intent started), a new Island is started and the mic
+    /// tried again; the old one goes a second later, once the new one shows,
+    /// so the Island never empties.
+    private static func openMic() async throws -> Mic {
+      do {
+        let r = try Mic.open()
+        IslandLog.note("mic started from the Island that was up")
+        return r
+      } catch {
+        guard adding != nil, let old = activity, ScreenshotIsland.enabled,
+          let fresh = try? Activity.request(attributes: old.attributes, content: old.content, pushType: nil)
+        else { throw error }
+        IslandLog.note("mic refused from the Island that was up (\(error)); trying a new one")
+        activity = fresh
+        Task {
+          try? await Task.sleep(for: .seconds(1))
+          await old.end(nil, dismissalPolicy: .immediate)
+        }
+        let r = try Mic.open()
+        IslandLog.note("mic started from a new Island")
+        return r
       }
     }
 
