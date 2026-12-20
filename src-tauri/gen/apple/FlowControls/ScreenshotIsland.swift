@@ -97,6 +97,33 @@
 
     static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
+    /// The spinner: an Island only animates between updates, so while it
+    /// says reading the app turns it half a turn every half second.
+    @MainActor private static var spinners: [String: Task<Void, Never>] = [:]
+
+    @MainActor static func spin(_ activity: Activity<ScreenshotActivityAttributes>?) {
+      guard let activity, spinners[activity.id] == nil else { return }
+      spinners[activity.id] = Task { @MainActor in
+        defer { if Task.isCancelled == false { spinners[activity.id] = nil } }
+        while !Task.isCancelled {
+          try? await Task.sleep(for: .milliseconds(500))
+          if Task.isCancelled { return }
+          var s = activity.content.state
+          guard s.phase == "reading", activity.activityState == .active else { return }
+          s.spin += 1
+          await activity.update(ActivityContent(state: s, staleDate: Date().addingTimeInterval(15 * 60)))
+        }
+      }
+    }
+
+    /// Stops the spinner before what was read goes up, waiting out a turn
+    /// in flight so it can't land after it and put reading back.
+    @MainActor static func stopSpinning(_ activity: Activity<ScreenshotActivityAttributes>?) async {
+      guard let activity, let task = spinners.removeValue(forKey: activity.id) else { return }
+      task.cancel()
+      await task.value
+    }
+
     /// Puts up the Island, saying Claude is reading.
     static func start(_ phase: String = "reading", summary: String = "") -> Activity<ScreenshotActivityAttributes>? {
       guard enabled else { return nil }
@@ -110,6 +137,7 @@
     /// Shows what Claude found, opening the Island out so it is seen.
     static func show(_ activity: Activity<ScreenshotActivityAttributes>?, _ state: State) async {
       guard let activity else { return }
+      await stopSpinning(activity)
       let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(30 * 60))
       let alert = AlertConfiguration(
         title: "\(state.headline)",
@@ -131,6 +159,7 @@
     /// Reads a screenshot into the Island. Returns once it has started.
     static func read(_ jpeg: Data) {
       let activity = start()
+      Task { @MainActor in spin(activity) }
       let file = FileManager.default.temporaryDirectory
         .appendingPathComponent("island-\(UUID().uuidString).jpg")
       do {

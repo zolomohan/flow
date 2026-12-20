@@ -45,6 +45,9 @@ struct ScreenshotActivityAttributes: ActivityAttributes {
     /// While recording: how loud each quarter second was, 0–100, the most
     /// recent last. The Island draws these as its waveform.
     var levels: [Int] = []
+    /// While reading: half turns of the spinner, ticked by the app (an
+    /// Island can't animate by itself, only between updates).
+    var spin: Int = 0
   }
 
   /// When the screenshot was taken: the reading timer counts from here.

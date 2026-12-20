@@ -48,17 +48,19 @@ private struct Mark: View {
 /// Claude reading: a ring that fills over the time a read takes.
 @available(iOS 18.0, *)
 private struct Spinner: View {
-  let from: Date
-  /// A timer ProgressView grows to fill whatever it is offered, so it is
-  /// always given a size.
+  /// Half turns so far: the app ticks them (ScreenshotIsland.spin) and
+  /// the Island animates from one to the next.
+  let turns: Int
   var size: CGFloat
   var body: some View {
-    ProgressView(
-      timerInterval: from...from.addingTimeInterval(25), countsDown: false,
-      label: { EmptyView() }, currentValueLabel: { EmptyView() }
-    )
-    .progressViewStyle(.circular)
-    .tint(.white)
+    ZStack {
+      Circle().stroke(Color.white.opacity(0.18), lineWidth: max(2, size * 0.12))
+      Circle()
+        .trim(from: 0, to: 0.3)
+        .stroke(Color.white, style: StrokeStyle(lineWidth: max(2, size * 0.12), lineCap: .round))
+        .rotationEffect(.degrees(Double(turns) * 180))
+        .animation(.linear(duration: 0.5), value: turns)
+    }
     .frame(width: size, height: size)
   }
 }
@@ -206,7 +208,7 @@ private struct Status: View {
   var body: some View {
     switch s.phase {
     case "reading":
-      Spinner(from: s.since ?? startedAt, size: 30)
+      Spinner(turns: s.spin, size: 28)
     case "logged", "check", "duplicate":
       VStack(alignment: .trailing, spacing: 2) {
         if s.amount > 0 {
@@ -266,15 +268,27 @@ private struct Words: View {
         }
       }
       if s.phase == "check", !s.captureID.isEmpty {
-        Button(intent: StartVoiceIntent(addingTo: s.captureID)) {
-          Label("Add context", systemImage: "mic.fill")
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 32)
-            .background(Color.white.opacity(0.14), in: Capsule())
+        HStack(spacing: 8) {
+          Button(intent: DismissIslandIntent(captureID: s.captureID)) {
+            Text("Dismiss")
+              .font(.system(size: 15, weight: .semibold))
+              .foregroundStyle(.white.opacity(0.9))
+              .frame(maxWidth: .infinity)
+              .frame(height: 40)
+              .background(Color.white.opacity(0.12), in: Capsule())
+          }
+          .buttonStyle(.plain)
+          Button(intent: StartVoiceIntent(addingTo: s.captureID)) {
+            Label("Add context", systemImage: "mic.fill")
+              .font(.system(size: 15, weight: .semibold))
+              .foregroundStyle(.black)
+              .frame(maxWidth: .infinity)
+              .frame(height: 40)
+              .background(Color.white, in: Capsule())
+          }
+          .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+        .padding(.top, 2)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -355,7 +369,7 @@ private struct CompactTrailing: View {
     case "recording":
       if let since = s.since { Clock(from: since, size: 17) }
     case "reading":
-      Spinner(from: s.since ?? startedAt, size: 20)
+      Spinner(turns: s.spin, size: 18)
     case "logged", "check", "duplicate":
       if s.amount > 0 {
         Figure(s: s, size: 15, color: s.phase == "check" ? amber : s.phase == "duplicate" ? faint : .white)
@@ -408,7 +422,7 @@ struct ScreenshotLiveActivity: Widget {
       } minimal: {
         switch s.phase {
         case "recording": Waveform(levels: s.levels, slots: 4, bar: 2, gap: 2, tall: 12)
-        case "reading": Spinner(from: s.since ?? context.attributes.startedAt, size: 18)
+        case "reading": Spinner(turns: s.spin, size: 16)
         default: AppTile(size: 20)
         }
       }

@@ -81,6 +81,35 @@ struct StartVoiceIntent: AudioRecordingIntent, LiveActivityIntent {
   }
 }
 
+/// The Island's Dismiss: puts it away. The entry stays in flow, in the
+/// Inbox, as it was; only the Island goes. A LiveActivityIntent, so it runs
+/// in the app, which can end its Live Activities.
+@available(iOS 17.0, *)
+struct DismissIslandIntent: LiveActivityIntent {
+  static var title: LocalizedStringResource = "Dismiss"
+  static var openAppWhenRun = false
+  static var isDiscoverable = false
+
+  @Parameter(title: "Capture")
+  var captureID: String
+
+  init() { captureID = "" }
+
+  init(captureID: String) {
+    self.captureID = captureID
+  }
+
+  func perform() async throws -> some IntentResult {
+    #if FLOW_APP
+      for activity in Activity<ScreenshotActivityAttributes>.activities
+      where activity.content.state.captureID == captureID {
+        await activity.end(nil, dismissalPolicy: .immediate)
+      }
+    #endif
+    return .result()
+  }
+}
+
 #if FLOW_APP
   /// Lets the first run open flow to ask for the microphone, then listen.
   /// Only the app may continue in the foreground, so the widget's copy of
@@ -368,6 +397,7 @@ struct StopVoiceIntent: LiveActivityIntent {
       }
       await island?.update(
         ActivityContent(state: reading("Listening back…"), staleDate: Date().addingTimeInterval(15 * 60)))
+      await ScreenshotIsland.spin(island)
       let url = r.url
       ScreenshotIsland.running {
         let words = await transcribe(url)
@@ -382,8 +412,10 @@ struct StopVoiceIntent: LiveActivityIntent {
           }
           return
         }
+        await ScreenshotIsland.stopSpinning(island)
         await island?.update(
           ActivityContent(state: reading("“\(words)”"), staleDate: Date().addingTimeInterval(15 * 60)))
+        await ScreenshotIsland.spin(island)
         if let was {
           await ScreenshotIsland.amend(was, words: words, activity: island)
         } else {
