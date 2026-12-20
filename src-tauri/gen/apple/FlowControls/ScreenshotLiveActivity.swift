@@ -46,6 +46,8 @@ private struct Mark: View {
 @available(iOS 18.0, *)
 private struct Spinner: View {
   let from: Date
+  /// A timer ProgressView grows to fill whatever it is offered, so it is
+  /// always given a size.
   var size: CGFloat
   var body: some View {
     ProgressView(
@@ -54,7 +56,6 @@ private struct Spinner: View {
     )
     .progressViewStyle(.circular)
     .tint(.white)
-    // Left to itself, a timer ring fills all the room it is given.
     .frame(width: size, height: size)
   }
 }
@@ -226,8 +227,10 @@ private struct Row: View {
           Text(heading(s))
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(s.phase == "check" ? amber : .white)
-            .lineLimit(1)
+            // A question from Claude can run long: two lines rather than cut.
+            .lineLimit(s.phase == "check" ? 2 : 1)
             .minimumScaleFactor(0.85)
+            .fixedSize(horizontal: false, vertical: true)
           let line = caption(s)
           if !line.isEmpty {
             Text(line)
@@ -254,12 +257,12 @@ private struct CompactLeading: View {
     if s.phase == "recording" {
       Waveform(levels: s.levels, slots: 11, bar: 2, gap: 2, tall: 14)
     } else {
-      Mark(height: 11)
-        .overlay(alignment: .topTrailing) {
-          if s.phase == "check" {
-            Circle().fill(amber).frame(width: 6, height: 6).offset(x: 5, y: -2)
-          }
+      HStack(alignment: .top, spacing: 2) {
+        Mark(height: 11)
+        if s.phase == "check" {
+          Circle().fill(amber).frame(width: 6, height: 6)
         }
+      }
     }
   }
 }
@@ -317,8 +320,8 @@ struct ScreenshotLiveActivity: Widget {
       } minimal: {
         switch s.phase {
         case "recording": Waveform(levels: s.levels, slots: 4, bar: 2, gap: 2, tall: 12)
-        case "reading": Spinner(from: s.since ?? context.attributes.startedAt, size: 14)
-        default: Mark(height: 10)
+        case "reading": Spinner(from: s.since ?? context.attributes.startedAt, size: 12)
+        default: Mark(height: 9)
         }
       }
       .widgetURL(s.openURL)
