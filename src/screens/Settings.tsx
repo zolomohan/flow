@@ -7,7 +7,7 @@ import { StackOverlay } from '../components/StackOverlay';
 import { Icon } from '../components/Icon';
 import { useStackPage } from '../lib/stack';
 import {
-  Button, Card, CardHead, Confirm, Segmented, Switch, TextInput,
+  Button, Card, CardHead, Confirm, Segmented, Switch, TextArea, TextInput,
 } from '../components/ui';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { api, isDesktop } from '../lib/api';
@@ -19,7 +19,7 @@ import { QrScanner } from '../components/QrScanner';
 import { pairLink, readPairLink, targets } from '../lib/pairLink';
 import { onWifiRound } from '../lib/wifiSync';
 import {
-  CAPTURE_AUTO, HIDE_AMOUNTS, HIDE_ON_OPEN, NUMBER_FORMAT, OWNER_FALLBACK, OWNER_NAME,
+  CAPTURE_AUTO, CLAUDE_RULES, HIDE_AMOUNTS, HIDE_ON_OPEN, NUMBER_FORMAT, OWNER_FALLBACK, OWNER_NAME,
   REQUIRE_NOTE, WEEK_START, useStore,
 } from '../lib/store';
 import {
@@ -50,7 +50,7 @@ type Section =
   | 'profile'
   | 'appearance' | 'accessibility'
   | 'transactions' | 'captures' | 'contacts' | 'privacy'
-  | 'claude' | 'sync' | 'backups' | 'data'
+  | 'claude' | 'rules' | 'sync' | 'backups' | 'data'
   | 'about';
 
 interface SectionInfo {
@@ -83,6 +83,8 @@ const GROUPS: SectionInfo[][] = [
   [
     { value: 'claude', label: 'Claude', icon: 'sparkles', tint: '#d97757',
       blurb: 'How flow reaches Claude to read your statements and answer questions on Ask.' },
+    { value: 'rules', label: 'Claude rules', icon: 'scroll-text', tint: '#c2410c',
+      blurb: 'Rules Claude follows every time: on Ask, from Siri, the Watch, the Dynamic Island and the share sheet, and reading statements.' },
     { value: 'sync', label: 'Sync', icon: 'monitor-smartphone', tint: '#34c759',
       blurb: 'One book on your iPhone, kept in step with your Macs over Wi-Fi.' },
     { value: 'backups', label: 'Backups', icon: 'database-backup', tint: '#ff9f0a',
@@ -245,6 +247,7 @@ function SectionBody({ section }: { section: Section }) {
     case 'privacy': return <PrivacyPanel />;
     case 'contacts': return <ContactsPanel />;
     case 'claude': return <ClaudePanel />;
+    case 'rules': return <RulesPanel />;
     case 'sync': return <SyncCard />;
     case 'backups': return <BackupsCard />;
     case 'data': return <DataPanel />;
@@ -318,6 +321,9 @@ function ListHint({ section }: { section: Section }) {
     text = settings[HIDE_AMOUNTS] === '1' ? 'Hidden' : '';
   } else if (section === 'contacts') {
     text = people.length ? String(people.length) : '';
+  } else if (section === 'rules') {
+    const n = splitRules(settings[CLAUDE_RULES] ?? '').length;
+    text = n ? String(n) : 'None';
   } else if (section === 'accessibility') {
     text = display.scale === 100 ? '' : `${display.scale}%`;
   }
@@ -1981,6 +1987,111 @@ function ClaudePanel() {
         )}
       </div>
     </Card>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------ Claude's rules
+
+   Kept in the book as one rule a line, so every device sharing the book
+   sends Claude the same ones. A rule is saved when the field is left, not
+   on each key, so the book isn't written a letter at a time. */
+
+function splitRules(text: string) {
+  return text.split('\n').map((r) => r.trim()).filter(Boolean);
+}
+
+function RulesPanel() {
+  const { settings, saveSetting, toast } = useStore();
+  const saved = splitRules(settings[CLAUDE_RULES] ?? '');
+  const [rules, setRules] = useState<string[]>(saved);
+  const savedText = saved.join('\n');
+  // Another device's change, arriving by sync, replaces what is shown —
+  // unless something here is half-typed.
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!editing) setRules(splitRules(savedText));
+  }, [savedText, editing]);
+
+  const save = async (next: string[]) => {
+    // A rule is one line: a pasted line break would split it in two.
+    const text = next.map((r) => r.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).join('\n');
+    if (text === savedText) return;
+    try {
+      await saveSetting(CLAUDE_RULES, text);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error');
+    }
+  };
+
+  const change = (i: number, value: string) =>
+    setRules((was) => was.map((r, j) => (j === i ? value : r)));
+  const remove = (i: number) => {
+    const next = rules.filter((_, j) => j !== i);
+    setRules(next);
+    void save(next);
+  };
+
+  return (
+    <>
+      <Card>
+        <CardHead title="Rules" hint="Sent with every new conversation with Claude" />
+        {rules.length === 0 ? (
+          <p className="people-empty">
+            No rules. Claude files things the way flow asks it to.
+          </p>
+        ) : (
+          <div className="rules-list">
+            {rules.map((rule, i) => (
+              <div key={i} className="rules-row">
+                <span className="rules-num" aria-hidden>{i + 1}</span>
+                <TextArea
+                  value={rule}
+                  placeholder="Say what Claude should always do"
+                  aria-label={`Rule ${i + 1}`}
+                  autoFocus={rule === '' && i === rules.length - 1}
+                  onFocus={() => setEditing(true)}
+                  onChange={(e) => change(i, e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      (e.target as HTMLTextAreaElement).blur();
+                    }
+                  }}
+                  onBlur={() => {
+                    setEditing(false);
+                    void save(rules);
+                  }}
+                />
+                <Button
+                  size="sm"
+                  tone="ghost"
+                  icon="trash-2"
+                  aria-label={`Remove rule ${i + 1}`}
+                  onClick={() => remove(i)}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="setting-cta">
+          <Button
+            icon="plus"
+            onClick={() => {
+              setEditing(true);
+              setRules((was) => (was.length && !was[was.length - 1].trim() ? was : [...was, '']));
+            }}
+          >
+            Add a rule
+          </Button>
+        </div>
+        <p className="setting-foot">
+          Claude follows these when it logs what you tell Siri, the Watch or the Dynamic Island,
+          reads what you share, answers on Ask and reads statements. Write each as you would say
+          it to a person, such as &ldquo;Put the bill number in the note&rdquo;. A rule changes
+          how Claude words and files things, never what flow asks it for.
+        </p>
+      </Card>
     </>
   );
 }

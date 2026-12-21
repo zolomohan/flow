@@ -788,6 +788,13 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
         [],
     )
     .map_err(oops)?;
+    // Claude's rules start with one; a book where they were cleared keeps
+    // its empty row and is left alone.
+    conn.execute(
+        "INSERT OR IGNORE INTO settings (key, value) VALUES (?1, ?2)",
+        params![crate::ai::RULES_SETTING, crate::ai::DEFAULT_RULES],
+    )
+    .map_err(oops)?;
     settle_debt_hand_offs(conn)
 }
 

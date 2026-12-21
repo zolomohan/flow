@@ -1457,11 +1457,12 @@ async fn read_statement(
     let from = opt_str(input, "from").unwrap_or_else(|| "2000-01-01".into());
     let to = opt_str(input, "to").unwrap_or_else(|| chrono::Local::now().format("%Y-%m-%d").to_string());
 
-    let (account, categories, accounts) = {
+    let (account, categories, accounts, rules) = {
         let book = book.to_path_buf();
         let account_id = account_id.clone();
         tauri::async_runtime::spawn_blocking(move || -> Result<_> {
             let conn = open_reader(&book)?;
+            let rules = ai::rules(&conn)?;
             let accounts = db::list_accounts(&conn)?;
             let categories = db::list_categories(&conn)?;
             let account = accounts
@@ -1470,7 +1471,7 @@ async fn read_statement(
                 .cloned()
                 .ok_or("There is no account with that id.")?;
             let accounts: Vec<_> = accounts.into_iter().filter(|a| !a.archived && !a.system).collect();
-            Ok((account, categories, accounts))
+            Ok((account, categories, accounts, rules))
         })
         .await
         .map_err(|e| e.to_string())??
@@ -1490,6 +1491,7 @@ async fn read_statement(
         to,
         categories,
         accounts,
+        rules,
     )
     .await?;
 
@@ -2084,18 +2086,22 @@ pub async fn ask(
         }
         _ => return Err("Ask a question first.".into()),
     };
-    let (cred, schema) = {
+    let (cred, schema, rules) = {
         let book = book.clone();
-        tauri::async_runtime::spawn_blocking(move || -> Result<(Credential, String)> {
+        tauri::async_runtime::spawn_blocking(move || -> Result<(Credential, String, Option<String>)> {
             let cred = ai::credential()?;
             let conn = open_reader(&book)?;
-            Ok((cred, schema(&conn)?))
+            Ok((cred, schema(&conn)?, ai::rules(&conn)?))
         })
         .await
         .map_err(|e| e.to_string())??
     };
     let client = ai::client(Duration::from_secs(10 * 60))?;
-    let system = system_prompt(&schema);
+    let mut system = system_prompt(&schema);
+    if let Some(rules) = &rules {
+        system.push_str("\n\n");
+        system.push_str(&ai::rules_prompt(rules));
+    }
     let today = chrono::Local::now();
     let dated = format!(
         "Today is {} ({}). The current month is {}.",

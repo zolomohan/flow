@@ -49,6 +49,8 @@ pub struct Context {
     /// One line per recent posting, led by its id.
     pub recent: Vec<String>,
     pub today: String,
+    /// The person's own rules for Claude (`ai::rules`).
+    pub rules: Option<String>,
 }
 
 fn strings(conn: &Connection, sql: &str) -> Result<Vec<String>> {
@@ -94,6 +96,7 @@ pub fn context(conn: &Connection) -> Result<Context> {
         known_people: capture::known_people(conn)?,
         recent,
         today: chrono::Local::now().format("%Y-%m-%d %A %H:%M").to_string(),
+        rules: ai::rules(conn)?,
     })
 }
 
@@ -305,6 +308,21 @@ Known people:\n{}\n\nPeople and how money with them is filed:\n{}",
     )
 }
 
+/// The book, then the person's rules when they have any.
+fn system(ctx: &Context) -> Value {
+    let mut text = system_prompt(ctx);
+    if let Some(rules) = &ctx.rules {
+        text.push_str("\n\n");
+        text.push_str(&ai::rules_prompt(rules));
+    }
+    json!([{
+        "type": "text",
+        "text": text,
+        // The book changes far less often than captures arrive.
+        "cache_control": { "type": "ephemeral" },
+    }])
+}
+
 /// The request body. Split out so it can be checked without a network.
 pub fn body(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Value {
     let mut content = Vec::new();
@@ -338,12 +356,7 @@ pub fn body(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Value {
             "effort": "high",
             "format": { "type": "json_schema", "schema": schema(ctx) },
         },
-        "system": [{
-            "type": "text",
-            "text": system_prompt(ctx),
-            // The book changes far less often than captures arrive.
-            "cache_control": { "type": "ephemeral" },
-        }],
+        "system": system(ctx),
         "messages": [{ "role": "user", "content": content }],
     })
 }
@@ -417,7 +430,38 @@ mod tests {
             known_people: Vec::new(),
             recent: vec![],
             today: "2026-11-28 Saturday 15:00".into(),
+            rules: None,
         }
+    }
+
+    #[test]
+    fn the_persons_rules_go_out_with_every_reading() {
+        let plain = body(&ctx(), Some("450 swiggy"), None);
+        let plain = plain["system"][0]["text"].as_str().unwrap();
+        assert!(!plain.contains("Rules the person has set"));
+
+        let mut c = ctx();
+        c.rules = Some("- Capitalise every field".into());
+        let b = body(&c, Some("450 swiggy"), None);
+        let text = b["system"][0]["text"].as_str().unwrap();
+        assert!(text.starts_with(plain));
+        assert!(text.ends_with("- Capitalise every field"));
+    }
+
+    #[test]
+    fn a_new_book_starts_with_the_capitalising_rule_and_a_cleared_one_stays_cleared() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::db::migrate(&conn).unwrap();
+        let rules = ai::rules(&conn).unwrap().unwrap();
+        assert!(rules.starts_with("- Capitalise every field"));
+        assert_eq!(context(&conn).unwrap().rules.as_deref(), Some(rules.as_str()));
+
+        crate::db::set_setting(&conn, ai::RULES_SETTING, "Notes in English\n\n  Say less  ").unwrap();
+        assert_eq!(ai::rules(&conn).unwrap().as_deref(), Some("- Notes in English\n- Say less"));
+
+        crate::db::set_setting(&conn, ai::RULES_SETTING, "").unwrap();
+        crate::db::migrate(&conn).unwrap();
+        assert_eq!(ai::rules(&conn).unwrap(), None);
     }
 
     #[test]

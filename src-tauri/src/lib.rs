@@ -434,8 +434,9 @@ async fn ai_read_statements(
     from: String,
     to: String,
 ) -> R<Vec<ai::AiRow>> {
-    let (account, categories, accounts) = {
+    let (account, categories, accounts, rules) = {
         let conn = db.0.lock().map_err(|e| e.to_string())?;
+        let rules = ai::rules(&conn)?;
         let accounts = db::list_accounts(&conn)?;
         let categories = db::list_categories(&conn)?;
         let account = accounts
@@ -445,9 +446,9 @@ async fn ai_read_statements(
             .ok_or("That account no longer exists.")?;
         let accounts: Vec<Account> =
             accounts.into_iter().filter(|a| !a.archived && !a.system).collect();
-        (account, categories, accounts)
+        (account, categories, accounts, rules)
     };
-    ai::read_statements(app, run, paths, account, from, to, categories, accounts).await
+    ai::read_statements(app, run, paths, account, from, to, categories, accounts, rules).await
 }
 
 /// Answers a question about the book with Claude. `messages` is the whole

@@ -94,6 +94,10 @@ export const OWNER_FALLBACK = 'flow';
  */
 export const CAPTURE_AUTO = 'capture_auto';
 
+/** The person's own rules for Claude, one a line (`ai::RULES_SETTING`).
+ *  Sent with every reading, chat and statement. */
+export const CLAUDE_RULES = 'claude_rules';
+
 /** Indian grouping (1,23,456 and L/Cr) or international (123,456 and K/M). */
 export const NUMBER_FORMAT = 'number_format';
 

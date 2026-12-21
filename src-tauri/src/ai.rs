@@ -52,6 +52,40 @@ const KEYCHAIN_ACCOUNT: &str = "api-key";
 /// The request limit is 32 MB once base64 has added its third.
 const MAX_FILE_BYTES: u64 = 22 * 1024 * 1024;
 
+// ------------------------------------------------------------ rules
+
+/// The person's own rules for Claude, kept in the book's settings so every
+/// device that shares the book follows the same ones. Settings > Claude
+/// edits them; every reading and every chat is sent them.
+pub const RULES_SETTING: &str = "claude_rules";
+
+/// What a new book starts with. Written into the settings once, so clearing
+/// it in Settings leaves it cleared.
+pub const DEFAULT_RULES: &str = "Capitalise every field you fill in: merchants, notes, \
+split notes, names and titles start each word with a capital letter (\"Chicken 65 Biryani\", \
+\"Blue Tokai Coffee\").";
+
+/// The rules to send, one to a line, or none when they have been cleared.
+pub fn rules(conn: &rusqlite::Connection) -> Result<Option<String>> {
+    let text = crate::db::setting(conn, RULES_SETTING)?.unwrap_or_default();
+    let list: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|r| !r.is_empty())
+        .map(|r| format!("- {r}"))
+        .collect();
+    Ok((!list.is_empty()).then(|| list.join("\n")))
+}
+
+/// The rules as a block of their own, to go after the app's instructions.
+pub fn rules_prompt(rules: &str) -> String {
+    format!(
+        "Rules the person has set for you. Follow them in everything you write and every \
+field you fill. Where one differs from the guidance above on wording or style, theirs comes \
+first; it never changes the format your answer must take.\n\n{rules}"
+    )
+}
+
 // ------------------------------------------------------------ credentials
 
 #[derive(Debug, Clone)]
@@ -336,6 +370,7 @@ pub async fn read_statements(
     to: String,
     categories: Vec<Category>,
     accounts: Vec<Account>,
+    rules: Option<String>,
 ) -> Result<Vec<AiRow>> {
     if paths.is_empty() {
         return Err("Pick at least one statement.".into());
@@ -346,7 +381,11 @@ pub async fn read_statements(
     // Long statements are long to write out; the stream keeps the
     // connection busy, so the ceiling is only there to end a wedged one.
     let client = client(Duration::from_secs(20 * 60))?;
-    let system = system_prompt(&account, &categories, &accounts);
+    let mut system = system_prompt(&account, &categories, &accounts);
+    if let Some(rules) = &rules {
+        system.push_str("\n\n");
+        system.push_str(&rules_prompt(rules));
+    }
     let schema = output_schema(&categories, &accounts, &account.id);
 
     let mut out = Vec::new();
