@@ -105,7 +105,7 @@
         try? FileManager.default.removeItem(at: url)
         let was = adding.map { self.entries[$0] ?? ScreenshotIsland.State(phase: "check", captureID: $0) }
         guard let words, !words.isEmpty else {
-          IslandLog.note("watch: nothing heard")
+          IslandLog.note("watch: nothing heard (\(words == nil ? "recognizer gave up" : "empty"))")
           var s = was ?? ScreenshotIsland.State(phase: "skipped")
           s.summary =
             was == nil
@@ -121,7 +121,7 @@
         } else {
           s = await ScreenshotIsland.said(words)
         }
-        IslandLog.note("watch: \(s.phase) \(s.captureID)")
+        IslandLog.note("watch: \(s.phase) \(s.captureID) \(s.summary)")
         if !s.captureID.isEmpty { self.entries[s.captureID] = s }
         self.send(id, s, words: words)
       }

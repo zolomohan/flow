@@ -78,6 +78,8 @@ final class Capture: NSObject, ObservableObject {
   private var meter: Task<Void, Never>?
   private var waiting: Task<Void, Never>?
   private var current = ""
+  /// The entry whose answer flow last listened for: it asks once.
+  private var answered = ""
 
   /// Long enough for a sentence or three.
   private let longest: TimeInterval = 45
@@ -236,7 +238,7 @@ final class Capture: NSObject, ObservableObject {
         session.sendMessage(["kind": "wake"], replyHandler: { _ in }, errorHandler: nil)
       }
       Task { @MainActor in
-        if self.current == id, self.phase == .sending { self.queued(id) }
+        if self.current == id, self.phase == .sending { self.later(id) }
       }
     }
     if session.isReachable, audio.count < 60_000 {
@@ -269,6 +271,19 @@ final class Capture: NSObject, ObservableObject {
     }
   }
 
+  /// A message didn't get through, so it's going as a file. The iPhone is
+  /// often near anyway and answers within a moment, so "Saved for later"
+  /// waits a little rather than flashing up just before "Working it out".
+  private func later(_ id: String) {
+    waiting?.cancel()
+    let grace: Duration = WCSession.default.isReachable ? .seconds(8) : .seconds(3)
+    waiting = Task {
+      try? await Task.sleep(for: grace)
+      guard !Task.isCancelled, current == id, phase == .sending else { return }
+      queued(id)
+    }
+  }
+
   /// Saved for later: watchOS sends it on by itself, so flow closes to the
   /// watch face after a glance, as it does once something is logged.
   private func queued(_ id: String) {
@@ -296,13 +311,29 @@ final class Capture: NSObject, ObservableObject {
     // Claude has a question: it shows, and flow listens for the answer
     // straight away, adding it to the same entry. Nothing said, and the
     // entry waits in the Inbox.
-    if s.phase == "check", !s.captureID.isEmpty {
+    if s.phase == "check", !s.captureID.isEmpty, s.captureID != answered {
       asking = s
+      answered = s.captureID
       waiting = Task {
         try? await Task.sleep(for: .milliseconds(700))
         guard !Task.isCancelled, phase == .result(s) else { return }
         await start(adding: s.captureID)
         asking = s
+      }
+      return
+    }
+    // The same entry back, still needing a look: the answer didn't change
+    // it (or wasn't heard). It waits in the Inbox rather than listening
+    // again and again.
+    if s.phase == "check" {
+      var kept = s
+      kept.phase = "failed"
+      kept.summary = s.summary.isEmpty ? "It's waiting in your Inbox." : "\(s.summary) It's in your Inbox."
+      phase = .result(kept)
+      waiting = Task {
+        try? await Task.sleep(for: .seconds(8))
+        guard !Task.isCancelled, phase == .result(kept) else { return }
+        reset()
       }
       return
     }
@@ -328,6 +359,13 @@ final class Capture: NSObject, ObservableObject {
       default: return
       }
       current = id
+    }
+    // Already showing the question, or listening for its answer: the same
+    // state again (sent twice when a message's delivery was in doubt)
+    // changes nothing.
+    if phase == .recording { return }
+    if case .result(let shown) = phase, shown.phase == "check", shown.captureID == m["captureID"] as? String {
+      return
     }
     let w = m["words"] as? String ?? ""
     if !w.isEmpty { words = w }
