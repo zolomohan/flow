@@ -80,6 +80,9 @@ final class Capture: NSObject, ObservableObject {
   private var current = ""
   /// The entry whose answer flow last listened for: it asks once.
   private var answered = ""
+  /// The question it asked then. An answer files the entry afresh, under a
+  /// new id, so the same question back is how an unsettled one is known.
+  private var question = ""
 
   /// Long enough for a sentence or three.
   private let longest: TimeInterval = 45
@@ -298,6 +301,7 @@ final class Capture: NSObject, ObservableObject {
 
   private func show(_ s: Shown) {
     waiting?.cancel()
+    let unsettled = s.captureID == answered || (adding != nil && s.summary == question)
     adding = nil
     asking = nil
     phase = .result(s)
@@ -311,9 +315,10 @@ final class Capture: NSObject, ObservableObject {
     // Claude has a question: it shows, and flow listens for the answer
     // straight away, adding it to the same entry. Nothing said, and the
     // entry waits in the Inbox.
-    if s.phase == "check", !s.captureID.isEmpty, s.captureID != answered {
+    if s.phase == "check", !s.captureID.isEmpty, !unsettled {
       asking = s
       answered = s.captureID
+      question = s.summary
       waiting = Task {
         try? await Task.sleep(for: .milliseconds(700))
         guard !Task.isCancelled, phase == .result(s) else { return }
@@ -322,7 +327,7 @@ final class Capture: NSObject, ObservableObject {
       }
       return
     }
-    // The same entry back, still needing a look: the answer didn't change
+    // The same entry or the same question back: the answer didn't settle
     // it (or wasn't heard). It waits in the Inbox rather than listening
     // again and again.
     if s.phase == "check" {

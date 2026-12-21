@@ -578,6 +578,25 @@ mod tests {
     }
 
     #[test]
+    fn a_friend_named_out_loud_is_filed_under_friends_whatever_the_shop() {
+        let conn = book();
+        conn.execute_batch(
+            "INSERT INTO categories (id, kind, name, icon, color) VALUES ('fr', 'expense', 'Friends', 'users', '#888');
+             INSERT INTO categories (id, kind, name, icon, color, parent_id)
+               VALUES ('fh', 'expense', 'Hangouts', 'party-popper', '#888', 'fr');",
+        )
+        .unwrap();
+        let mut r = reading(&conn, 126.0);
+        r.said = "126 in chai leela for tea with Kunju from HDFC".into();
+        r.merchant = Some("Chai Leela".into());
+        r.category = Some("Friends > Hangouts".into());
+        let said = r.said.clone();
+        let draft = file(&conn, &said, "voice", r).unwrap();
+        assert_eq!(draft.state, "logged", "{draft:?}");
+        assert!(draft.category.contains("Hangouts"));
+    }
+
+    #[test]
     fn a_waiting_one_asks_a_question_you_can_answer() {
         let conn = book();
         let mut r = reading(&conn, 450.0);

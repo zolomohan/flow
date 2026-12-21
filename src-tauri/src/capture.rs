@@ -1474,8 +1474,10 @@ fn resolve(conn: &Connection, spoken: &Spoken) -> Result<Resolved> {
         // Friends is for people you know. A name Claude read off a payment
         // screen is not reason enough: someone you've never dealt with, who
         // isn't among your people, is asked about rather than filed there.
+        // What you said out loud is your own word for it: "tea with Manjul at
+        // Chai Leela" names the friend, while the payee is only the shop.
         let named = match named {
-            Some(id) if read_by_model && in_friends(conn, &id)? && !a_friend(conn, &merchant, said)? => None,
+            Some(id) if read_by_model && spoken.source != "voice" && in_friends(conn, &id)? && !a_friend(conn, &merchant, said)? => None,
             other => other,
         };
         match named {
