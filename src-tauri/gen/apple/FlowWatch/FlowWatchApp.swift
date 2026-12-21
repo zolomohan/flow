@@ -264,10 +264,12 @@ private struct Dots: View {
       let now = t.date.timeIntervalSinceReferenceDate
       HStack(spacing: 6) {
         ForEach(0..<3) { i in
+          // A wave runs left to right: each dot is brightest at its
+          // biggest, so the one swelling leads and the ones behind it fade.
           let phase = (now / 1.2 - Double(i) * 0.17).truncatingRemainder(dividingBy: 1)
           let k = 0.5 - 0.5 * cos(phase * 2 * .pi)
           Circle()
-            .fill(color.opacity(1 - Double(i) * 0.3))
+            .fill(color.opacity(1 - 0.75 * k))
             .frame(width: 10, height: 10)
             .scaleEffect(1 - 0.4 * k)
         }
