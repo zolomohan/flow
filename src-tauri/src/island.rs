@@ -262,7 +262,9 @@ pub fn file(conn: &Connection, said: &str, source: &str, reading: capture_ai::Re
     if let Ok(input) = input_for(conn, &id) {
         // A posting the ledger refuses (a split whose parts don't add up)
         // waits in the Inbox like anything else that needs a look.
-        let _ = capture::post(conn, &id, input);
+        if capture::post(conn, &id, input).is_ok() {
+            capture::filed_unseen(conn, &id)?;
+        }
     }
     draft(conn, &id, &done.summary)
 }

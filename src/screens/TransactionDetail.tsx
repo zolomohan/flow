@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { HeadBack, PageTitle } from '../components/GlassBack';
 import { Icon } from '../components/Icon';
 import { AccountMark, MerchantLogo } from '../components/MerchantLogo';
@@ -11,7 +12,7 @@ import { usePhone } from '../lib/media';
 import { useStore } from '../lib/store';
 import { dayLabel, money, timeLabel } from '../lib/format';
 import { itemVariants, listVariants } from '../lib/motion';
-import type { Transaction } from '../lib/types';
+import type { SignalField, SignalSource, Transaction } from '../lib/types';
 
 const KIND_LABEL = { expense: 'Expense', income: 'Income', transfer: 'Transfer' } as const;
 
@@ -325,9 +326,128 @@ export function TransactionDetail({
         </section>
       )}
 
+      <Sources tx={tx} />
+
       <p className="txd-foot">
         Added {dayLabel(tx.createdAt)} at {timeLabel(tx.createdAt)}
       </p>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------ the sources */
+
+const SOURCE: Record<string, { label: string; icon: string }> = {
+  siri: { label: 'Siri', icon: 'mic' },
+  share: { label: 'Shared to flow', icon: 'paperclip' },
+  sms: { label: 'Bank SMS', icon: 'messages-square' },
+  image: { label: 'Photo', icon: 'receipt' },
+  voice: { label: 'Voice', icon: 'mic' },
+  typed: { label: 'Typed', icon: 'pencil' },
+  email: { label: 'Email', icon: 'mail' },
+};
+
+const FILLED: Record<SignalField, string> = {
+  merchant: 'the name', category: 'the category', note: 'the note', amount: 'the amount', splits: 'the items',
+};
+
+const OFFER: Record<SignalField, (says: string) => string> = {
+  merchant: (s) => `Use the name ${s}`,
+  category: (s) => `File under ${s}`,
+  note: (s) => `Use the note “${s}”`,
+  amount: (s) => `Change the amount to ${s}`,
+  splits: (s) => `Split into ${s}`,
+};
+
+/**
+ * Where the entry came from: every message, photo and email about this one
+ * payment, what each filled in, and what it says that the entry doesn't.
+ * Nothing it says is ever written over what you typed; it is a tap to take.
+ */
+function Sources({ tx }: { tx: Transaction }) {
+  const { revision, unlinkSignal, takeSignal } = useStore();
+  const [sources, setSources] = useState<SignalSource[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api
+      .signalSources(tx.id)
+      .then((all) => live && setSources(all))
+      .catch(() => live && setSources([]));
+    return () => {
+      live = false;
+    };
+  }, [tx.id, revision]);
+
+  if (sources.length === 0) return null;
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await work();
+    } catch {
+      /* the store has already said what went wrong */
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="txd-group txd-sources">
+      <header className="txd-head">
+        <span>Where this came from</span>
+        <span>{sources.length > 1 ? sources.length : ''}</span>
+      </header>
+      {sources.map((s) => {
+        const about = SOURCE[s.source] ?? { label: 'Shortcut', icon: 'pencil' };
+        const filled = s.filled.map((f) => FILLED[f]);
+        return (
+          <div key={s.id} className="txd-source">
+            <span className="txd-row-mark"><Icon name={about.icon} size={15} /></span>
+            <div className="txd-source-body">
+              <span className="txd-item-what">
+                <strong>{about.label}</strong>
+                <span>
+                  {dayLabel(s.capturedAt)}, {timeLabel(s.capturedAt)}
+                  {s.linked && s.auto ? ' · linked by flow' : ''}
+                </span>
+              </span>
+              {s.said && <p className="txd-source-said">{s.said}</p>}
+              {filled.length > 0 && (
+                <p className="txd-source-note">
+                  Filled in {filled.length > 1 ? `${filled.slice(0, -1).join(', ')} and ${filled[filled.length - 1]}` : filled[0]}
+                </p>
+              )}
+              {s.offers.some((o) => o.field === 'splits') && (
+                <ul className="txd-source-items">
+                  {s.items.map((x, i) => (
+                    <li key={i}>
+                      <span>{x.note || 'Item'}</span>
+                      <span>{money(x.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {(s.offers.length > 0 || s.link || s.linked) && (
+                <div className="txd-source-acts">
+                  {s.offers.map((o) => (
+                    <button key={o.field} type="button" disabled={busy} onClick={() => void run(() => takeSignal(s.id, o.field))}>
+                      {OFFER[o.field](o.says)}
+                    </button>
+                  ))}
+                  {s.link && (
+                    <button type="button" className="is-quiet" onClick={() => void openUrl(s.link)}>Open the email</button>
+                  )}
+                  {s.linked && (
+                    <button type="button" className="is-quiet" disabled={busy} onClick={() => void run(() => unlinkSignal(s.id))}>
+                      Not this payment
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </section>
   );
 }

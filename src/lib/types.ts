@@ -1108,6 +1108,81 @@ export interface Capture {
   /** Why Claude wants it reviewed: what is missing, what it guessed, or
    *  just a second look. */
   review: string | null;
+  /** Where to open the original: an email's own address, or empty. */
+  link: string;
+  /** Entries this may be the same payment as, nearest first. */
+  matches: CaptureMatch[];
+}
+
+/** An entry a capture might be about. */
+export interface CaptureMatch {
+  transactionId: string;
+  merchant: string;
+  amount: Paise;
+  occurredAt: string;
+  accountName: string;
+  categoryName: string | null;
+}
+
+/** One account of a payment, on the transaction's page. See docs/signals.md. */
+export interface SignalSource {
+  id: string;
+  source: string;
+  /** payment | detail | stated, or empty on older ones. */
+  evidence: string;
+  capturedAt: string;
+  said: string;
+  reference: string;
+  link: string;
+  /** Joined to an entry already there, so it can be taken off again. */
+  linked: boolean;
+  /** Whether flow joined it by itself. */
+  auto: boolean;
+  filled: SignalField[];
+  /** What it says that the entry doesn't. */
+  offers: { field: SignalField; says: string }[];
+  items: TransactionSplitInput[];
+}
+
+export type SignalField = 'merchant' | 'category' | 'note' | 'amount' | 'splits';
+
+/** What matching would make of everything captured so far. */
+export interface SignalDryRun {
+  checked: number;
+  agreed: number;
+  missed: number;
+  doubles: {
+    transactionId: string;
+    said: string;
+    source: string;
+    merchant: string;
+    amount: Paise;
+    occurredAt: string;
+    other: CaptureMatch;
+  }[];
+  wouldAsk: number;
+}
+
+export type MailProvider = 'gmail' | 'icloud';
+
+export interface MailStatus {
+  accounts: { provider: MailProvider; address: string; checkedAt: string | null; problem: string | null }[];
+  senders: string[];
+  /** Whether this device reads the mail: the one that holds the book. */
+  here: boolean;
+}
+
+export interface MailSuggestion {
+  address: string;
+  name: string;
+  count: number;
+}
+
+export interface MailChecked {
+  read: number;
+  filed: number;
+  asking: number;
+  problems: string[];
 }
 
 /** What one read of the drop file did. */

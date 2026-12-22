@@ -2,11 +2,13 @@ mod ai;
 mod backup;
 mod capture;
 mod capture_ai;
+mod signals;
 mod chat;
 mod chat_actions;
 mod chat_files;
 mod cards;
 mod companion;
+mod mail;
 mod merge;
 mod wifi;
 mod cashback;
@@ -42,6 +44,13 @@ fn with_db<T>(db: &State<Db>, f: impl FnOnce(&rusqlite::Connection) -> R<T>) -> 
     let before = conn.total_changes();
     let out = f(&conn);
     if conn.total_changes() != before {
+        // An invoice waiting for its payment may just have got it. The book's
+        // holder says so; a companion hears of it with the next snapshot.
+        if matches!(companion::queue(&conn), Ok(None)) {
+            if let Err(e) = signals::settle(&conn) {
+                eprintln!("waiting invoices could not be matched: {e}");
+            }
+        }
         if let Err(e) = cashback::settle(&conn) {
             eprintln!("cashback could not be settled: {e}");
         }
@@ -1035,6 +1044,206 @@ fn dismiss_capture(db: State<Db>, id: String) -> R<()> {
     write(&db, "dismiss_capture", serde_json::json!({ "id": id }), |c| capture::dismiss(c, &id))
 }
 
+/* --------------------------------------------------------------- signals */
+
+/// Reads one email with Claude and links it, asks about it, lets it wait or
+/// logs it: the one door for every email adapter. `None` when it has been
+/// taken in before. A reading that fails leaves it unread, for the adapter
+/// to bring again.
+async fn email_ingest(db: &State<'_, Db>, found: &mail::Found) -> R<Option<capture::Ingested>> {
+    let kept = with_db(db, |c| {
+        let Some(id) = signals::save_email(c, &found.email)? else { return Ok(None) };
+        Ok(Some((id, capture_ai::context(c)?)))
+    })?;
+    let Some((id, ctx)) = kept else { return Ok(None) };
+    let reading = capture_ai::read(&ctx, Some(&found.email.words()), found.invoice.as_ref()).await?;
+    with_db(db, |c| signals::file_email(c, &id, &reading)).map(Some)
+}
+
+/// The mailboxes this device reads, and whose emails it looks for.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MailStatus {
+    accounts: Vec<mail::Account>,
+    senders: Vec<String>,
+    /// Whether this device is the one that reads mail: the book's holder.
+    here: bool,
+}
+
+#[tauri::command]
+fn mail_status(db: State<Db>) -> R<MailStatus> {
+    with_db(&db, |c| {
+        Ok(MailStatus {
+            accounts: mail::accounts(c)?,
+            senders: mail::senders(c)?,
+            here: companion::queue(c)?.is_none(),
+        })
+    })
+}
+
+/// Signs in to a mailbox and, only if that works, keeps it.
+#[tauri::command]
+async fn mail_add(db: State<'_, Db>, provider: mail::Provider, address: String, password: String) -> R<()> {
+    with_db(&db, |c| match companion::queue(c)? {
+        Some(_) => Err("Email is read on your iPhone, which holds the book. Add it there.".into()),
+        None => Ok(()),
+    })?;
+    let address = address.trim().to_lowercase();
+    if !address.contains('@') {
+        return Err("Type the whole email address.".into());
+    }
+    let password = mail::tidy_password(&password);
+    let mut session = mail::connect(provider, &address, &password).await?;
+    let _ = session.logout().await;
+    mail::save_password(&address, &password)?;
+    with_db(&db, |c| mail::add(c, provider, &address))
+}
+
+#[tauri::command]
+fn mail_remove(db: State<Db>, address: String) -> R<()> {
+    mail::forget_password(&address)?;
+    with_db(&db, |c| mail::remove(c, &address))
+}
+
+#[tauri::command]
+fn mail_set_senders(db: State<Db>, senders: Vec<String>) -> R<()> {
+    let value = mail::tidy_senders(&senders.join("\n")).join("\n");
+    write(&db, "set_setting", serde_json::json!({ "key": mail::SENDERS_SETTING, "value": value }), |c| {
+        db::set_setting(c, mail::SENDERS_SETTING, &value)
+    })
+}
+
+/// Who seems to send receipts, across every mailbox here.
+#[tauri::command]
+async fn mail_suggest(db: State<'_, Db>) -> R<Vec<mail::Suggestion>> {
+    let (accounts, have) = with_db(&db, |c| Ok((mail::accounts(c)?, mail::senders(c)?)))?;
+    let mut all: Vec<mail::Suggestion> = Vec::new();
+    for a in &accounts {
+        for s in mail::suggest(a).await? {
+            match all.iter_mut().find(|x| x.address == s.address) {
+                Some(x) => x.count += s.count,
+                None => all.push(s),
+            }
+        }
+    }
+    all.retain(|s| !have.contains(&s.address));
+    all.sort_by(|a, b| b.count.cmp(&a.count));
+    Ok(all)
+}
+
+/// What one look through the mailboxes came to.
+#[derive(Debug, Clone, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MailChecked {
+    read: usize,
+    /// Joined to an entry or logged as one.
+    filed: usize,
+    /// Waiting in the Inbox for a person.
+    asking: usize,
+    problems: Vec<String>,
+}
+
+static MAIL_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Looks through every mailbox for new emails from the senders listed, and
+/// takes each one in. One mailbox failing doesn't stop the others.
+#[tauri::command]
+async fn mail_check(db: State<'_, Db>) -> R<MailChecked> {
+    use std::sync::atomic::Ordering;
+    let mut done = MailChecked::default();
+    let (accounts, senders, here) =
+        with_db(&db, |c| Ok((mail::accounts(c)?, mail::senders(c)?, companion::queue(c)?.is_none())))?;
+    if !here || accounts.is_empty() || senders.is_empty() || MAIL_BUSY.swap(true, Ordering::SeqCst) {
+        return Ok(done);
+    }
+    struct Free;
+    impl Drop for Free {
+        fn drop(&mut self) {
+            MAIL_BUSY.store(false, Ordering::SeqCst);
+        }
+    }
+    let _free = Free;
+    for a in &accounts {
+        let room = mail::PER_CHECK.saturating_sub(done.read);
+        if room == 0 {
+            break;
+        }
+        let looked = mail::look(a, &senders, room, |id| with_db(&db, |c| mail::known(c, id))).await;
+        let mut problem = None;
+        match looked {
+            Ok(found) => {
+                // One email Claude can't read mustn't hold up the rest. Two in
+                // a row is Claude out of reach, and the next would fail too.
+                let mut failed = 0;
+                for f in &found {
+                    match email_ingest(&db, f).await {
+                        Ok(Some(i)) => {
+                            failed = 0;
+                            done.read += 1;
+                            match (i.status.as_str(), i.transaction_id.is_some()) {
+                                ("posted", true) => done.filed += 1,
+                                ("pending", _) => {
+                                    let shown = with_db(&db, |c| Ok(capture::pending(c)?.iter().any(|c| c.id == i.id)))?;
+                                    done.asking += shown as usize;
+                                }
+                                _ => {}
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(e) => {
+                            problem = Some(e);
+                            failed += 1;
+                            if failed == 2 {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            Err(e) => problem = Some(e),
+        }
+        if let Some(e) = &problem {
+            done.problems.push(format!("{}: {e}", a.address));
+        }
+        with_db(&db, |c| mail::checked(c, &a.address, problem))?;
+    }
+    Ok(done)
+}
+
+/// Every account of one payment, for its page.
+#[tauri::command]
+fn signal_sources(db: State<Db>, id: String) -> R<Vec<signals::Source>> {
+    with_db(&db, |c| signals::sources(c, &id))
+}
+
+#[tauri::command]
+fn signal_link(db: State<Db>, id: String, transaction_id: String) -> R<()> {
+    write(&db, "signal_link", serde_json::json!({ "id": id, "transactionId": transaction_id }), |c| {
+        signals::link(c, &id, &transaction_id)
+    })
+}
+
+#[tauri::command]
+fn signal_unlink(db: State<Db>, id: String) -> R<()> {
+    write(&db, "signal_unlink", serde_json::json!({ "id": id }), |c| signals::unlink(c, &id))
+}
+
+#[tauri::command]
+fn signal_apart(db: State<Db>, id: String) -> R<()> {
+    write(&db, "signal_apart", serde_json::json!({ "id": id }), |c| signals::apart(c, &id))
+}
+
+#[tauri::command]
+fn signal_take(db: State<Db>, id: String, field: String) -> R<()> {
+    write(&db, "signal_take", serde_json::json!({ "id": id, "field": field }), |c| signals::take(c, &id, &field))
+}
+
+/// What matching would make of everything captured so far. Changes nothing.
+#[tauri::command]
+fn signal_dry_run(db: State<Db>) -> R<signals::DryRun> {
+    with_db(&db, signals::dry_run)
+}
+
 /// Where the drop file and the word list live, so Settings can say so.
 #[tauri::command]
 fn capture_paths(db: State<Db>) -> R<(String, String)> {
@@ -1629,6 +1838,18 @@ pub fn run() {
             known_merchants,
             post_capture,
             dismiss_capture,
+            mail_status,
+            mail_add,
+            mail_remove,
+            mail_set_senders,
+            mail_suggest,
+            mail_check,
+            signal_sources,
+            signal_link,
+            signal_unlink,
+            signal_apart,
+            signal_take,
+            signal_dry_run,
             capture_paths,
             list_templates,
             save_template,

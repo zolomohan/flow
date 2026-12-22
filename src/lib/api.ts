@@ -57,6 +57,13 @@ import type {
   Transaction,
   TransactionInput,
   TransactionPatch,
+  MailChecked,
+  MailProvider,
+  MailStatus,
+  MailSuggestion,
+  SignalDryRun,
+  SignalField,
+  SignalSource,
   TransactionQuery,
   TaxYear,
   TransactionSummary,
@@ -295,6 +302,30 @@ export const api = {
     call<Transaction>('post_capture', { id, input }),
   /** Takes one off the pile without writing anything. */
   dismissCapture: (id: string) => call<void>('dismiss_capture', { id }),
+
+  /** Where a transaction came from, oldest first. See docs/signals.md. */
+  signalSources: (id: string) => call<SignalSource[]>('signal_sources', { id }),
+  /** Says a waiting capture is about this entry: it is joined to it, and
+   *  fills in what the entry was missing. */
+  signalLink: (id: string, transactionId: string) => call<void>('signal_link', { id, transactionId }),
+  /** Takes it off again, and puts back what it wrote. */
+  signalUnlink: (id: string) => call<void>('signal_unlink', { id }),
+  /** None of the entries it was offered. */
+  signalApart: (id: string) => call<void>('signal_apart', { id }),
+  /** Takes one thing a linked capture says over what the entry has. */
+  signalTake: (id: string, field: SignalField) => call<void>('signal_take', { id, field }),
+  /** Runs the matching over what is already here. Changes nothing. */
+  signalDryRun: () => call<SignalDryRun>('signal_dry_run'),
+
+  mailStatus: () => call<MailStatus>('mail_status'),
+  /** Signs in, and keeps the mailbox only if that works. */
+  mailAdd: (provider: MailProvider, address: string, password: string) =>
+    call<void>('mail_add', { provider, address, password }),
+  mailRemove: (address: string) => call<void>('mail_remove', { address }),
+  mailSetSenders: (senders: string[]) => call<void>('mail_set_senders', { senders }),
+  /** Who lately sent something that looks like a receipt. */
+  mailSuggest: () => call<MailSuggestion[]>('mail_suggest'),
+  mailCheck: () => call<MailChecked>('mail_check'),
 
   /** Every saved template, what you reach for most at the top. */
   listTemplates: () => call<TxTemplate[]>('list_templates'),

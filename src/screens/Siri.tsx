@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { Icon, SiriMark } from '../components/Icon';
 import { Button, Card, Empty, GlassAction, Sheet } from '../components/ui';
 import { MerchantLogo } from '../components/MerchantLogo';
@@ -35,7 +36,7 @@ export function Siri({
 }) {
   const {
     captures, captureHistory, lastCaptureSync, syncCaptures,
-    accounts, categories, postCapture, dismissCapture, setDiscussCapture,
+    accounts, categories, postCapture, dismissCapture, setDiscussCapture, linkSignal, apartSignal,
   } = useStore();
   // The capture open in the transaction sheet, by id: the list refreshes
   // under the sheet on every sync, and a copy would go stale in place.
@@ -99,7 +100,7 @@ export function Siri({
       <header className="screen-head">
         <div>
           <PageTitle>Inbox</PageTitle>
-          <p>What Siri, Shortcuts and the share sheet sent in. Fill in what Claude could not.</p>
+          <p>What Siri, Shortcuts, email and the share sheet sent in. Fill in what Claude could not.</p>
         </div>
         {phone ? (
           <div className="head-actions">
@@ -155,6 +156,11 @@ export function Siri({
                   onEdit={() => setReviewing(capture.id)}
                   onAccept={() => accept(capture)}
                   onDismiss={() => leave(capture.id, () => dismissCapture(capture.id))}
+                  onSame={(tx) => leave(capture.id, () => linkSignal(capture.id, tx))}
+                  onApart={() => {
+                    // The store has already said what went wrong.
+                    void apartSignal(capture.id).catch(() => {});
+                  }}
                 />
               </motion.div>
             ))}
@@ -425,6 +431,7 @@ const SOURCE_ICON: Record<string, string> = {
   sms: 'messages-square',
   typed: 'pencil',
   voice: 'mic',
+  email: 'mail',
 };
 
 /**
@@ -486,7 +493,7 @@ export function CaptureReview() {
 const BLOCKING = ['amount', 'account', 'category', 'destination', 'reading'];
 
 function ReviewCard({
-  capture, onReview, onEdit, onAccept, onDismiss,
+  capture, onReview, onEdit, onAccept, onDismiss, onSame, onApart,
 }: {
   capture: Capture;
   /** Talk it over with Claude. Absent where there is no chat to do it in. */
@@ -494,6 +501,10 @@ function ReviewCard({
   onEdit: () => void;
   onAccept: () => Promise<unknown>;
   onDismiss: () => void;
+  /** It is the same payment as this entry. */
+  onSame: (transactionId: string) => void;
+  /** It is none of the entries it was offered. */
+  onApart: () => void;
 }) {
   const [accepting, setAccepting] = useState(false);
   const canAccept =
@@ -503,7 +514,7 @@ function ReviewCard({
     () => pendingTransaction(captureInput(capture), accounts, categories),
     [capture, accounts, categories],
   );
-  const source = capture.source === 'siri' ? 'Siri' : capture.source === 'share' ? 'Shared' : capture.source === 'sms' ? 'Bank SMS' : capture.source === 'image' ? 'Photo' : capture.source === 'voice' ? 'Voice' : 'Shortcut';
+  const source = capture.source === 'siri' ? 'Siri' : capture.source === 'share' ? 'Shared' : capture.source === 'sms' ? 'Bank SMS' : capture.source === 'image' ? 'Photo' : capture.source === 'voice' ? 'Voice' : capture.source === 'email' ? 'Email' : 'Shortcut';
   const missing = (field: string) => capture.unresolved.includes(field);
   const tint = tx.categoryColor ?? (tx.kind === 'income' ? 'var(--green)' : tx.kind === 'transfer' ? 'var(--transfer)' : 'var(--ink-3)');
   const icon = tx.categoryIcon ?? (tx.kind === 'transfer' ? 'arrow-left-right' : tx.kind === 'income' ? 'arrow-down-left' : 'receipt');
@@ -595,6 +606,32 @@ function ReviewCard({
 
       {capture.said && capture.said !== tx.merchant && <p className="rv-said">“{capture.said}”</p>}
 
+      {capture.link && (
+        <button type="button" className="rv-original" onClick={() => void openUrl(capture.link)}>
+          <Icon name="arrow-up-right" size={13} />
+          Open the email
+        </button>
+      )}
+
+      {/* It may be an entry already here: which one comes before anything
+          else can be done with it, since accepting would make a second. */}
+      {capture.matches.length > 0 ? (
+        <div className="rv-matches">
+          {capture.matches.map((m) => (
+            <button key={m.transactionId} type="button" className="rv-match" onClick={() => onSame(m.transactionId)}>
+              <span>
+                <strong>{m.merchant || m.categoryName || 'Unnamed'}</strong>
+                <span>{[dayLabel(m.occurredAt), m.accountName].filter(Boolean).join(' · ')}</span>
+              </span>
+              <em>{money(m.amount)}</em>
+              <b>Same payment</b>
+            </button>
+          ))}
+          <button type="button" className="rv-apart" onClick={onApart}>
+            {capture.matches.length > 1 ? 'None of these' : 'Not the same'}
+          </button>
+        </div>
+      ) : (
       <div className={`rv-actions${onReview ? ' has-three' : ''}`}>
         <button type="button" className="rv-edit" onClick={onEdit}>
           <Icon name="pencil" size={15} />
@@ -624,6 +661,7 @@ function ReviewCard({
           {accepting ? 'Logging…' : 'Accept'}
         </button>
       </div>
+      )}
     </article>
   );
 }

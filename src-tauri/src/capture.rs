@@ -1741,6 +1741,89 @@ fn input_from(r: &Resolved) -> TransactionInput {
     }
 }
 
+/// Puts what Claude read on the capture itself, without deciding anything.
+pub(crate) fn keep_reading(conn: &Connection, id: &str, read: &crate::capture_ai::Reading) -> Result<()> {
+    let (said, source, captured_at): (String, String, String) = conn
+        .query_row("SELECT said, source, captured_at FROM captures WHERE id = ?1", params![id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .map_err(oops)?;
+    let said = if read.said.trim().is_empty() { said } else { read.said.trim().to_string() };
+    let r = resolve(
+        conn,
+        &Spoken { said: said.clone(), raw: String::new(), at: Some(captured_at), source, hints: hints_of(read) },
+    )?;
+    let (splits, shares) = parts_of(conn, read, &r.kind)?;
+    let as_json = |v: String| if v == "[]" { String::new() } else { v };
+    conn.execute(
+        "UPDATE captures SET said = ?2, kind = ?3, amount = ?4, account_id = ?5, to_account_id = ?6,
+                category_id = ?7, merchant = ?8, occurred_at = ?9, note = ?10, splits = ?11, shares = ?12,
+                received_at = ?13, evidence = ?14, reference = ?15, problem = ''
+         WHERE id = ?1",
+        params![
+            id, said, r.kind, r.amount, r.account_id, r.to_account_id, r.category_id, r.merchant, r.occurred_at,
+            r.note,
+            as_json(serde_json::to_string(&splits).map_err(oops)?),
+            as_json(serde_json::to_string(&shares).map_err(oops)?),
+            r.received_at, read.evidence.trim(), read.reference.trim(),
+        ],
+    )
+    .map_err(oops)?;
+    Ok(())
+}
+
+fn hints_of(r: &crate::capture_ai::Reading) -> Hints {
+    Hints {
+        kind: r.kind.clone(),
+        amount: r.amount,
+        account: r.account.clone(),
+        to_account: r.to_account.clone(),
+        category: r.category.clone(),
+        merchant: r.merchant.clone(),
+        when: r.when.clone(),
+        received: r.received.clone(),
+        note: r.note.clone(),
+    }
+}
+
+/// Posts a capture as what `keep_reading` left on it.
+pub(crate) fn post_kept(conn: &Connection, id: &str) -> Result<Transaction> {
+    let c = list(conn, "pending")?.into_iter().find(|c| c.id == id).ok_or("That capture is no longer waiting.")?;
+    post(
+        conn,
+        id,
+        TransactionInput {
+            id: None,
+            kind: c.kind.unwrap_or_else(|| "expense".into()),
+            amount: c.amount,
+            account_id: c.account_id.unwrap_or_default(),
+            to_account_id: c.to_account_id,
+            category_id: c.category_id,
+            merchant: c.merchant,
+            note: c.note,
+            occurred_at: c.occurred_at.unwrap_or(c.captured_at),
+            received_at: c.received_at,
+            splits: (!c.splits.is_empty()).then_some(c.splits),
+            shares: (!c.shares.is_empty()).then_some(c.shares),
+            label_ids: None,
+            refund_of: None,
+            cashback: None,
+        },
+    )
+}
+
+/// Marks a capture logged without anybody looking at it, when it was read
+/// off something rather than said: what it wrote is Flow's own, and an
+/// invoice that knows better may improve it (`signals.rs`).
+pub(crate) fn filed_unseen(conn: &Connection, id: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE captures SET filed_by = 'auto' WHERE id = ?1 AND source IN ('sms', 'email', 'image', 'share')",
+        params![id],
+    )
+    .map_err(oops)?;
+    Ok(())
+}
+
 /// Writes one capture into the ledger and closes it out. The posting goes
 /// through the same door a hand-written one does, and comes out like one:
 /// no label saying it was spoken (the Siri label it once wore was noise on
@@ -1779,7 +1862,7 @@ pub fn post(conn: &Connection, id: &str, mut input: TransactionInput) -> Result<
         crate::folders::add_postings(conn, &folder, &[tx.id.clone()])?;
     }
     conn.execute(
-        "UPDATE captures SET status = 'posted', transaction_id = ?2, unresolved = ''
+        "UPDATE captures SET status = 'posted', transaction_id = ?2, unresolved = '', matches = ''
          WHERE id = ?1",
         params![id, tx.id],
     )
@@ -1823,7 +1906,8 @@ pub fn list(conn: &Connection, status: &str) -> Result<Vec<Capture>> {
                     COALESCE(t.occurred_at, c.occurred_at),
                     COALESCE(t.note, c.note),
                     c.unresolved, c.splits, c.shares, c.problem, c.review,
-                    CASE WHEN t.id IS NULL THEN c.received_at ELSE t.received_at END
+                    CASE WHEN t.id IS NULL THEN c.received_at ELSE t.received_at END,
+                    c.link, c.matches
              FROM captures c
              LEFT JOIN transactions t   ON t.id = c.transaction_id
              LEFT JOIN accounts ta      ON ta.id = t.account_id
@@ -1878,17 +1962,49 @@ pub fn list(conn: &Connection, status: &str) -> Result<Vec<Capture>> {
                 shares: serde_json::from_str(&shares).unwrap_or_default(),
                 problem: Some(problem).filter(|p| !p.is_empty()),
                 review: Some(review).filter(|p| !p.is_empty()),
+                link: r.get(27)?,
+                // Only the ids, until they are looked up below.
+                matches: r
+                    .get::<_, String>(28)?
+                    .split(',')
+                    .filter(|id| !id.is_empty())
+                    .map(|id| CaptureMatch { transaction_id: id.into(), ..Default::default() })
+                    .collect(),
             })
         })
         .map_err(oops)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(oops)?;
+    let mut rows = rows;
+    for c in rows.iter_mut().filter(|c| !c.matches.is_empty()) {
+        let mut found = Vec::new();
+        for m in &c.matches {
+            found.extend(crate::signals::matched(conn, &m.transaction_id)?);
+        }
+        c.matches = found;
+    }
     Ok(rows)
 }
 
 /// What is still waiting for a person — the Siri screen's first tab.
+///
+/// An email not read yet, or an invoice whose payment may still turn up, is
+/// not waiting for a person, and is left out until it is.
 pub fn pending(conn: &Connection) -> Result<Vec<Capture>> {
-    list(conn, "pending")
+    let since = (Local::now() - Duration::days(crate::signals::WAIT_DAYS)).to_rfc3339();
+    let mut stmt = conn
+        .prepare(
+            "SELECT id FROM captures WHERE status = 'pending' AND source = 'email'
+               AND (unresolved = 'reading'
+                    OR (unresolved LIKE '%waiting' AND datetime(ingested_at) > datetime(?1)))",
+        )
+        .map_err(oops)?;
+    let quiet = stmt
+        .query_map(params![since], |r| r.get::<_, String>(0))
+        .map_err(oops)?
+        .collect::<rusqlite::Result<std::collections::HashSet<_>>>()
+        .map_err(oops)?;
+    Ok(list(conn, "pending")?.into_iter().filter(|c| !quiet.contains(&c.id)).collect())
 }
 
 /// Everything that made it into the ledger, said-first — the history.
@@ -3089,6 +3205,11 @@ pub fn file_reading(
                 return done("dismissed", None, "not a transaction", "Not a transaction, so nothing was logged.".into());
             }
             if let Some(dup) = r.duplicate_of.as_deref().filter(|d| db::get_transaction(conn, d).is_ok()) {
+                // Already in the book, but not for nothing: what it says is
+                // kept with the entry, where its page lists it.
+                keep_reading(conn, id, r)?;
+                conn.execute("UPDATE captures SET linked = 1, filed_by = 'auto' WHERE id = ?1", params![id])
+                    .map_err(oops)?;
                 return done("dismissed", Some(dup.to_string()), "already logged", "Already in the book.".into());
             }
             let said = if r.said.trim().is_empty() { said.clone() } else { r.said.clone() };
@@ -3097,17 +3218,7 @@ pub fn file_reading(
                 raw: String::new(),
                 at: at.clone(),
                 source: source.clone(),
-                hints: Hints {
-                    kind: r.kind.clone(),
-                    amount: r.amount,
-                    account: r.account.clone(),
-                    to_account: r.to_account.clone(),
-                    category: r.category.clone(),
-                    merchant: r.merchant.clone(),
-                    when: r.when.clone(),
-                    received: r.received.clone(),
-                    note: r.note.clone(),
-                },
+                hints: hints_of(r),
             };
             // An image is saved before it is read, under a placeholder; once
             // read, what it showed is what was "said".
@@ -3133,7 +3244,8 @@ pub fn file_reading(
     conn.execute(
         "UPDATE captures SET kind = ?2, amount = ?3, account_id = ?4, to_account_id = ?5,
                 category_id = ?6, merchant = ?7, occurred_at = ?8, note = ?9,
-                splits = ?10, shares = ?11, problem = ?12, received_at = ?13
+                splits = ?10, shares = ?11, problem = ?12, received_at = ?13,
+                evidence = ?14, reference = ?15
          WHERE id = ?1",
         params![
             id, r.kind, r.amount, r.account_id, r.to_account_id, r.category_id, r.merchant, r.occurred_at, r.note,
@@ -3141,6 +3253,8 @@ pub fn file_reading(
             as_json(serde_json::to_string(&shares).map_err(oops)?),
             failed.clone().unwrap_or_default(),
             r.received_at,
+            reading.as_ref().map(|r| r.evidence.trim()).unwrap_or_default(),
+            reading.as_ref().map(|r| r.reference.trim()).unwrap_or_default(),
         ],
     )
     .map_err(oops)?;
@@ -3164,6 +3278,7 @@ pub fn file_reading(
         input.splits = (!splits.is_empty()).then(|| splits.clone());
         input.shares = (!shares.is_empty()).then(|| shares.clone());
         if let Ok(tx) = post(conn, id, input) {
+            filed_unseen(conn, id)?;
             let figure = format!("₹{:.2}", r.amount as f64 / 100.0);
             let figure = figure.strip_suffix(".00").unwrap_or(&figure).to_string();
             let what = if r.merchant.is_empty() { String::new() } else { format!(" at {}", r.merchant) };
@@ -3197,6 +3312,7 @@ pub fn file_reading(
     if r.complete() && sure && auto(conn)? {
         match post(conn, id, input_from(&r)) {
             Ok(tx) => {
+                filed_unseen(conn, id)?;
                 let what = if r.merchant.is_empty() { String::new() } else { format!(" at {}", r.merchant) };
                 return Ok(Ingested {
                     id: id.into(),

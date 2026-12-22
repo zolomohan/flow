@@ -33,10 +33,11 @@ import { canRead, contactsAccess, contactsAvailable, type ContactsStatus } from 
 import { PersonAvatar } from '../components/People';
 import { spring } from '../lib/motion';
 import { PHONE, useMediaQuery } from '../lib/media';
+import { MailPanel } from './settings/MailPanel';
 
 /* ------------------------------------------------------------ the sections
 
-   Ten places rather than three tabs: what is being set is ten different
+   A place each rather than three tabs: what is being set is many different
    things, and a theme swatch has no business beside a Restore button. On
    a phone they are a grouped list, the way iOS's own Settings is, each
    opening as a page of its own over it. On the Mac they are a column down
@@ -49,7 +50,7 @@ import { PHONE, useMediaQuery } from '../lib/media';
 type Section =
   | 'profile'
   | 'appearance' | 'accessibility'
-  | 'transactions' | 'captures' | 'contacts' | 'privacy'
+  | 'transactions' | 'captures' | 'email' | 'contacts' | 'privacy'
   | 'claude' | 'rules' | 'sync' | 'backups' | 'data'
   | 'about';
 
@@ -75,6 +76,8 @@ const GROUPS: SectionInfo[][] = [
       blurb: 'What a new entry needs, what the Inbox logs, and how numbers and weeks read.' },
     { value: 'captures', label: 'Siri & Shortcuts', icon: 'sparkles', tint: '#bf5af2',
       blurb: 'What Siri, Shortcuts and the share sheet send in, and what it waits on you for.' },
+    { value: 'email', label: 'Email', icon: 'mail', tint: '#1f8fff',
+      blurb: 'Receipts and bank alerts out of your Gmail and iCloud mail, matched to your payments.' },
     { value: 'contacts', label: 'Contacts', icon: 'contact-round', tint: '#8e8e93',
       blurb: 'The people you pay, split with and lend to, with their faces from your iPhone.' },
     { value: 'privacy', label: 'Privacy', icon: 'eye-off', tint: '#636366',
@@ -244,6 +247,7 @@ function SectionBody({ section }: { section: Section }) {
     case 'accessibility': return <AccessibilityPanel />;
     case 'transactions': return <TransactionsPanel />;
     case 'captures': return <><LogAnywhereCard /><Siri embedded /></>;
+    case 'email': return <MailPanel />;
     case 'privacy': return <PrivacyPanel />;
     case 'contacts': return <ContactsPanel />;
     case 'claude': return <ClaudePanel />;
@@ -1137,6 +1141,10 @@ const HELD_WHAT: Record<string, string> = {
   delete_investment_lot: 'A deleted buy or sell',
   post_capture: 'Something from the Inbox logged',
   dismiss_capture: 'Something dismissed from the Inbox',
+  signal_link: 'A receipt matched to its payment',
+  signal_unlink: 'A receipt taken off a payment',
+  signal_apart: 'A receipt kept apart from a payment',
+  signal_take: 'A detail taken from a receipt',
   chat_apply: 'A change made in Ask',
 };
 

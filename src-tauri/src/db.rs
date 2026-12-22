@@ -624,6 +624,20 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "captures", "review", "review TEXT NOT NULL DEFAULT ''")?;
     // When a transfer Claude read arrived, if it was a later day.
     add_column_if_missing(conn, "captures", "received_at", "received_at TEXT")?;
+    // What makes a capture a signal about a payment (`signals.rs`): what kind
+    // of proof it is, the payment's or order's own number, where the original
+    // is, and how it came to stand behind its transaction. `linked` is one
+    // joined to an entry already there, rather than the one it was logged
+    // from; `filed_by` is `auto` when nobody looked first. `matches` are the
+    // entries it may be about, and `refused` those it was said not to be.
+    add_column_if_missing(conn, "captures", "evidence", "evidence TEXT NOT NULL DEFAULT ''")?;
+    add_column_if_missing(conn, "captures", "reference", "reference TEXT NOT NULL DEFAULT ''")?;
+    add_column_if_missing(conn, "captures", "link", "link TEXT NOT NULL DEFAULT ''")?;
+    add_column_if_missing(conn, "captures", "linked", "linked INTEGER NOT NULL DEFAULT 0")?;
+    add_column_if_missing(conn, "captures", "filed_by", "filed_by TEXT NOT NULL DEFAULT ''")?;
+    add_column_if_missing(conn, "captures", "matches", "matches TEXT NOT NULL DEFAULT ''")?;
+    add_column_if_missing(conn, "captures", "refused", "refused TEXT NOT NULL DEFAULT ''")?;
+    conn.execute_batch(crate::signals::SCHEMA).map_err(oops)?;
     // Every label a book already has is one it shows: silence is asked for,
     // never inherited, so the default is exactly right for all of them.
     add_column_if_missing(conn, "labels", "silent", "silent INTEGER NOT NULL DEFAULT 0")?;
@@ -7052,12 +7066,13 @@ const DEVICE_TABLES: [&str; 1] = ["companion_conflicts"];
 /// syncing, not anything about the money. A book exported on the Mac carries
 /// the Mac's: read in on the phone, they would tell the phone it is the owner
 /// and point it at a folder that only exists on the Mac.
-const DEVICE_SETTINGS: [&str; 5] = [
+const DEVICE_SETTINGS: [&str; 6] = [
     "book_role",
     "companion_dir",
     "companion_device",
     "companion_version",
     "capture_inbox",
+    "mail_accounts",
 ];
 const DEVICE_SETTING_PREFIXES: [&str; 1] = ["companion_applied:"];
 
@@ -7220,6 +7235,7 @@ pub fn reset(conn: &Connection) -> Result<()> {
          DELETE FROM transaction_templates;
          DELETE FROM folder_transactions; DELETE FROM folders;
          DELETE FROM transaction_splits; DELETE FROM transactions;
+         DELETE FROM signal_changes; DELETE FROM merchant_aliases;
          DELETE FROM captures; DELETE FROM people;
          DELETE FROM accounts; DELETE FROM categories; DELETE FROM settings;",
     )

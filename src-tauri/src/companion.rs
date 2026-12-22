@@ -194,6 +194,10 @@ pub const COMMANDS: &[&str] = &[
     "post_capture",
     "dismiss_capture",
     "capture_reading",
+    "signal_link",
+    "signal_unlink",
+    "signal_apart",
+    "signal_take",
     "save_plan",
     "delete_plan",
     "set_plan_archived",
@@ -273,7 +277,12 @@ fn targets(cmd: &str, args: &Value) -> Vec<(&'static str, String)> {
         "delete_holding" => one("holdings", id()),
         "save_investment_lot" => one("investment_lots", input_id(args)),
         "delete_investment_lot" => one("investment_lots", id()),
-        "post_capture" | "dismiss_capture" => one("captures", id()),
+        "signal_link" => {
+            let mut rows = one("captures", id());
+            rows.extend(one("transactions", args.get("transactionId").and_then(Value::as_str).map(String::from)));
+            rows
+        }
+        "post_capture" | "dismiss_capture" | "signal_unlink" | "signal_apart" | "signal_take" => one("captures", id()),
         _ => Vec::new(),
     }
 }
@@ -384,6 +393,18 @@ fn run(conn: &Connection, cmd: &str, args: &Value) -> Result<Value> {
         "confirm_triage" => json!(db::confirm_triage(conn, &arg::<Vec<String>>(args, "ids")?)?),
         "post_capture" => json!(crate::capture::post(conn, &arg::<String>(args, "id")?, arg(args, "input")?)?),
         "dismiss_capture" => json!(crate::capture::dismiss(conn, &arg::<String>(args, "id")?)?),
+        "signal_link" => json!(crate::signals::link(
+            conn,
+            &arg::<String>(args, "id")?,
+            &arg::<String>(args, "transactionId")?,
+        )?),
+        "signal_unlink" => json!(crate::signals::unlink(conn, &arg::<String>(args, "id")?)?),
+        "signal_apart" => json!(crate::signals::apart(conn, &arg::<String>(args, "id")?)?),
+        "signal_take" => json!(crate::signals::take(
+            conn,
+            &arg::<String>(args, "id")?,
+            &arg::<String>(args, "field")?,
+        )?),
         // Something logged on a companion: what was said, and what Claude
         // made of it there. Filed here exactly as it would have been there.
         "capture_reading" => {

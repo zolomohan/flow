@@ -29,6 +29,7 @@ import type {
   CaptureImage,
   CaptureIngested,
   CaptureSync,
+  SignalField,
   AccountInput,
   Category,
   CategoryDeleteOptions,
@@ -93,6 +94,10 @@ export const OWNER_FALLBACK = 'flow';
  * (`capture::AUTO_SETTING`); unset counts as on.
  */
 export const CAPTURE_AUTO = 'capture_auto';
+
+/** Whether a clear match between a capture and an entry is linked without
+ *  asking (`signals::LINK_SETTING`). Off until it is turned on. */
+export const SIGNAL_LINK = 'signal_link_auto';
 
 /** The person's own rules for Claude, one a line (`ai::RULES_SETTING`).
  *  Sent with every reading, chat and statement. */
@@ -240,6 +245,16 @@ interface Store {
   /** Reads the drop file again. Resolves either way — a missing folder is
    *  the ordinary state of a book nobody has dictated to yet. */
   syncCaptures: () => Promise<void>;
+  /** Reads the book again after something wrote to it outside `mutate`, and
+   *  lets the other devices know. */
+  reload: () => void;
+  /** Ties a waiting capture to the entry it is about, or to none of them. */
+  linkSignal: (id: string, transactionId: string) => Promise<void>;
+  apartSignal: (id: string) => Promise<void>;
+  /** Takes a linked capture off its entry, putting back what it wrote. */
+  unlinkSignal: (id: string) => Promise<void>;
+  /** Takes one thing it says over what the entry has. */
+  takeSignal: (id: string, field: SignalField) => Promise<void>;
   /** Writes one waiting capture into the ledger, wearing Triage. */
   postCapture: (id: string, input: TransactionInput) => Promise<Transaction>;
   dismissCapture: (id: string) => Promise<void>;
@@ -529,6 +544,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [toast],
   );
 
+  const reload = useCallback(() => {
+    setRevision((r) => r + 1);
+    nudgeWifiSync();
+  }, []);
+
   // Fetching prices writes nothing of yours, so it sits outside `mutate`: a
   // failed refresh should say so once, not read like a failed save.
   const refreshPrices = useCallback(async () => {
@@ -784,6 +804,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       syncCaptures,
       postCapture: (id, input) => mutate(() => api.postCapture(id, input), 'Added to the ledger'),
       dismissCapture: (id) => mutate(() => api.dismissCapture(id), 'Capture dismissed'),
+      reload,
+      linkSignal: (id, transactionId) => mutate(() => api.signalLink(id, transactionId), 'Added to that payment'),
+      apartSignal: (id) => mutate(() => api.signalApart(id), 'Kept apart'),
+      unlinkSignal: (id) => mutate(() => api.signalUnlink(id), 'Taken off, and waiting in the Inbox'),
+      takeSignal: (id, field) => mutate(() => api.signalTake(id, field)),
       logCapture: async (text, image, account, asked) => {
         const done = await mutate(() => api.captureIngest(text, image, undefined, account ?? null, asked ?? null));
         sayIngested(done);

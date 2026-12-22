@@ -52,6 +52,7 @@ import { Templates } from './screens/Templates';
 import { Settings } from './screens/Settings';
 import { TransactionDetail } from './screens/TransactionDetail';
 import { StoreProvider, useStore } from './lib/store';
+import { useMail } from './lib/mail';
 import { useSharedInbox } from './lib/shared';
 import { PHONE, usePhone } from './lib/media';
 import { UnderContext, popStackPage, useOverlayUp, useStacked } from './lib/stack';
@@ -323,6 +324,8 @@ function Shell() {
   // Receipts, screenshots and statements shared to Flow from other apps.
   // On the phone, Ask is the quick chat, carried on with what was shared.
   useSharedInbox(ready, () => (phone ? openChatAsIs() : setRoute('ask')));
+  // Receipts and bank alerts out of the mailboxes added in Settings.
+  useMail(ready, () => setRoute('siri'));
   // A toast's Review button opens one capture (`CaptureReview`, mounted
   // below), over whatever page is up.
   const { viewTransaction, setViewTransaction } = useStore();

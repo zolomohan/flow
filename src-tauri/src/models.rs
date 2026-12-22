@@ -403,6 +403,24 @@ pub struct Capture {
     /// Why Claude wants it reviewed: what is missing, what was guessed, or
     /// just a second look.
     pub review: Option<String>,
+    /// Where to open the original, when it was an email.
+    #[serde(default)]
+    pub link: String,
+    /// Entries already in the ledger this may be about, for a person to say.
+    #[serde(default)]
+    pub matches: Vec<CaptureMatch>,
+}
+
+/// An entry in the ledger a capture may be about (`signals.rs`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptureMatch {
+    pub transaction_id: String,
+    pub merchant: String,
+    pub amount: Paise,
+    pub occurred_at: String,
+    pub account_name: String,
+    pub category_name: Option<String>,
 }
 
 /// What one read of the drop file did.
