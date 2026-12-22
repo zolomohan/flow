@@ -11173,3 +11173,19 @@ html:not(#_) .rv-x:active { background: color-mix(in srgb, var(--ink) 14%, var(-
 }
 .txd-source-acts button.is-quiet { color: var(--ink-2); background: var(--surface-inset); }
 .txd-source-acts button:disabled { opacity: 0.5; }
+
+/* Flow dev, on a copy of the book: said in a corner nothing else uses. */
+.dev-mark {
+  position: fixed;
+  right: 10px;
+  bottom: 8px;
+  z-index: 9999;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: #c2410c;
+  pointer-events: none;
+}

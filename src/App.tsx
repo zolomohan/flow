@@ -326,6 +326,11 @@ function Shell() {
   useSharedInbox(ready, () => (phone ? openChatAsIs() : setRoute('ask')));
   // Receipts and bank alerts out of the mailboxes added in Settings.
   useMail(ready, () => setRoute('siri'));
+  // Flow dev looks just like the real one, so it says which it is.
+  const [dev, setDev] = useState(false);
+  useEffect(() => {
+    if (isDesktop) void api.isDev().then(setDev, () => {});
+  }, []);
   // A toast's Review button opens one capture (`CaptureReview`, mounted
   // below), over whatever page is up.
   const { viewTransaction, setViewTransaction } = useStore();
@@ -1273,6 +1278,7 @@ function Shell() {
       <CaptureReview />
       {/* "N captures to review" only on the Dashboard, once the splash has
           gone and nothing is up over it. */}
+      {dev && <span className="dev-mark" aria-hidden>DEV</span>}
       <Toasts />
     </div>
   );

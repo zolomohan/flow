@@ -177,7 +177,7 @@ fn ant_token(ant: &str) -> Result<String> {
 }
 
 fn keychain_entry() -> Result<keyring::Entry> {
-    keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT).map_err(|e| e.to_string())
+    keyring::Entry::new(&crate::dev::service(KEYCHAIN_SERVICE), KEYCHAIN_ACCOUNT).map_err(|e| e.to_string())
 }
 
 fn keychain_key() -> Option<String> {

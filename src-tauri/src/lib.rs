@@ -14,6 +14,7 @@ mod wifi;
 mod cashback;
 mod db;
 mod demo;
+mod dev;
 mod folders;
 mod import;
 mod island;
@@ -1518,12 +1519,21 @@ fn list_settings(db: State<Db>) -> R<std::collections::HashMap<String, String>> 
 
 #[tauri::command]
 fn set_setting(db: State<Db>, key: String, value: String) -> R<()> {
+    if dev::reaches_out(&key) {
+        return Err("This is flow dev, which stays apart from your real book.".into());
+    }
     // What is about this device (its role, its folder) stays here; anything
     // about the book goes to the device that holds it too.
     if db::is_device_setting(&key) {
         return with_db(&db, |c| db::set_setting(c, &key, &value));
     }
     write(&db, "set_setting", serde_json::json!({ "key": key, "value": value }), |c| db::set_setting(c, &key, &value))
+}
+
+/// Whether this is flow dev, for the page to say so.
+#[tauri::command]
+fn is_dev() -> bool {
+    dev::on()
 }
 
 /// Writes the whole book to a file of the user's choosing.
@@ -1694,8 +1704,13 @@ pub fn run() {
         // Registers nothing off iOS, where the page draws its own.
         .plugin(tauri_plugin_native_tabs::init())
         .setup(|app| {
+            dev::begin(&app.config().identifier);
             let book = book_path(app.path().app_data_dir()?)?;
             let conn = db::open(&book).map_err(std::io::Error::other)?;
+            if dev::on() {
+                dev::cut_off(&conn, &app.path().app_data_dir()?).map_err(std::io::Error::other)?;
+                println!("flow dev, on {}", book.display());
+            }
             // A companion starts from the owner's latest snapshot.
             let conn = match companion::catch_up(conn, &book) {
                 Ok((conn, _)) => conn,
@@ -1739,9 +1754,12 @@ pub fn run() {
                 wifi::device_name(),
             ));
             app.manage(wifi.clone());
+            // Never in dev: the iPhone would find two Macs, one of them a copy.
             #[cfg(desktop)]
-            if let Err(e) = wifi::listen(wifi, std::sync::Arc::new(AppHost(app.handle().clone()))) {
-                eprintln!("wifi sync could not listen: {e}");
+            if !dev::on() {
+                if let Err(e) = wifi::listen(wifi, std::sync::Arc::new(AppHost(app.handle().clone()))) {
+                    eprintln!("wifi sync could not listen: {e}");
+                }
             }
             #[cfg(target_os = "ios")]
             hide_edge_blur(app);
@@ -1755,6 +1773,7 @@ pub fn run() {
             shared_log_file,
             file_preview,
             take_open_url,
+            is_dev,
             log_error,
             shared_claim,
             shared_done,

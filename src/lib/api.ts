@@ -247,6 +247,8 @@ export const api = {
   sharedList: () => call<SharedItem[]>('shared_list'),
   /** Where the app was asked to open to (`flowapp://quick`), taken once. */
   takeOpenUrl: () => call<string | null>('take_open_url'),
+  /** Whether this is flow dev, on a copy of the book. See docs/dev.md. */
+  isDev: () => call<boolean>('is_dev'),
   /** A chat attachment's picture as a data URL, or null for anything else. */
   filePreview: (path: string) => call<string | null>('file_preview', { path }),
   /** Claude reads one shared picture or PDF as a capture. */

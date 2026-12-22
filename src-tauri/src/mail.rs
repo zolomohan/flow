@@ -159,7 +159,7 @@ fn is_from(address: &str, sender: &str) -> bool {
 // -------------------------------------------------------------- the password
 
 fn entry(address: &str) -> Result<keyring::Entry> {
-    keyring::Entry::new(KEYCHAIN_SERVICE, address).map_err(|e| e.to_string())
+    keyring::Entry::new(&crate::dev::service(KEYCHAIN_SERVICE), address).map_err(|e| e.to_string())
 }
 
 pub fn save_password(address: &str, password: &str) -> Result<()> {
