@@ -602,6 +602,20 @@
   line-height: 1;
 }
 
+/* ---------------------------------------------------------- Claude usage */
+
+.usage-period .segmented { width: 100%; }
+.usage-period .segment { flex: 1; }
+.usage-total { font-size: 38px; font-weight: 650; line-height: 1.1; letter-spacing: var(--tight); font-variant-numeric: tabular-nums; }
+.usage-sub { margin: 4px 0 18px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.usage-list { display: grid; gap: 14px; margin-top: 14px; }
+.usage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; font-variant-numeric: tabular-nums; }
+.usage-row strong { font-size: 14px; font-weight: 600; }
+.usage-row small { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
+.usage-row strong:nth-of-type(2),
+.usage-row small:nth-of-type(2) { text-align: right; }
+.usage-row .meter { grid-column: 1 / -1; margin-top: 5px; }
+
 /* ---------------------------------------------------------- narrower windows */
 
 @media (max-width: 1080px) and (min-width: 761px) {

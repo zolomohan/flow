@@ -643,11 +643,17 @@ export interface SpendPoint {
  * the language of a bank account, and a card only ever runs one way.
  */
 export function SpendBars({
-  points, height = 180, labelOf, color = 'var(--ink-3)', openLast = false,
+  points, height = 180, labelOf, tickOf = labelOf, color = 'var(--ink-3)', openLast = false,
+  figure = money, axis = compactMoney,
 }: {
   points: SpendPoint[];
   height?: number;
   labelOf: (bucket: string) => string;
+  /** What is written under each bar, when that is shorter than its label. */
+  tickOf?: (bucket: string) => string;
+  /** How a value reads in the tip and on the scale, when it isn't rupees. */
+  figure?: (value: number) => string;
+  axis?: (value: number) => string;
   /** The bars' colour — a card's own, where the chart belongs to one card. */
   color?: string;
   /** Whether the last bucket is still running, and so still filling up. */
@@ -661,7 +667,7 @@ export function SpendBars({
       <div className="flow-grid" style={{ height }}>
         {[1, 0.75, 0.5, 0.25, 0].map((t) => (
           <div key={t} className="flow-line" style={{ bottom: `${t * 100}%` }}>
-            <span>{compactMoney(peak * t)}</span>
+            <span>{axis(peak * t)}</span>
           </div>
         ))}
         <div className="flow-bars">
@@ -693,7 +699,7 @@ export function SpendBars({
                       transition={spring}
                     >
                       <strong>{labelOf(point.bucket)}</strong>
-                      <span className="tip-figure">{money(point.value)}</span>
+                      <span className="tip-figure">{figure(point.value)}</span>
                       {running && <span className="tip-note">still running</span>}
                     </motion.div>
                   )}
@@ -706,7 +712,7 @@ export function SpendBars({
       <div className="flow-axis">
         {points.map((point, i) => (
           <span key={point.bucket} className={hover === i ? 'is-hover' : ''}>
-            {labelOf(point.bucket)}
+            {tickOf(point.bucket)}
           </span>
         ))}
       </div>

@@ -21,6 +21,7 @@ use serde_json::{json, Value};
 use crate::ai;
 use crate::capture;
 use crate::db::{oops, Result};
+use crate::usage;
 
 /// The same model Ask uses: a capture read wrong is worse than one read
 /// slowly, and itemised bills and order screens need the careful reading.
@@ -393,9 +394,10 @@ pub fn parse(response: &Value) -> Result<Reading> {
     serde_json::from_str(text.trim()).map_err(|_| "Claude's reading couldn't be understood.".to_string())
 }
 
-/// Asks Claude to read one capture.
-pub async fn read(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Result<Reading> {
-    send(body(ctx, text, image), if image.is_some() { IMAGE_TIMEOUT } else { TIMEOUT }).await
+/// Asks Claude to read one capture. `source` is what its tokens are counted
+/// under (`usage.rs`).
+pub async fn read(ctx: &Context, text: Option<&str>, image: Option<&Image>, source: &'static str) -> Result<Reading> {
+    send(source, body(ctx, text, image), if image.is_some() { IMAGE_TIMEOUT } else { TIMEOUT }).await
 }
 
 /// How long the Dynamic Island's read may take. iOS gives an app woken by a
@@ -416,23 +418,32 @@ pub fn quick_body(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> V
 
 /// Reads one capture for the Dynamic Island. See `quick_body`.
 pub async fn read_quick(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Result<Reading> {
-    send(quick_body(ctx, text, image), QUICK_TIMEOUT).await
+    send(usage::ISLAND, quick_body(ctx, text, image), QUICK_TIMEOUT).await
 }
 
-async fn send(request: Value, timeout: Duration) -> Result<Reading> {
+async fn send(source: &'static str, request: Value, timeout: Duration) -> Result<Reading> {
     let cred = tauri::async_runtime::spawn_blocking(ai::credential)
         .await
         .map_err(|e| e.to_string())??;
     let client = ai::client(timeout)?;
+    let model = request["model"].as_str().unwrap_or(MODEL).to_string();
+    let lost = |e: &reqwest::Error| {
+        // Given up on, not turned away: Claude had it, and may charge for it.
+        if e.is_timeout() && !e.is_connect() {
+            usage::unanswered(source, &model);
+        }
+        format!("Couldn't reach Claude: {e}")
+    };
     let resp = ai::request(&client, reqwest::Method::POST, "/v1/messages", &cred, &[])
         .json(&request)
         .send()
         .await
-        .map_err(|e| format!("Couldn't reach Claude: {e}"))?;
+        .map_err(|e| lost(&e))?;
     if !resp.status().is_success() {
         return Err(ai::api_error(resp).await);
     }
-    let v: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let v: Value = resp.json().await.map_err(|e| lost(&e))?;
+    usage::Meter::new(source, &model).whole(&v);
     parse(&v)
 }
 

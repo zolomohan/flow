@@ -212,6 +212,7 @@ pub const COMMANDS: &[&str] = &[
     "chat_delete",
     "chat_rename",
     "chat_apply",
+    "claude_usage_add",
     "save_transaction",
     "delete_transaction",
     "delete_transactions",
@@ -462,6 +463,7 @@ fn run(conn: &Connection, cmd: &str, args: &Value) -> Result<Value> {
             &arg::<String>(args, "id")?,
             &arg::<String>(args, "title")?,
         )?),
+        "claude_usage_add" => json!(crate::usage::add(conn, &arg::<Vec<crate::usage::Entry>>(args, "entries")?)?),
         // A change Ask proposed and was told to make, made the way Ask makes
         // it: on the book as it is when it lands.
         "chat_apply" => crate::chat::apply_change(

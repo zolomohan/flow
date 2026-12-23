@@ -41,6 +41,7 @@ use crate::capture;
 use crate::chat_actions;
 use crate::chat_files;
 use crate::cashback;
+use crate::usage;
 use crate::models::{
     CategoryInput, ImportCommitRow, Paise, StatementRow, Transaction, TransactionInput, TransactionPatch,
 };
@@ -262,7 +263,7 @@ fn schema(conn: &Connection) -> Result<String> {
     let mut stmt = conn
         .prepare(
             "SELECT sql FROM sqlite_master
-             WHERE type = 'table' AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name != 'chats'
+             WHERE type = 'table' AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('chats', 'claude_usage')
              ORDER BY name",
         )
         .map_err(|e| e.to_string())?;
@@ -2406,6 +2407,7 @@ async fn stream_message(
         return Err(ai::api_error(resp).await);
     }
 
+    let mut used = usage::Meter::new(usage::ASK, body["model"].as_str().unwrap_or(MODEL));
     let mut msg = SseMessage::default();
     let mut buf: Vec<u8> = Vec::new();
     while let Some(chunk) = resp.chunk().await.map_err(|e| format!("The connection dropped: {e}"))? {
@@ -2416,6 +2418,7 @@ async fn stream_message(
         while let Some(end) = ai::find_event_end(&buf) {
             let event: Vec<u8> = buf.drain(..end.1).collect();
             let event = String::from_utf8_lossy(&event[..end.0]);
+            used.feed(&event);
             match msg.feed(&event)? {
                 Fed::Text(t) => {
                     let mut p = ChatProgress::new(run, "text");

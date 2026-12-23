@@ -192,6 +192,14 @@ writes what it finds as *unconfirmed* rules — suggestions, still triaged,
 until confirmed in the app. Its key derivation mirrors
 `src-tauri/src/import.rs::match_key` and must be kept in step.
 
+## What Claude costs
+
+Settings › Claude usage adds up the tokens of every request flow makes, by
+model and by what it was for, at Anthropic's list prices. `usage.rs` reads the
+count out of each reply and holds the price list, which has to be kept in step
+with the models flow uses: one it doesn't know is counted but left out of the
+total. The count is part of the book, so the iPhone and the Mac share it.
+
 ## Importing with Claude
 
 For files the spreadsheet reader can't parse (PDFs, CSVs, other banks'

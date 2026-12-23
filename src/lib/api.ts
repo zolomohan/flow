@@ -9,6 +9,7 @@ import type {
   SavedChat,
   AiRow,
   AiStatus,
+  ClaudeUsageRow,
   AccountInput,
   Capture,
   CaptureSync,
@@ -171,6 +172,8 @@ export const api = {
   aiSaveKey: (key: string) => call<void>('ai_save_key', { key }),
   aiForgetKey: () => call<void>('ai_forget_key'),
   aiTest: () => call<string>('ai_test'),
+  /** What Claude has used and cost, by day, purpose and model. */
+  claudeUsage: () => call<ClaudeUsageRow[]>('claude_usage'),
   /** Reads statements with Claude. Progress arrives as `ai-read-progress`
    *  events carrying `run`. */
   aiReadStatements: (run: string, paths: string[], accountId: string, from: string, to: string) =>

@@ -942,6 +942,25 @@ export interface AiStatus {
   model: string;
 }
 
+/** One day's requests to one Claude model for one purpose, added up. */
+export interface ClaudeUsageRow {
+  /** YYYY-MM-DD. */
+  day: string;
+  source: 'ask' | 'statement' | 'capture' | 'island' | 'email';
+  model: string;
+  requests: number;
+  /** Tokens sent, neither read from the cache nor written to it. */
+  input: number;
+  cacheWrite: number;
+  cacheRead: number;
+  output: number;
+  /** Billionths of a dollar, of the requests whose model has a known price. */
+  cost: number;
+  unpriced: number;
+  /** Requests that ended early, so their tokens are an undercount. */
+  partial: number;
+}
+
 /** One transaction Claude read off a statement, with its guess at filing. */
 export interface AiRow {
   row: StatementRow;

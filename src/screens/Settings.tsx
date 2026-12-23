@@ -34,6 +34,7 @@ import { PersonAvatar } from '../components/People';
 import { spring } from '../lib/motion';
 import { PHONE, useMediaQuery } from '../lib/media';
 import { MailPanel } from './settings/MailPanel';
+import { UsagePanel } from './settings/UsagePanel';
 
 /* ------------------------------------------------------------ the sections
 
@@ -51,7 +52,7 @@ type Section =
   | 'profile'
   | 'appearance' | 'accessibility'
   | 'transactions' | 'captures' | 'email' | 'contacts' | 'privacy'
-  | 'claude' | 'rules' | 'sync' | 'backups' | 'data'
+  | 'claude' | 'rules' | 'usage' | 'sync' | 'backups' | 'data'
   | 'about';
 
 interface SectionInfo {
@@ -88,6 +89,8 @@ const GROUPS: SectionInfo[][] = [
       blurb: 'How flow reaches Claude to read your statements and answer questions on Ask.' },
     { value: 'rules', label: 'Claude rules', icon: 'scroll-text', tint: '#c2410c',
       blurb: 'Rules Claude follows every time: on Ask, from Siri, the Watch, the Dynamic Island and the share sheet, and reading statements.' },
+    { value: 'usage', label: 'Claude usage', icon: 'coins', tint: '#a16207',
+      blurb: 'What flow has asked of Claude, and what it came to in API credits.' },
     { value: 'sync', label: 'Sync', icon: 'monitor-smartphone', tint: '#34c759',
       blurb: 'One book on your iPhone, kept in step with your Macs over Wi-Fi.' },
     { value: 'backups', label: 'Backups', icon: 'database-backup', tint: '#ff9f0a',
@@ -252,6 +255,7 @@ function SectionBody({ section }: { section: Section }) {
     case 'contacts': return <ContactsPanel />;
     case 'claude': return <ClaudePanel />;
     case 'rules': return <RulesPanel />;
+    case 'usage': return <UsagePanel />;
     case 'sync': return <SyncCard />;
     case 'backups': return <BackupsCard />;
     case 'data': return <DataPanel />;
@@ -1146,6 +1150,7 @@ const HELD_WHAT: Record<string, string> = {
   signal_apart: 'A receipt kept apart from a payment',
   signal_take: 'A detail taken from a receipt',
   chat_apply: 'A change made in Ask',
+  claude_usage_add: 'A count of what Claude used',
 };
 
 /** Said wherever a pairing starts, on both devices. */

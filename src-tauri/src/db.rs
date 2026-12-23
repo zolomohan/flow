@@ -555,6 +555,22 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
 
         CREATE INDEX IF NOT EXISTS idx_plan_entries_tx ON plan_entries(transaction_id);
 
+        -- What Claude used, a row for each request flow makes (`usage.rs`).
+        -- Tokens, and a cost in billionths of a dollar that is NULL when the
+        -- model's price wasn't known.
+        CREATE TABLE IF NOT EXISTS claude_usage (
+            id          TEXT PRIMARY KEY,
+            at          TEXT NOT NULL,
+            source      TEXT NOT NULL,
+            model       TEXT NOT NULL,
+            input       INTEGER NOT NULL DEFAULT 0,
+            cache_write INTEGER NOT NULL DEFAULT 0,
+            cache_read  INTEGER NOT NULL DEFAULT 0,
+            output      INTEGER NOT NULL DEFAULT 0,
+            cost        INTEGER,
+            partial     INTEGER NOT NULL DEFAULT 0
+        );
+
         -- What a category means to the taxman, which is not what it means to
         -- you. \"Freelance\" is a category; whether it is salary or a
         -- professional receipt is a decision, and this is where the decision
@@ -7163,8 +7179,13 @@ pub fn import_book(conn: &Connection, from: &Path, backup: &Path) -> Result<()> 
         let guard = begin(conn).map_err(oops)?;
         let theirs_tables = book_tables(conn, "incoming")?;
         for table in book_tables(conn, "main")? {
-            conn.execute(&format!("DELETE FROM main.\"{table}\""), [])
-                .map_err(oops)?;
+            // What Claude has cost was spent whichever book is read in, so
+            // the two counts are put together; ids keep a row from being
+            // counted twice.
+            if table != crate::usage::TABLE {
+                conn.execute(&format!("DELETE FROM main.\"{table}\""), [])
+                    .map_err(oops)?;
+            }
             // A book written before this table existed has nothing for it,
             // and empty is what it was there.
             if !theirs_tables.contains(&table) {
@@ -7197,9 +7218,10 @@ pub fn import_book(conn: &Connection, from: &Path, backup: &Path) -> Result<()> 
                 continue;
             }
             let list = shared.join(", ");
+            let or = if table == crate::usage::TABLE { "OR IGNORE" } else { "" };
             conn.execute(
                 &format!(
-                    "INSERT INTO main.\"{table}\" ({list}) SELECT {list} FROM incoming.\"{table}\""
+                    "INSERT {or} INTO main.\"{table}\" ({list}) SELECT {list} FROM incoming.\"{table}\""
                 ),
                 [],
             )
@@ -7228,6 +7250,7 @@ pub fn reset(conn: &Connection) -> Result<()> {
         // Lots go before transactions so SQLite has no SET NULL sweep to run
         // over them. `price_cache` stays: it is fetched data, not your book,
         // and keeping it means an offline relaunch can still value holdings.
+        // So does `claude_usage`: what was spent stays spent.
         "DELETE FROM plan_entries; DELETE FROM plans;
          DELETE FROM investment_lots; DELETE FROM holdings;
          DELETE FROM debt_additions; DELETE FROM debt_payments; DELETE FROM debts;

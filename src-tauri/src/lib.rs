@@ -24,6 +24,7 @@ mod plans;
 mod prices;
 mod shared;
 mod tax;
+mod usage;
 
 use std::sync::Mutex;
 use tauri::{Manager, State};
@@ -431,6 +432,13 @@ async fn ai_test() -> R<String> {
     ai::test().await
 }
 
+/// What Claude has used and cost, by day, purpose and model.
+#[tauri::command]
+fn claude_usage(db: State<Db>) -> R<Vec<usage::UsageRow>> {
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    usage::by_day(&conn)
+}
+
 /// Reads statements with Claude into rows the importer can preview. The
 /// book is only read, for the categories and accounts to choose between,
 /// and the lock is let go before the first byte is sent.
@@ -750,7 +758,7 @@ async fn ingest(
     let queued = with_db(db, |c| Ok(companion::queue(c)?.is_some()))?;
     if queued {
         let ctx = with_db(db, capture_ai::context)?;
-        let reading = on_account(capture_ai::read(&ctx, text.as_deref(), image.as_ref()).await);
+        let reading = on_account(capture_ai::read(&ctx, text.as_deref(), image.as_ref(), usage::CAPTURE).await);
         let (reading, error) = match reading {
             Ok(r) => (Some(r), None),
             Err(e) => (None, Some(e)),
@@ -767,7 +775,7 @@ async fn ingest(
         capture::save_asked(c, &id, &kept)?;
         Ok((id, capture_ai::context(c)?))
     })?;
-    let reading = on_account(capture_ai::read(&ctx, text.as_deref(), image.as_ref()).await);
+    let reading = on_account(capture_ai::read(&ctx, text.as_deref(), image.as_ref(), usage::CAPTURE).await);
     with_db(db, |c| capture::file_reading(c, &id, reading))
 }
 
@@ -1057,7 +1065,7 @@ async fn email_ingest(db: &State<'_, Db>, found: &mail::Found) -> R<Option<captu
         Ok(Some((id, capture_ai::context(c)?)))
     })?;
     let Some((id, ctx)) = kept else { return Ok(None) };
-    let reading = capture_ai::read(&ctx, Some(&found.email.words()), found.invoice.as_ref()).await?;
+    let reading = capture_ai::read(&ctx, Some(&found.email.words()), found.invoice.as_ref(), usage::EMAIL).await?;
     with_db(db, |c| signals::file_email(c, &id, &reading)).map(Some)
 }
 
@@ -1766,6 +1774,7 @@ pub fn run() {
             // The book is open: Back Tap's screenshot can be read into the
             // Dynamic Island now (island.rs).
             island::ready(app.handle());
+            usage::ready(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1812,6 +1821,7 @@ pub fn run() {
             ai_status,
             ai_save_key,
             ai_forget_key,
+            claude_usage,
             ai_test,
             ai_read_statements,
             ai_chat,

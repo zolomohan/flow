@@ -101,6 +101,26 @@ export function money(
   return hidden && !opts.plain ? veil(out) : out;
 }
 
+/**
+ * What Claude cost, from billionths of a dollar: $12.40, and down to a
+ * hundredth of a cent when that is all a request came to.
+ */
+export function dollars(nano: number) {
+  const usd = nano / 1e9;
+  const out = usd > 0 && usd < 0.0001
+    ? '<$0.0001'
+    : `$${usd.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: usd < 0.1 ? 4 : 2,
+      })}`;
+  return hidden ? veil(out) : out;
+}
+
+/** 950 · 12.3K · 1.4M, for tokens. */
+export function compactCount(n: number) {
+  return n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+}
+
 /** Splits into parts so the rupee mark and decimals can be styled down. */
 export function moneyParts(paise: Paise) {
   const negative = paise < 0;

@@ -34,6 +34,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter};
 
 use crate::models::{Account, Category, Paise, StatementRow};
+use crate::usage;
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -725,6 +726,7 @@ async fn stream_text(
         return Err(api_error(resp).await);
     }
 
+    let mut used = usage::Meter::new(usage::STATEMENT, body["model"].as_str().unwrap_or(MODEL));
     let mut parser = SseText::default();
     let mut buf: Vec<u8> = Vec::new();
     let mut last_found = 0;
@@ -735,6 +737,7 @@ async fn stream_text(
         while let Some(end) = find_event_end(&buf) {
             let event: Vec<u8> = buf.drain(..end.1).collect();
             let event = String::from_utf8_lossy(&event[..end.0]);
+            used.feed(&event);
             parser.feed(&event)?;
         }
         let found = parser.text().matches("\"narration\"").count();
