@@ -62,7 +62,8 @@ pub struct Share {
     #[serde(default)]
     pub label_ids: Vec<String>,
     /// Where it came from when not the share sheet: `sms` for a bank
-    /// message the Shortcuts automation passed on.
+    /// message the Shortcuts automation passed on, `watch` for words said to
+    /// the Watch.
     #[serde(default)]
     pub source: String,
     /// Absolute paths, filled in on reading: the manifest holds file names.

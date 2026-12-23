@@ -1,3 +1,5 @@
+import { ModelPicker, modelFieldItem } from '../components/ModelPicker';
+import type { ClaudeModel } from '../lib/models';
 import { AttachmentStrip, AutoStrip } from '../components/ChatAttach';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -9,7 +11,8 @@ import { Answer, PendingCard } from '../components/ChatParts';
 import { api, isDesktop } from '../lib/api';
 import {
   ask, attach, decide, decideAll, deleteChat, detach, dropSelection, isAutoKey, newChat, openChat,
-  refreshChats, renameChat, saveChat, stop, takeReturned, toggleAutoMode, turns, useAutoMode, useChat,
+  refreshChats, renameChat, saveChat, setChatModel, stop, takeReturned, toggleAutoMode, turns, useAutoMode, useChat,
+  useChatModel,
 } from '../lib/chat';
 import { spring } from '../lib/motion';
 import { usePhone } from '../lib/media';
@@ -37,6 +40,7 @@ const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
   const chat = useChat();
   const auto = useAutoMode();
+  const model = useChatModel();
   const phone = usePhone();
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState<AiStatus | null>(null);
@@ -232,6 +236,7 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
     onSubmit: (text) => submit(text),
     onAction: (id) => {
       if (id === 'auto') toggleAutoMode();
+      else if (id.startsWith('model:')) setChatModel(id.slice(6) as ClaudeModel);
       else if (id.startsWith('attach:')) {
         void nativePickAttachments(undefined, id.slice(7) as 'camera' | 'photos' | 'files').then(
           (paths) => paths.length && attach(paths),
@@ -240,11 +245,12 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
       else if (id === 'send') submit();
       else if (id === 'stop') stop();
     },
-    placeholder: waiting ? 'Apply or decline the change first' : 'Ask about your money',
+    placeholder: waiting ? 'Apply or decline first' : 'Ask about your money',
     enabled: !(waiting && !busy),
     leading: [
       { id: 'auto', symbol: auto ? 'bolt.fill' : 'bolt', on: auto },
       { id: 'attach', symbol: 'paperclip', disabled: busy || waiting, menu: ATTACH_MENU },
+      modelFieldItem(model),
     ],
     trailing: [
       busy
@@ -623,6 +629,7 @@ export function Ask({ onOpenSettings }: { onOpenSettings: () => void }) {
         >
           <Icon name="paperclip" size={17} />
         </button>
+        <ModelPicker />
         <textarea
           ref={input}
           rows={1}

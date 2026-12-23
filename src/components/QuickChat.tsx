@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { motion } from 'motion/react';
 import { Icon } from './Icon';
 import { Answer, PendingCard } from './ChatParts';
+import { ModelPicker } from './ModelPicker';
 import { AttachButton, AttachedFiles } from './ChatAttach';
 import { createChat, isAutoKey, toggleAutoMode, turns, useAutoMode, type ChatSession } from '../lib/chat';
 import { spring } from '../lib/motion';
@@ -182,6 +183,7 @@ export function QuickChat({
           {auto && <span>Auto</span>}
         </button>
         <AttachButton chat={chat} disabled={busy || waiting} onPicked={() => input.current?.focus({ preventScroll: true })} />
+        <ModelPicker />
         <textarea
           ref={input}
           rows={1}

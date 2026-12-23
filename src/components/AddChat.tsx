@@ -19,9 +19,11 @@ import { Icon } from './Icon';
 import { MerchantLogo } from './MerchantLogo';
 import { money, shortDayLabel } from '../lib/format';
 import { Answer, PendingCard } from './ChatParts';
+import { ModelPicker, modelFieldItem } from './ModelPicker';
+import type { ClaudeModel } from '../lib/models';
 import { AttachButton, AttachedFiles, AttachmentStrip, AutoStrip } from './ChatAttach';
 import { rideKeyboard } from '../lib/motion';
-import { REVIEWING, isAutoKey, mainChat, refreshChats, toggleAutoMode, turns, useAutoMode } from '../lib/chat';
+import { REVIEWING, isAutoKey, mainChat, refreshChats, setChatModel, toggleAutoMode, turns, useAutoMode, useChatModel } from '../lib/chat';
 import { Button, Confirm, Sheet } from './ui';
 import { ChatList } from './ChatList';
 import type { Capture, Transaction } from '../lib/types';
@@ -127,6 +129,7 @@ export function AddChat({
     if (listOpen) void refreshChats();
   }, [listOpen]);
   const auto = useAutoMode();
+  const model = useChatModel();
   const [draft, setDraft] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -357,6 +360,7 @@ export function AddChat({
     onSubmit: (text) => submit(text),
     onAction: (id) => {
       if (id === 'auto') toggleAutoMode();
+      else if (id.startsWith('model:')) setChatModel(id.slice(6) as ClaudeModel);
       else if (id.startsWith('attach:')) {
         void nativePickAttachments(undefined, id.slice(7) as 'camera' | 'photos' | 'files').then(
           (paths) => paths.length && chat.attach(paths),
@@ -366,16 +370,17 @@ export function AddChat({
       else if (id === 'stop') chat.stop();
     },
     placeholder: waiting
-      ? 'Apply or decline the change first'
+      ? 'Apply or decline first'
       : started
         ? 'Anything else?'
         : about
-          ? 'Change these, or ask about them'
-          : 'Log an expense, or ask anything',
+          ? 'Change or ask about these'
+          : 'Log or ask anything',
     enabled: !(waiting && !busy),
     leading: [
       { id: 'auto', symbol: auto ? 'bolt.fill' : 'bolt', on: auto },
       { id: 'attach', symbol: 'paperclip', disabled: busy || waiting, menu: ATTACH_MENU },
+      modelFieldItem(model),
     ],
     trailing: [
       busy
@@ -622,6 +627,7 @@ export function AddChat({
               {auto && <span>Auto</span>}
             </button>
             <AttachButton chat={chat} disabled={busy || waiting} onPicked={() => input.current?.focus({ preventScroll: true })} />
+            <ModelPicker />
             <textarea
               ref={input}
               rows={1}

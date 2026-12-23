@@ -32,7 +32,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::ai::{self, Credential, FALLBACK_BETA, MODEL};
+use crate::ai::{self, Credential, FALLBACK_BETA};
 
 /// Lets thinking bound to an older system prompt be dropped, not refused.
 const BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
@@ -1449,6 +1449,7 @@ async fn read_statement(
     book: &Path,
     input: &Value,
     allowed: &HashSet<String>,
+    model: &str,
 ) -> Result<Value> {
     let path = want_str(input, "path")?;
     if !allowed.contains(&path) {
@@ -1493,6 +1494,7 @@ async fn read_statement(
         categories,
         accounts,
         rules,
+        model,
     )
     .await?;
 
@@ -1983,6 +1985,7 @@ async fn answer_calls(
     calls: Vec<Call>,
     decisions: &HashMap<String, bool>,
     attached: &HashSet<String>,
+    model: &str,
 ) -> Result<Value> {
     let mut results = Vec::with_capacity(calls.len());
     let mut wrote = false;
@@ -1991,7 +1994,7 @@ async fn answer_calls(
         let outcome = if write && decisions.get(&id) != Some(&true) {
             Ok(json!({ "declined": DECLINED }))
         } else if name == "read_statement" {
-            read_statement(app, run, book, &input, attached).await
+            read_statement(app, run, book, &input, attached, model).await
         } else if name == "read_file" {
             let input = input.clone();
             let attached = attached.clone();
@@ -2067,13 +2070,17 @@ async fn answer_calls(
 /// id → applied) settles before going on.
 ///
 /// The messages are the API's own, thinking blocks and all: they go back to
-/// Claude unchanged, which is what lets it carry its reasoning forward.
+/// Claude unchanged, which is what lets it carry its reasoning forward. A
+/// chat can change `model` between questions: thinking the new one can't
+/// read is dropped by the API, and the rest of the conversation stays.
+/// Statements the chat reads are read by the same model.
 pub async fn ask(
     app: AppHandle,
     run: String,
     book: PathBuf,
     mut messages: Vec<Value>,
     decisions: HashMap<String, bool>,
+    model: &str,
 ) -> Result<ChatReply> {
     forget_run(&run);
     let waiting: Vec<Call> = match messages.last() {
@@ -2114,7 +2121,7 @@ pub async fn ask(
 
     let result = async {
         if !waiting.is_empty() {
-            let answered = answer_calls(&app, &run, &book, waiting, &decisions, &attached_paths(&messages)).await?;
+            let answered = answer_calls(&app, &run, &book, waiting, &decisions, &attached_paths(&messages), model).await?;
             messages.push(answered);
         }
         for step in 0..MAX_STEPS {
@@ -2123,10 +2130,9 @@ pub async fn ask(
             }
             let last = step + 1 == MAX_STEPS;
             let mut body = json!({
-                "model": MODEL,
+                "model": model,
                 "max_tokens": 32000,
                 "stream": true,
-                "fallbacks": "default",
                 // A saved chat's thinking is bound to the system prompt it was
                 // written under, and that prompt moves: the schema grows, the
                 // rules get revised. Thinking that no longer matches is
@@ -2150,6 +2156,9 @@ pub async fn ask(
                 "tools": tools,
                 "messages": messages,
             });
+            if ai::has_fallback(model) {
+                body["fallbacks"] = json!("default");
+            }
             if last {
                 // Out of steps: answer with what has been found.
                 body["tool_choice"] = json!({ "type": "none" });
@@ -2198,7 +2207,7 @@ pub async fn ask(
                 return Ok(pending);
             }
 
-            let answered = answer_calls(&app, &run, &book, calls, &HashMap::new(), &attached_paths(&messages)).await?;
+            let answered = answer_calls(&app, &run, &book, calls, &HashMap::new(), &attached_paths(&messages), model).await?;
             messages.push(answered);
         }
         Ok(vec![])
@@ -2407,7 +2416,7 @@ async fn stream_message(
         return Err(ai::api_error(resp).await);
     }
 
-    let mut used = usage::Meter::new(usage::ASK, body["model"].as_str().unwrap_or(MODEL));
+    let mut used = usage::Meter::new(usage::ASK, body["model"].as_str().unwrap_or(ai::MODEL));
     let mut msg = SseMessage::default();
     let mut buf: Vec<u8> = Vec::new();
     while let Some(chunk) = resp.chunk().await.map_err(|e| format!("The connection dropped: {e}"))? {

@@ -40,7 +40,11 @@ type Result<T> = std::result::Result<T, String>;
 
 pub(crate) const API: &str = "https://api.anthropic.com";
 pub(crate) const API_VERSION: &str = "2026-10-21";
-pub(crate) const MODEL: &str = "claude-opus-5-5";
+pub(crate) const HAIKU: &str = "claude-haiku-5-5";
+pub(crate) const SONNET: &str = "claude-sonnet-5-6";
+pub(crate) const OPUS: &str = "claude-opus-5-5";
+/// What everything uses that hasn't a model picked for it.
+pub(crate) const MODEL: &str = OPUS;
 /// Sent with a CLI sign-in's token, which is OAuth rather than a key.
 const OAUTH_BETA: &str = "oauth-2025-04-20";
 /// Lets the API re-run a declined request on another model inside the same
@@ -52,6 +56,35 @@ const KEYCHAIN_ACCOUNT: &str = "api-key";
 
 /// The request limit is 32 MB once base64 has added its third.
 const MAX_FILE_BYTES: u64 = 22 * 1024 * 1024;
+
+// ------------------------------------------------------------ models
+
+/// Which Claude reads what is said to the Watch: `haiku`, `sonnet` or
+/// `opus`, kept in the book's settings so choosing it on the Mac reaches the
+/// iPhone, which is what reads for the Watch. Settings > Claude picks it.
+pub const WATCH_MODEL_SETTING: &str = "claude_watch_model";
+
+/// The model a picker's choice stands for.
+pub(crate) fn model_named(name: &str) -> Option<&'static str> {
+    match name {
+        "haiku" => Some(HAIKU),
+        "sonnet" => Some(SONNET),
+        "opus" => Some(OPUS),
+        _ => None,
+    }
+}
+
+/// The Watch's model: Haiku until another is picked.
+pub fn watch_model(conn: &rusqlite::Connection) -> Result<&'static str> {
+    let picked = crate::db::setting(conn, WATCH_MODEL_SETTING)?;
+    Ok(picked.as_deref().and_then(model_named).unwrap_or(HAIKU))
+}
+
+/// Whether a declined request can be re-run on another model inside the
+/// same call. Haiku has none to fall back to.
+pub(crate) fn has_fallback(model: &str) -> bool {
+    model != HAIKU
+}
 
 // ------------------------------------------------------------ rules
 
@@ -372,6 +405,7 @@ pub async fn read_statements(
     categories: Vec<Category>,
     accounts: Vec<Account>,
     rules: Option<String>,
+    model: &str,
 ) -> Result<Vec<AiRow>> {
     if paths.is_empty() {
         return Err("Pick at least one statement.".into());
@@ -422,11 +456,10 @@ pub async fn read_statements(
                 ),
             }),
         ];
-        let body = json!({
-            "model": MODEL,
+        let mut body = json!({
+            "model": model,
             "max_tokens": 64000,
             "stream": true,
-            "fallbacks": "default",
             "thinking": { "type": "adaptive" },
             "output_config": {
                 "effort": "medium",
@@ -441,6 +474,9 @@ pub async fn read_statements(
             }],
             "messages": [{ "role": "user", "content": user }],
         });
+        if has_fallback(model) {
+            body["fallbacks"] = json!("default");
+        }
         let text = stream_text(&client, &cred, &body, |found| emit("reading", found))
             .await
             .map_err(|e| format!("{name}: {e}"))?;
@@ -833,6 +869,9 @@ impl SseText {
                  Pick a shorter date range and read it in parts."
                     .into(),
             ),
+            Some("schema_enforcement_failed") => {
+                Err("Claude's reading of the statement came out garbled. Try again.".into())
+            }
             _ => Ok(self.text()),
         }
     }

@@ -9509,6 +9509,28 @@ kbd {
 .ask-auto:hover { background: var(--surface-inset); color: var(--ink-2); }
 .ask-auto.is-on { background: var(--amber-soft); color: var(--amber); }
 
+/* Which Claude answers: its name in the composer, and the list over it. */
+.ask-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 34px;
+  padding: 0 8px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--r-full);
+  background: none;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.ask-model:hover,
+.ask-model[aria-expanded='true'] { background: var(--surface-inset); color: var(--ink); }
+.more-pop.ask-model-pop { position: fixed; top: auto; right: auto; z-index: 400; }
+.ask-model-pop .more-item > span { flex: 1; }
+
 /* ------------------------------------------------- ledger: ask about these */
 
 /* Quick ask sits by Delete as one icon; hovering it offers Ask's chats. */

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { api, isDesktop } from './api';
+import { isClaudeModel, type ClaudeModel } from './models';
 import type {
   AiChatProgress, AiChatReply, AiPendingChange, AiReadProgress, ChatSummary, Transaction,
 } from './types';
@@ -189,6 +190,45 @@ export function useAutoMode(): boolean {
 /** ⇧Tab, the key that turns auto mode on and off. */
 export const isAutoKey = (e: { key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean }) =>
   e.key === 'Tab' && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+
+// ----------------------------------------------------------------- model
+//
+// Which Claude answers, picked in the composer. Like auto mode it holds for
+// every chat and is remembered on this device; a chat can change it between
+// questions and carries on from where it was.
+
+const MODEL_KEY = 'flow.ask.model';
+let model: ClaudeModel = (() => {
+  try {
+    const kept = localStorage.getItem(MODEL_KEY);
+    return isClaudeModel(kept) ? kept : 'opus';
+  } catch {
+    return 'opus';
+  }
+})();
+const modelSubscribers = new Set<() => void>();
+
+export function setChatModel(next: ClaudeModel) {
+  if (next === model) return;
+  model = next;
+  try {
+    localStorage.setItem(MODEL_KEY, next);
+  } catch {
+    /* remembered for this visit only */
+  }
+  modelSubscribers.forEach((f) => f());
+}
+
+export function useChatModel(): ClaudeModel {
+  return useSyncExternalStore(
+    (f) => {
+      modelSubscribers.add(f);
+      return () => modelSubscribers.delete(f);
+    },
+    () => model,
+  );
+}
+
 let listening = false;
 function startListening() {
   if (listening || !isDesktop) return;
@@ -282,7 +322,7 @@ export function createChat(save: boolean) {
     set({ run, live: [], asking, error: null, returned: null, pending: [], decisions: {} });
     let reply: AiChatReply;
     try {
-      reply = await api.aiChat(run, messages, decisions);
+      reply = await api.aiChat(run, messages, model, decisions);
     } catch (err) {
       if (state.run !== run) return;
       const message = err instanceof Error ? err.message : String(err);

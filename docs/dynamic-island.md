@@ -40,6 +40,10 @@ green tick and a tap on the wrist. What needs a look shows Claude's question
 in amber with **Add context** (say what's missing, and the same entry is
 changed) and **Dismiss** (it stays in the Inbox as it is).
 
+The Watch has a Claude model of its own, Haiku unless you pick Sonnet or Opus
+in **Settings → Claude → Apple Watch**. The Island's own captures stay on
+Opus.
+
 The iPhone has to be in reach (Bluetooth or the same Wi-Fi). Out of reach,
 the recording waits on the Watch and goes when it can.
 

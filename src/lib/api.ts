@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { ClaudeModel } from './models';
 import type {
   SharedItem,
   Backup, BackupStatus,
@@ -181,8 +182,8 @@ export const api = {
   /** Answers the last question in `messages` from the book. The messages
    *  are the Claude API's own, opaque here; the answer streams in as
    *  `ai-chat-progress` events tagged with `run`. */
-  aiChat: (run: string, messages: unknown[], decisions?: Record<string, boolean>) =>
-    call<AiChatReply>('ai_chat', { run, messages, decisions: decisions ?? null }),
+  aiChat: (run: string, messages: unknown[], model: ClaudeModel, decisions?: Record<string, boolean>) =>
+    call<AiChatReply>('ai_chat', { run, messages, decisions: decisions ?? null, model }),
   aiChatStop: (run: string) => call<void>('ai_chat_stop', { run }),
   /** Saved conversations, latest first. */
   chatList: () => call<ChatSummary[]>('chat_list'),

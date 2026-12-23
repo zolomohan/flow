@@ -117,9 +117,9 @@
         self.send(id, ScreenshotIsland.State(phase: "reading"), words: words)
         let s: ScreenshotIsland.State
         if let was {
-          s = await ScreenshotIsland.amended(was, words: words)
+          s = await ScreenshotIsland.amended(was, words: words, onWatch: true)
         } else {
-          s = await ScreenshotIsland.said(words)
+          s = await ScreenshotIsland.said(words, onWatch: true)
         }
         IslandLog.note("watch: \(s.phase) \(s.captureID) \(s.summary)")
         if !s.captureID.isEmpty { self.entries[s.captureID] = s }

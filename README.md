@@ -204,7 +204,8 @@ total. The count is part of the book, so the iPhone and the Mac share it.
 
 For files the spreadsheet reader can't parse (PDFs, CSVs, other banks'
 spreadsheets, even screenshots), drop the statement onto **Ask** and send it.
-Claude (`claude-opus-5-5`, from Rust in `ai.rs`) reads every transaction,
+Claude (the model picked in the composer: Haiku, Sonnet or Opus, whose ids are
+in `ai.rs`) reads every transaction,
 works out the account, suggests a description and a category from your own
 list for each, and says what's new and what's already in the book. Nothing
 is written until you apply the import card it shows.

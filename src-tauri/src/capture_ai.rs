@@ -23,9 +23,10 @@ use crate::capture;
 use crate::db::{oops, Result};
 use crate::usage;
 
-/// The same model Ask uses: a capture read wrong is worse than one read
-/// slowly, and itemised bills and order screens need the careful reading.
-pub const MODEL: &str = "claude-opus-5-5";
+/// What reads a capture unless something else is picked for where it came
+/// from (`ai::watch_model`): one read wrong is worse than one read slowly,
+/// and itemised bills and order screens need the careful reading.
+pub const MODEL: &str = ai::MODEL;
 
 /// How long a capture waits for Claude before it is filed without it.
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -345,7 +346,7 @@ fn system(ctx: &Context) -> Value {
 }
 
 /// The request body. Split out so it can be checked without a network.
-pub fn body(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Value {
+pub fn body(ctx: &Context, model: &str, text: Option<&str>, image: Option<&Image>) -> Value {
     let mut content = Vec::new();
     if let Some(img) = image {
         let kind = if img.media_type == "application/pdf" { "document" } else { "image" };
@@ -371,7 +372,7 @@ pub fn body(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Value {
         ),
     }));
     json!({
-        "model": MODEL,
+        "model": model,
         "max_tokens": 8192,
         "output_config": {
             "effort": "high",
@@ -384,6 +385,10 @@ pub fn body(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Value {
 
 /// Pulls the reading out of a Messages API response.
 pub fn parse(response: &Value) -> Result<Reading> {
+    // Stopped short of the shape it was asked for: what is there isn't a reading.
+    if response["stop_reason"] == "schema_enforcement_failed" {
+        return Err("Claude's reading couldn't be understood.".into());
+    }
     let text = response["content"]
         .as_array()
         .into_iter()
@@ -396,8 +401,14 @@ pub fn parse(response: &Value) -> Result<Reading> {
 
 /// Asks Claude to read one capture. `source` is what its tokens are counted
 /// under (`usage.rs`).
-pub async fn read(ctx: &Context, text: Option<&str>, image: Option<&Image>, source: &'static str) -> Result<Reading> {
-    send(source, body(ctx, text, image), if image.is_some() { IMAGE_TIMEOUT } else { TIMEOUT }).await
+pub async fn read(
+    ctx: &Context,
+    model: &str,
+    text: Option<&str>,
+    image: Option<&Image>,
+    source: &'static str,
+) -> Result<Reading> {
+    send(source, body(ctx, model, text, image), if image.is_some() { IMAGE_TIMEOUT } else { TIMEOUT }).await
 }
 
 /// How long the Dynamic Island's read may take. iOS gives an app woken by a
@@ -410,15 +421,15 @@ pub const QUICK_TIMEOUT: Duration = Duration::from_secs(22);
 /// voice widget, read for the Dynamic Island. A payment screen or a spoken
 /// line is rarely the hard case high effort is for, and the Island shows
 /// the reading before anything is logged.
-pub fn quick_body(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Value {
-    let mut b = body(ctx, text, image);
+pub fn quick_body(ctx: &Context, model: &str, text: Option<&str>, image: Option<&Image>) -> Value {
+    let mut b = body(ctx, model, text, image);
     b["output_config"]["effort"] = json!("medium");
     b
 }
 
 /// Reads one capture for the Dynamic Island. See `quick_body`.
-pub async fn read_quick(ctx: &Context, text: Option<&str>, image: Option<&Image>) -> Result<Reading> {
-    send(usage::ISLAND, quick_body(ctx, text, image), QUICK_TIMEOUT).await
+pub async fn read_quick(ctx: &Context, model: &str, text: Option<&str>, image: Option<&Image>) -> Result<Reading> {
+    send(usage::ISLAND, quick_body(ctx, model, text, image), QUICK_TIMEOUT).await
 }
 
 async fn send(source: &'static str, request: Value, timeout: Duration) -> Result<Reading> {
@@ -467,13 +478,13 @@ mod tests {
 
     #[test]
     fn the_persons_rules_go_out_with_every_reading() {
-        let plain = body(&ctx(), Some("450 swiggy"), None);
+        let plain = body(&ctx(), MODEL, Some("450 swiggy"), None);
         let plain = plain["system"][0]["text"].as_str().unwrap();
         assert!(!plain.contains("Rules the person has set"));
 
         let mut c = ctx();
         c.rules = Some("- Capitalise every field".into());
-        let b = body(&c, Some("450 swiggy"), None);
+        let b = body(&c, MODEL, Some("450 swiggy"), None);
         let text = b["system"][0]["text"].as_str().unwrap();
         assert!(text.starts_with(plain));
         assert!(text.ends_with("- Capitalise every field"));
@@ -497,7 +508,7 @@ mod tests {
 
     #[test]
     fn the_request_names_only_this_books_accounts_and_categories() {
-        let b = body(&ctx(), Some("450 swiggy hdfc"), None);
+        let b = body(&ctx(), MODEL, Some("450 swiggy hdfc"), None);
         let props = &b["output_config"]["format"]["schema"]["properties"];
         assert_eq!(props["account"]["anyOf"][0]["enum"], json!(["HDFC", "Cash"]));
         assert_eq!(props["category"]["anyOf"][0]["enum"], json!(["Food > Delivery"]));
@@ -507,9 +518,23 @@ mod tests {
     }
 
     #[test]
+    fn the_watch_is_read_by_haiku_until_another_is_picked() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::db::migrate(&conn).unwrap();
+        assert_eq!(ai::watch_model(&conn).unwrap(), ai::HAIKU);
+        for (name, model) in [("sonnet", ai::SONNET), ("opus", ai::OPUS), ("haiku", ai::HAIKU), ("nonsense", ai::HAIKU)] {
+            crate::db::set_setting(&conn, ai::WATCH_MODEL_SETTING, name).unwrap();
+            assert_eq!(ai::watch_model(&conn).unwrap(), model);
+        }
+        let b = quick_body(&ctx(), ai::HAIKU, Some("450 swiggy"), None);
+        assert_eq!(b["model"], ai::HAIKU);
+        assert!(b.get("fallbacks").is_none());
+    }
+
+    #[test]
     fn an_image_goes_first_and_a_pdf_as_a_document() {
         let img = Image { media_type: "application/pdf".into(), data: "AAAA".into() };
-        let b = body(&ctx(), None, Some(&img));
+        let b = body(&ctx(), MODEL, None, Some(&img));
         assert_eq!(b["messages"][0]["content"][0]["type"], "document");
         assert_eq!(b["messages"][0]["content"][1]["type"], "text");
     }
@@ -517,8 +542,8 @@ mod tests {
     #[test]
     fn the_islands_read_is_the_same_request_at_medium_effort() {
         let img = Image { media_type: "image/jpeg".into(), data: "AAAA".into() };
-        let quick = quick_body(&ctx(), None, Some(&img));
-        let full = body(&ctx(), None, Some(&img));
+        let quick = quick_body(&ctx(), MODEL, None, Some(&img));
+        let full = body(&ctx(), MODEL, None, Some(&img));
         assert_eq!(quick["output_config"]["effort"], "medium");
         assert_eq!(quick["messages"], full["messages"]);
         assert_eq!(quick["output_config"]["format"], full["output_config"]["format"]);

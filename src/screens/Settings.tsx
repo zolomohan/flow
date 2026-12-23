@@ -1,3 +1,4 @@
+import { CLAUDE_MODELS, isClaudeModel, type ClaudeModel } from '../lib/models';
 import { Siri } from './Siri';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -19,7 +20,7 @@ import { QrScanner } from '../components/QrScanner';
 import { pairLink, readPairLink, targets } from '../lib/pairLink';
 import { onWifiRound } from '../lib/wifiSync';
 import {
-  CAPTURE_AUTO, CLAUDE_RULES, HIDE_AMOUNTS, HIDE_ON_OPEN, NUMBER_FORMAT, OWNER_FALLBACK, OWNER_NAME,
+  CAPTURE_AUTO, CLAUDE_RULES, HIDE_AMOUNTS, HIDE_ON_OPEN, NUMBER_FORMAT, OWNER_FALLBACK, OWNER_NAME, WATCH_MODEL,
   REQUIRE_NOTE, WEEK_START, useStore,
 } from '../lib/store';
 import {
@@ -1799,7 +1800,8 @@ function BackupsCard() {
  * there.
  */
 function ClaudePanel() {
-  const { toast } = useStore();
+  const { toast, settings, saveSetting } = useStore();
+  const watchModel = isClaudeModel(settings[WATCH_MODEL]) ? settings[WATCH_MODEL] : 'haiku';
   // The Anthropic CLI runs in a Mac's Terminal; an iPhone has neither, so
   // the phone offers the key alone.
   const phone = useMediaQuery(PHONE);
@@ -1896,7 +1898,7 @@ function ClaudePanel() {
             <p>
               {tested ??
                 (status
-                  ? `Statements and questions on Ask go to ${status.model}. Usage is billed to the Anthropic Console account you connect, not to a claude.ai plan.`
+                  ? `Ask uses the model picked beside its box. Everything else but the Watch goes to ${status.model}. Usage is billed to the Anthropic Console account you connect, not to a claude.ai plan.`
                   : 'Looking for a sign-in or a key…')}
             </p>
           </div>
@@ -1908,6 +1910,25 @@ function ClaudePanel() {
               {busy === 'test' ? 'Testing…' : 'Test'}
             </Button>
           </div>
+        </div>
+      </div>
+    </Card>
+
+    <Card>
+      <CardHead title="Apple Watch" hint="Shared with every device on this book" />
+      <div className="data-actions">
+        <div className="data-row">
+          <div>
+            <strong>Model for Watch logging</strong>
+            <p>
+              Reads what you say to the Watch. {CLAUDE_MODELS.find((m) => m.id === watchModel)!.hint}.
+            </p>
+          </div>
+          <Segmented<ClaudeModel>
+            options={CLAUDE_MODELS.map((m) => ({ value: m.id, label: m.name }))}
+            value={watchModel}
+            onChange={(id) => void saveSetting(WATCH_MODEL, id)}
+          />
         </div>
       </div>
     </Card>

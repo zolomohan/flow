@@ -35,6 +35,13 @@
   private func flow_island_amend(
     _ id: UnsafePointer<CChar>, _ context: UnsafePointer<CChar>, _ picture: UnsafePointer<CChar>
   ) -> UnsafeMutablePointer<CChar>?
+  // The Watch's own, read by the model picked for it in Settings.
+  @_silgen_name("flow_watch_say")
+  private func flow_watch_say(_ words: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
+  @_silgen_name("flow_watch_amend")
+  private func flow_watch_amend(
+    _ id: UnsafePointer<CChar>, _ context: UnsafePointer<CChar>
+  ) -> UnsafeMutablePointer<CChar>?
   @_silgen_name("flow_island_free")
   private func flow_island_free(_ s: UnsafeMutablePointer<CChar>?)
 
@@ -189,13 +196,13 @@
     }
 
     /// What Claude made of the words, as the Island (or the Watch) shows it.
-    static func said(_ words: String) async -> State {
-      let result = await call(flow_island_say, words)
+    static func said(_ words: String, onWatch: Bool = false) async -> State {
+      let result = await call(onWatch ? flow_watch_say : flow_island_say, words)
       switch result {
       case .success(let draft): return state(draft)
       case .failure(let error):
         // The words are kept for flow to read when it opens.
-        try? leaveForFlow(text: words, files: [])
+        try? leaveForFlow(text: words, files: [], source: onWatch ? "watch" : "")
         var s = State(phase: "failed", summary: "\(error.localizedDescription) flow will read it when you open it.")
         s.merchant = words
         return s
@@ -215,10 +222,10 @@
     }
 
     /// The entry as it stands once what was added has been read.
-    static func amended(_ was: State, words: String) async -> State {
+    static func amended(_ was: State, words: String, onWatch: Bool = false) async -> State {
       let result = await call {
         was.captureID.withCString { id in
-          words.withCString { w in was.picture.withCString { p in flow_island_amend(id, w, p) } }
+          words.withCString { w in onWatch ? flow_watch_amend(id, w) : was.picture.withCString { p in flow_island_amend(id, w, p) } }
         }
       }
       switch result {
@@ -265,7 +272,7 @@
 
     /// The share sheet's drop (`<group>/Shared/<id>/`, `share.json` last),
     /// which the app reads as it opens (`src/lib/shared.ts`).
-    static func leaveForFlow(text: String, files: [(String, Data)]) throws {
+    static func leaveForFlow(text: String, files: [(String, Data)], source: String = "") throws {
       guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
       else { throw IslandError.message("flow couldn't reach its folder.") }
       let id = UUID().uuidString
@@ -280,7 +287,7 @@
       iso.timeZone = .current
       let manifest: [String: Any] = [
         "id": id, "at": iso.string(from: Date()), "intent": "log", "note": "", "text": text,
-        "source": "", "files": files.map(\.0),
+        "source": source, "files": files.map(\.0),
       ]
       let data = try JSONSerialization.data(withJSONObject: manifest)
       try data.write(to: folder.appendingPathComponent("share.json"), options: .atomic)

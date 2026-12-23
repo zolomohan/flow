@@ -466,7 +466,7 @@ async fn ai_read_statements(
             accounts.into_iter().filter(|a| !a.archived && !a.system).collect();
         (account, categories, accounts, rules)
     };
-    ai::read_statements(app, run, paths, account, from, to, categories, accounts, rules).await
+    ai::read_statements(app, run, paths, account, from, to, categories, accounts, rules, ai::MODEL).await
 }
 
 /// Answers a question about the book with Claude. `messages` is the whole
@@ -476,7 +476,8 @@ async fn ai_read_statements(
 /// Claude reads through a read-only connection of its own. A change it asks
 /// for ends the call with the change pending; calling again with the user's
 /// `decisions` (tool call id → applied) makes the applied ones through the
-/// app's own save functions and carries on.
+/// app's own save functions and carries on. `model` is the composer's pick:
+/// `haiku`, `sonnet` or `opus`.
 #[tauri::command]
 async fn ai_chat(
     app: tauri::AppHandle,
@@ -484,8 +485,10 @@ async fn ai_chat(
     run: String,
     messages: Vec<serde_json::Value>,
     decisions: Option<std::collections::HashMap<String, bool>>,
+    model: Option<String>,
 ) -> R<chat::ChatReply> {
-    chat::ask(app, run, book.0.clone(), messages, decisions.unwrap_or_default()).await
+    let model = model.as_deref().and_then(ai::model_named).unwrap_or(ai::MODEL);
+    chat::ask(app, run, book.0.clone(), messages, decisions.unwrap_or_default(), model).await
 }
 
 /// The saved conversations, latest first.
@@ -705,7 +708,8 @@ struct ShareAsked {
     folder_id: Option<String>,
     label_ids: Vec<String>,
     /// Where it came from, when it wasn't typed: `sms` for a bank message
-    /// the Shortcuts automation passed on.
+    /// the Shortcuts automation passed on, `watch` for what was said to the
+    /// Watch and couldn't be read at the time.
     source: Option<String>,
 }
 
@@ -720,6 +724,11 @@ async fn ingest(
     asked: ShareAsked,
 ) -> R<capture::Ingested> {
     let account = account.map(|a| a.trim().to_string()).filter(|a| !a.is_empty());
+    // What was said to the Watch is read by the Watch's model, and is a voice
+    // capture like any other from there on.
+    let watch = asked.source.as_deref() == Some("watch");
+    let model = if watch { with_db(db, ai::watch_model)? } else { capture_ai::MODEL };
+    let source = if watch { Some("voice".into()) } else { source };
     let source = asked.source.clone().filter(|s| matches!(s.as_str(), "sms")).or(source);
     let when = asked
         .when
@@ -758,7 +767,7 @@ async fn ingest(
     let queued = with_db(db, |c| Ok(companion::queue(c)?.is_some()))?;
     if queued {
         let ctx = with_db(db, capture_ai::context)?;
-        let reading = on_account(capture_ai::read(&ctx, text.as_deref(), image.as_ref(), usage::CAPTURE).await);
+        let reading = on_account(capture_ai::read(&ctx, model, text.as_deref(), image.as_ref(), usage::CAPTURE).await);
         let (reading, error) = match reading {
             Ok(r) => (Some(r), None),
             Err(e) => (None, Some(e)),
@@ -775,7 +784,7 @@ async fn ingest(
         capture::save_asked(c, &id, &kept)?;
         Ok((id, capture_ai::context(c)?))
     })?;
-    let reading = on_account(capture_ai::read(&ctx, text.as_deref(), image.as_ref(), usage::CAPTURE).await);
+    let reading = on_account(capture_ai::read(&ctx, model, text.as_deref(), image.as_ref(), usage::CAPTURE).await);
     with_db(db, |c| capture::file_reading(c, &id, reading))
 }
 
@@ -1065,7 +1074,8 @@ async fn email_ingest(db: &State<'_, Db>, found: &mail::Found) -> R<Option<captu
         Ok(Some((id, capture_ai::context(c)?)))
     })?;
     let Some((id, ctx)) = kept else { return Ok(None) };
-    let reading = capture_ai::read(&ctx, Some(&found.email.words()), found.invoice.as_ref(), usage::EMAIL).await?;
+    let words = found.email.words();
+    let reading = capture_ai::read(&ctx, capture_ai::MODEL, Some(&words), found.invoice.as_ref(), usage::EMAIL).await?;
     with_db(db, |c| signals::file_email(c, &id, &reading)).map(Some)
 }
 

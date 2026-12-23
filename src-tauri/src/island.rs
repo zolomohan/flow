@@ -16,7 +16,8 @@
 //! context can fill that in too.
 //!
 //! Swift calls plain C functions: `flow_island_read`, `flow_island_say`,
-//! `flow_island_amend` and `flow_island_free`. Each answers a JSON string,
+//! `flow_island_amend`, `flow_watch_say` and `flow_watch_amend` for the
+//! Watch, and `flow_island_free`. Each answers a JSON string,
 //! `{"draft": …}` or `{"error": "…"}`.
 
 use std::ffi::{c_char, CStr, CString};
@@ -321,15 +322,32 @@ pub fn refile(conn: &Connection, original_id: &str, said: &str, reading: capture
     Ok(out)
 }
 
+/// Where a reading was asked for, which settles the Claude that does it: the
+/// Watch has a model of its own (`ai::watch_model`).
+#[derive(Clone, Copy, PartialEq)]
+enum Device {
+    Phone,
+    Watch,
+}
+
+impl Device {
+    fn model(self, conn: &Connection) -> R<&'static str> {
+        match self {
+            Device::Phone => Ok(capture_ai::MODEL),
+            Device::Watch => crate::ai::watch_model(conn),
+        }
+    }
+}
+
 /// Claude reads it and it is filed and, when complete, logged. Nothing is
 /// saved when Claude can't be reached: the Swift side leaves the screenshot
 /// or the words for the app to read when it next opens.
-async fn read(db: &State<'_, Db>, text: Option<String>, image: Option<capture_ai::Image>) -> R<Draft> {
+async fn read(db: &State<'_, Db>, device: Device, text: Option<String>, image: Option<capture_ai::Image>) -> R<Draft> {
     if with_db(db, |c| Ok(companion::queue(c)?.is_some()))? {
         return Err("This device works on a copy of the book, so flow will read it when you open it.".into());
     }
-    let ctx = with_db(db, capture_ai::context)?;
-    let reading = capture_ai::read_quick(&ctx, text.as_deref(), image.as_ref()).await?;
+    let (ctx, model) = with_db(db, |c| Ok((capture_ai::context(c)?, device.model(c)?)))?;
+    let reading = capture_ai::read_quick(&ctx, model, text.as_deref(), image.as_ref()).await?;
     let (said, source) = match (&text, &image) {
         (Some(t), None) => (t.as_str(), "voice"),
         _ => ("A screenshot", "image"),
@@ -352,19 +370,19 @@ fn read_path(path: &str) -> R<Draft> {
     let app = app().ok_or("flow is still starting.")?;
     let image = image_at(path)?;
     let db = app.state::<Db>();
-    let draft = tauri::async_runtime::block_on(read(&db, None, Some(image)))?;
+    let draft = tauri::async_runtime::block_on(read(&db, Device::Phone, None, Some(image)))?;
     let _ = app.emit("book-changed", ());
     Ok(draft)
 }
 
-fn read_words(words: &str) -> R<Draft> {
+fn read_words(device: Device, words: &str) -> R<Draft> {
     let words = words.trim();
     if words.is_empty() {
         return Err("Nothing was heard.".into());
     }
     let app = app().ok_or("flow is still starting.")?;
     let db = app.state::<Db>();
-    let draft = tauri::async_runtime::block_on(read(&db, Some(words.to_string()), None))?;
+    let draft = tauri::async_runtime::block_on(read(&db, device, Some(words.to_string()), None))?;
     let _ = app.emit("book-changed", ());
     Ok(draft)
 }
@@ -372,7 +390,7 @@ fn read_words(words: &str) -> R<Draft> {
 /// Add context: Claude reads the screenshot (when `picture` names it) or
 /// the first words again, with what was just said, and the capture or its
 /// posting is changed to match.
-fn amend(capture_id: &str, context: &str, picture: &str) -> R<Draft> {
+fn amend(device: Device, capture_id: &str, context: &str, picture: &str) -> R<Draft> {
     let context = context.trim();
     if context.is_empty() {
         return Err("Nothing was heard.".into());
@@ -382,12 +400,12 @@ fn amend(capture_id: &str, context: &str, picture: &str) -> R<Draft> {
     let image = if picture.is_empty() { None } else { image_at(picture).ok() };
     let original = with_db(&db, |c| find(c, capture_id))?.ok_or("That capture is no longer in flow.")?;
     let words = amended_words(&original, context, image.is_some());
-    let mut ctx = with_db(&db, capture_ai::context)?;
+    let (mut ctx, model) = with_db(&db, |c| Ok((capture_ai::context(c)?, device.model(c)?)))?;
     // The posting being corrected is not a duplicate of itself.
     if let Some(tx) = &original.transaction_id {
         ctx.recent.retain(|line| !line.starts_with(tx.as_str()));
     }
-    let reading = tauri::async_runtime::block_on(capture_ai::read_quick(&ctx, Some(&words), image.as_ref()))?;
+    let reading = tauri::async_runtime::block_on(capture_ai::read_quick(&ctx, model, Some(&words), image.as_ref()))?;
     let said = if image.is_some() { original.said.clone() } else { words.clone() };
     let draft = with_db(&db, |c| refile(c, capture_id, &said, reading))?;
     let _ = app.emit("book-changed", ());
@@ -427,7 +445,14 @@ pub extern "C" fn flow_island_read(path: *const c_char) -> *mut c_char {
 #[no_mangle]
 pub extern "C" fn flow_island_say(words: *const c_char) -> *mut c_char {
     let words = arg(words);
-    answer(move || read_words(&words))
+    answer(move || read_words(Device::Phone, &words))
+}
+
+/// The same, for what was said to the Watch: read by the Watch's model.
+#[no_mangle]
+pub extern "C" fn flow_watch_say(words: *const c_char) -> *mut c_char {
+    let words = arg(words);
+    answer(move || read_words(Device::Watch, &words))
 }
 
 /// Add context to a capture the Island showed: `picture` is the
@@ -439,7 +464,15 @@ pub extern "C" fn flow_island_amend(
     picture: *const c_char,
 ) -> *mut c_char {
     let (id, context, picture) = (arg(capture_id), arg(context), arg(picture));
-    answer(move || amend(&id, &context, &picture))
+    answer(move || amend(Device::Phone, &id, &context, &picture))
+}
+
+/// Add context said to the Watch, which has no pictures: the entry is read
+/// again by the Watch's model.
+#[no_mangle]
+pub extern "C" fn flow_watch_amend(capture_id: *const c_char, context: *const c_char) -> *mut c_char {
+    let (id, context) = (arg(capture_id), arg(context));
+    answer(move || amend(Device::Watch, &id, &context, ""))
 }
 
 #[no_mangle]

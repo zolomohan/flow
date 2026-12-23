@@ -1488,7 +1488,8 @@ export interface CaptureAsked {
   hold?: boolean;
   folderId?: string | null;
   labelIds?: string[];
-  /** `sms` for a bank message the Shortcuts automation passed on. */
+  /** `sms` for a bank message the Shortcuts automation passed on, `watch`
+   *  for words said to the Watch that wait to be read. */
   source?: string | null;
 }
 
@@ -1520,7 +1521,8 @@ export interface SharedItem {
   folderId: string;
   /** The labels it wears, by id. */
   labelIds: string[];
-  /** `sms` for a bank message the Shortcuts automation passed on. */
+  /** `sms` for a bank message the Shortcuts automation passed on, `watch`
+   *  for words said to the Watch that wait to be read. */
   source?: string;
   /** Absolute paths in the App Group container. */
   files: string[];

@@ -103,6 +103,10 @@ export const SIGNAL_LINK = 'signal_link_auto';
  *  Sent with every reading, chat and statement. */
 export const CLAUDE_RULES = 'claude_rules';
 
+/** Which Claude reads what is said to the Watch, a `ClaudeModel`
+ *  (`ai::WATCH_MODEL_SETTING`). Unset is Haiku. */
+export const WATCH_MODEL = 'claude_watch_model';
+
 /** Indian grouping (1,23,456 and L/Cr) or international (123,456 and K/M). */
 export const NUMBER_FORMAT = 'number_format';
 

@@ -61,7 +61,7 @@ export function useSharedInbox(ready: boolean, openAsk: () => void) {
         hold: !!share.hold,
         folderId: share.folderId?.trim() || null,
         labelIds: share.labelIds ?? [],
-        source: share.source === 'sms' ? 'sms' : null,
+        source: share.source === 'sms' || share.source === 'watch' ? share.source : null,
       };
       // A spreadsheet or a CSV isn't a capture: it goes to Ask, which reads it.
       if (share.files.length > files.length || (files.length === 0 && !words)) {
